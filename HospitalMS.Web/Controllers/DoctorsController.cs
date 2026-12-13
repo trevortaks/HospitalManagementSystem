@@ -53,6 +53,7 @@ public sealed class DoctorsController(
     [HttpPost("create")]
     public async Task<IActionResult> Create([FromForm] RegisterRequest request, CancellationToken ct)
     {
+        ModelState.Remove(nameof(RegisterRequest.Role)); // set here, not by the form
         var result = await RunAsync(() => userService.RegisterAsync(request with { Role = UserRoles.Doctor }, ct),
             "Failed to create doctor account. Username may already be taken.");
 

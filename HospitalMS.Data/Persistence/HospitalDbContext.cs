@@ -65,6 +65,32 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
     public DbSet<EmployeeRecord> EmployeeRecords => Set<EmployeeRecord>();
     public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
 
+    // Constraint violations (duplicate value, record still in use, missing value) surface as the
+    // business exceptions pages and API endpoints already handle; see DatabaseErrors.
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        try
+        {
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+        catch (DbUpdateException ex) when (DatabaseErrors.Translate(ex) is { } translated)
+        {
+            throw translated;
+        }
+    }
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateException ex) when (DatabaseErrors.Translate(ex) is { } translated)
+        {
+            throw translated;
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

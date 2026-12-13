@@ -19,6 +19,18 @@ Authentication uses one default scheme that picks per request: API calls (`/api/
 
 Sign-up only creates Patient accounts; staff accounts are created by an Admin. In Development a bootstrap Admin (`admin` / `Admin12345`) is created on first start — see [SECURITY.md](SECURITY.md#accounts).
 
+## Validation and errors
+
+- **Forms:** page POSTs go through `AppController.RunAsync`, which refuses a form that failed model
+  validation before calling a service. Non-nullable `string` fields of the request models are
+  required; values of the wrong type (a bad date or number) are rejected. The form is shown again
+  with the entered values and the field errors.
+- **Database rules:** unique, foreign-key, not-null and length violations are translated in
+  `HospitalDbContext.SaveChangesAsync` (`HospitalMS.Data/Persistence/DatabaseErrors.cs`) into
+  business exceptions with a readable message, e.g. "A patient with this medical record number
+  already exists." Pages show it as a form error or toast; the API returns 409 (duplicate, record
+  in use) or 400 (invalid value) via `ApiBusinessExceptionFilter`, instead of a 500.
+
 ## Local development
 
 ### Aspire dashboard

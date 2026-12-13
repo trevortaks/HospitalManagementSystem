@@ -16,9 +16,19 @@ public abstract partial class AppController : Controller
 
     protected bool InAnyRole(params string[] roles) => roles.Any(User.IsInRole);
 
-    /// <summary>Runs a service call, catching the exceptions services use to report a rule violation.</summary>
-    protected static async Task<ServiceResult<T>> RunAsync<T>(Func<Task<T>> action, string fallback)
+    /// <summary>
+    /// Runs a service call, catching the exceptions services use to report a rule violation.
+    /// A form that failed validation (a required field left empty, a value of the wrong type)
+    /// is refused before the service runs: the field errors stay in ModelState for the form's
+    /// <c>asp-validation-for</c> spans, and the result carries a summary for the form or a toast.
+    /// </summary>
+    protected async Task<ServiceResult<T>> RunAsync<T>(Func<Task<T>> action, string fallback)
     {
+        if (!ModelState.IsValid)
+        {
+            return ServiceResult<T>.Failure(ValidationSummary());
+        }
+
         try
         {
             return ServiceResult<T>.Success(await action());
@@ -29,7 +39,7 @@ public abstract partial class AppController : Controller
         }
     }
 
-    protected static Task<ServiceResult<bool>> RunAsync(Func<Task> action, string fallback) =>
+    protected Task<ServiceResult<bool>> RunAsync(Func<Task> action, string fallback) =>
         RunAsync(async () => { await action(); return true; }, fallback);
 
     /// <summary>
@@ -49,6 +59,19 @@ public abstract partial class AppController : Controller
         }
 
         return result.Ok;
+    }
+
+    /// <summary>"Please correct: First name is required. Date of birth: 'abc' is not valid."</summary>
+    private string ValidationSummary()
+    {
+        var messages = ModelState
+            .Where(entry => entry.Value is { Errors.Count: > 0 })
+            .SelectMany(entry => entry.Value!.Errors.Select(error =>
+                string.IsNullOrWhiteSpace(error.ErrorMessage) ? $"{entry.Key} is not valid." : error.ErrorMessage))
+            .Distinct()
+            .ToList();
+        var shown = string.Join(" ", messages.Take(3));
+        return messages.Count > 3 ? $"Please correct: {shown} (and {messages.Count - 3} more)" : $"Please correct: {shown}";
     }
 
     private static bool IsBusinessError(Exception ex) =>

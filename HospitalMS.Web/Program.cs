@@ -30,6 +30,19 @@ builder.Services.AddControllersWithViews(options =>
     // CSRF protection for the cookie-authenticated pages; see ExemptApiControllersFromAntiforgery.
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
     options.Conventions.Add(new ExemptApiControllersFromAntiforgery());
+
+    // REST endpoints: business-rule and constraint errors the action didn't catch become 4xx.
+    options.Filters.Add<ApiBusinessExceptionFilter>();
+
+    // Readable field names and binding messages for form validation.
+    options.ModelMetadataDetailsProviders.Add(new HumanizedDisplayNames());
+    var messages = options.ModelBindingMessageProvider;
+    messages.SetValueMustNotBeNullAccessor(field => $"{field} is required.");
+    messages.SetMissingBindRequiredValueAccessor(field => $"{field} is required.");
+    messages.SetAttemptedValueIsInvalidAccessor((value, field) => $"'{value}' is not a valid value for {field}.");
+    messages.SetValueIsInvalidAccessor(value => $"'{value}' is not a valid value.");
+    messages.SetUnknownValueIsInvalidAccessor(field => $"{field} has an invalid value.");
+    messages.SetValueMustBeANumberAccessor(field => $"{field} must be a number.");
 });
 builder.Services.AddAntiforgery(options =>
 {
