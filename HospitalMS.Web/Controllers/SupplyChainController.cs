@@ -1,4 +1,7 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Business.Services;
+using HospitalMS.Common.Auth;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,24 +9,25 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("supply-chain")]
 [RequireSession]
-public sealed class SupplyChainController(IHttpClientFactory f) : AppController(f)
+[RoleBasedAuth(UserRoles.Admin, UserRoles.Pharmacist, UserRoles.AccountsManager)]
+public sealed class SupplyChainController(
+    ISupplyChainService supplyChainService,
+    IInventoryService inventoryService,
+    IUserService userService) : AppController
 {
-
     // ── Suppliers ─────────────────────────────────────────────────────────────
 
     [HttpGet("suppliers")]
     public async Task<IActionResult> Suppliers(CancellationToken cancellationToken)
     {
-        var client = Api();
-        var suppliers = await client.GetFromJsonAsync<IReadOnlyList<SupplierResponse>>(
-            "/api/suppliers", cancellationToken) ?? [];
-
+        var suppliers = await supplyChainService.GetAllSuppliersAsync(cancellationToken: cancellationToken);
         ViewData["Title"] = "Suppliers";
         ViewData["ActivePage"] = "SupplyChain";
         return View(suppliers);
     }
 
     [HttpGet("suppliers/create")]
+    [RoleBasedAuth(UserRoles.Admin)]
     public IActionResult CreateSupplier()
     {
         ViewData["Title"] = "Add Supplier";
@@ -32,23 +36,23 @@ public sealed class SupplyChainController(IHttpClientFactory f) : AppController(
     }
 
     [HttpPost("suppliers/create")]
+    [RoleBasedAuth(UserRoles.Admin)]
     public async Task<IActionResult> CreateSupplier(CreateSupplierRequest request, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var response = await client.PostAsJsonAsync("/api/suppliers", request, cancellationToken);
-        if (response.IsSuccessStatusCode) return RedirectToAction(nameof(Suppliers));
+        var result = await RunAsync(() => supplyChainService.CreateSupplierAsync(request, cancellationToken), "Failed to add supplier.");
+        if (result.Ok) return RedirectToAction(nameof(Suppliers));
 
-        ViewData["Error"] = await response.Content.ReadAsStringAsync(cancellationToken);
+        ViewData["Error"] = result.Error;
         ViewData["Title"] = "Add Supplier";
         ViewData["ActivePage"] = "SupplyChain";
         return View(request);
     }
 
     [HttpPost("suppliers/{id:guid}/toggle")]
+    [RoleBasedAuth(UserRoles.Admin)]
     public async Task<IActionResult> ToggleSupplier(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.PatchAsync($"/api/suppliers/{id}/toggle-active", null, cancellationToken);
+        await RunWithToastAsync(() => supplyChainService.ToggleSupplierActiveAsync(id, cancellationToken), "Failed to update supplier.");
         return RedirectToAction(nameof(Suppliers));
     }
 
@@ -57,9 +61,8 @@ public sealed class SupplyChainController(IHttpClientFactory f) : AppController(
     [HttpGet("purchase-orders")]
     public async Task<IActionResult> PurchaseOrders([FromQuery] string? status, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var url = "/api/purchase-orders" + (string.IsNullOrWhiteSpace(status) ? "" : $"?status={status}");
-        var orders = await client.GetFromJsonAsync<IReadOnlyList<PurchaseOrderResponse>>(url, cancellationToken) ?? [];
+        var orders = await supplyChainService.GetAllPurchaseOrdersAsync(
+            string.IsNullOrWhiteSpace(status) ? null : status, cancellationToken);
 
         ViewBag.Status = status;
         ViewData["Title"] = "Purchase Orders";
@@ -70,19 +73,9 @@ public sealed class SupplyChainController(IHttpClientFactory f) : AppController(
     [HttpGet("purchase-orders/create")]
     public async Task<IActionResult> CreatePurchaseOrder(CancellationToken cancellationToken)
     {
-        var client = Api();
-        var suppliers = await client.GetFromJsonAsync<IReadOnlyList<SupplierResponse>>(
-            "/api/suppliers?activeOnly=true", cancellationToken) ?? [];
-        var items = await client.GetFromJsonAsync<IReadOnlyList<InventoryItemResponse>>(
-            "/api/inventory/items", cancellationToken) ?? [];
-        var usersResponse = await client.GetAsync("/api/users", cancellationToken);
-        IReadOnlyList<UserSummary> staff = [];
-        if (usersResponse.IsSuccessStatusCode)
-            staff = await usersResponse.Content.ReadFromJsonAsync<IReadOnlyList<UserSummary>>(cancellationToken) ?? [];
-
-        ViewBag.Suppliers = suppliers;
-        ViewBag.Items = items;
-        ViewBag.Staff = staff;
+        ViewBag.Suppliers = await supplyChainService.GetAllSuppliersAsync(true, cancellationToken);
+        ViewBag.Items = await inventoryService.GetAllItemsAsync(cancellationToken: cancellationToken);
+        ViewBag.Staff = await userService.GetAllAsync(cancellationToken);
         ViewData["Title"] = "Create Purchase Order";
         ViewData["ActivePage"] = "SupplyChain";
         return View();
@@ -105,38 +98,21 @@ public sealed class SupplyChainController(IHttpClientFactory f) : AppController(
             .ToList();
 
         var request = new CreatePurchaseOrderRequest(SupplierId, OrderedByUserId, lines, Notes, ExpectedDeliveryDate);
-        var client = Api();
-        var response = await client.PostAsJsonAsync("/api/purchase-orders", request, cancellationToken);
+        var result = await RunAsync(() => supplyChainService.CreatePurchaseOrderAsync(request, cancellationToken), "Failed to create purchase order.");
+        if (result.Ok) return RedirectToAction(nameof(PurchaseOrderDetail), new { id = result.Value!.Id });
 
-        if (response.IsSuccessStatusCode)
-        {
-            var po = await response.Content.ReadFromJsonAsync<PurchaseOrderResponse>(cancellationToken);
-            return RedirectToAction(nameof(PurchaseOrderDetail), new { id = po!.Id });
-        }
-
-        ViewData["Error"] = await response.Content.ReadAsStringAsync(cancellationToken);
+        TempData["Error"] = result.Error;
         return RedirectToAction(nameof(CreatePurchaseOrder));
     }
 
     [HttpGet("purchase-orders/{id:guid}")]
     public async Task<IActionResult> PurchaseOrderDetail(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var poResponse = await client.GetAsync($"/api/purchase-orders/{id}", cancellationToken);
-        if (!poResponse.IsSuccessStatusCode) return NotFound();
-        var po = await poResponse.Content.ReadFromJsonAsync<PurchaseOrderResponse>(cancellationToken);
+        var po = await supplyChainService.GetPurchaseOrderByIdAsync(id, cancellationToken);
         if (po is null) return NotFound();
 
-        var receipts = await client.GetFromJsonAsync<IReadOnlyList<GoodsReceiptResponse>>(
-            $"/api/purchase-orders/{id}/receipts", cancellationToken) ?? [];
-
-        var usersResponse = await client.GetAsync("/api/users", cancellationToken);
-        IReadOnlyList<UserSummary> staff = [];
-        if (usersResponse.IsSuccessStatusCode)
-            staff = await usersResponse.Content.ReadFromJsonAsync<IReadOnlyList<UserSummary>>(cancellationToken) ?? [];
-
-        ViewBag.Receipts = receipts;
-        ViewBag.Staff = staff;
+        ViewBag.Receipts = await supplyChainService.GetReceiptsByPurchaseOrderAsync(id, cancellationToken);
+        ViewBag.Staff = await userService.GetAllAsync(cancellationToken);
         ViewData["Title"] = po.OrderNumber;
         ViewData["ActivePage"] = "SupplyChain";
         return View(po);
@@ -145,28 +121,27 @@ public sealed class SupplyChainController(IHttpClientFactory f) : AppController(
     [HttpPost("purchase-orders/{id:guid}/submit")]
     public async Task<IActionResult> SubmitOrder(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.PatchAsync($"/api/purchase-orders/{id}/submit", null, cancellationToken);
+        await RunWithToastAsync(() => supplyChainService.SubmitPurchaseOrderAsync(id, cancellationToken), "Failed to submit purchase order.");
         return RedirectToAction(nameof(PurchaseOrderDetail), new { id });
     }
 
     [HttpPost("purchase-orders/{id:guid}/approve")]
+    [RoleBasedAuth(UserRoles.Admin)]
     public async Task<IActionResult> ApproveOrder(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.PatchAsync($"/api/purchase-orders/{id}/approve", null, cancellationToken);
+        await RunWithToastAsync(() => supplyChainService.ApprovePurchaseOrderAsync(id, cancellationToken), "Failed to approve purchase order.");
         return RedirectToAction(nameof(PurchaseOrderDetail), new { id });
     }
 
     [HttpPost("purchase-orders/{id:guid}/cancel")]
     public async Task<IActionResult> CancelOrder(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.PatchAsync($"/api/purchase-orders/{id}/cancel", null, cancellationToken);
+        await RunWithToastAsync(() => supplyChainService.CancelPurchaseOrderAsync(id, cancellationToken), "Failed to cancel purchase order.");
         return RedirectToAction(nameof(PurchaseOrderDetail), new { id });
     }
 
     [HttpPost("purchase-orders/{id:guid}/receive")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Pharmacist)]
     public async Task<IActionResult> ReceiveGoods(
         Guid id,
         [FromForm] Guid ReceivedByUserId,
@@ -181,9 +156,7 @@ public sealed class SupplyChainController(IHttpClientFactory f) : AppController(
             .ToList();
 
         var request = new ReceiveGoodsRequest(id, ReceivedByUserId, lines, Notes);
-        var client = Api();
-        await client.PostAsJsonAsync($"/api/purchase-orders/{id}/receive", request, cancellationToken);
+        await RunWithToastAsync(() => supplyChainService.ReceiveGoodsAsync(request, cancellationToken), "Failed to receive goods.");
         return RedirectToAction(nameof(PurchaseOrderDetail), new { id });
     }
-
 }

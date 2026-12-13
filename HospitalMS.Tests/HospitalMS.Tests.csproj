@@ -24,7 +24,6 @@
     <ProjectReference Include="..\HospitalMS.Common\HospitalMS.Common.csproj" />
     <ProjectReference Include="..\HospitalMS.Data\HospitalMS.Data.csproj" />
     <ProjectReference Include="..\HospitalMS.Business\HospitalMS.Business.csproj" />
-    <ProjectReference Include="..\HospitalMS.API\HospitalMS.API.csproj" />
     <ProjectReference Include="..\HospitalMS.Web\HospitalMS.Web.csproj" />
   </ItemGroup>
 

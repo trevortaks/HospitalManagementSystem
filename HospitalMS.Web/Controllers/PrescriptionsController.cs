@@ -1,4 +1,7 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Business.Services;
+using HospitalMS.Common.Auth;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,24 +9,24 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("prescriptions")]
 [RequireSession]
-public sealed class PrescriptionsController(IHttpClientFactory f) : AppController(f)
+[RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Pharmacist)]
+public sealed class PrescriptionsController(
+    IPrescriptionService prescriptionService,
+    IMedicationService medicationService,
+    IPatientService patientService,
+    IUserService userService) : AppController
 {
-
     [HttpGet]
     public async Task<IActionResult> Index(
         [FromQuery] Guid? patientId,
         [FromQuery] Guid? encounterId,
         CancellationToken cancellationToken)
     {
-        var client = Api();
-        var qs = BuildQueryString(("patientId", patientId?.ToString()), ("encounterId", encounterId?.ToString()));
-        var prescriptions = await client.GetFromJsonAsync<IReadOnlyList<PrescriptionResponse>>(
-            $"/api/prescriptions{qs}", cancellationToken) ?? [];
+        var prescriptions = await prescriptionService.GetAllAsync(patientId, encounterId, null, cancellationToken);
 
-        if (patientId.HasValue)
+        if (patientId.HasValue && InAnyRole(UserRoles.Admin, UserRoles.Doctor))
         {
-            var patient = await client.GetFromJsonAsync<PatientResponse>($"/api/patients/{patientId}", cancellationToken);
-            ViewBag.Patient = patient;
+            ViewBag.Patient = await patientService.GetByIdAsync(patientId.Value, cancellationToken);
         }
 
         ViewBag.PatientId = patientId;
@@ -34,26 +37,18 @@ public sealed class PrescriptionsController(IHttpClientFactory f) : AppControlle
     [HttpGet("queue")]
     public async Task<IActionResult> Queue(CancellationToken cancellationToken)
     {
-        var client = Api();
-        var prescriptions = await client.GetFromJsonAsync<IReadOnlyList<PrescriptionResponse>>(
-            "/api/prescriptions?status=Active", cancellationToken) ?? [];
+        var prescriptions = await prescriptionService.GetAllAsync(status: "Active", cancellationToken: cancellationToken);
         return View(prescriptions);
     }
 
     [HttpGet("create")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> Create(
         [FromQuery] Guid? encounterId,
         [FromQuery] Guid? patientId,
         CancellationToken cancellationToken)
     {
-        var client = Api();
-        var meds = await client.GetFromJsonAsync<IReadOnlyList<MedicationResponse>>(
-            "/api/medications?activeOnly=true", cancellationToken) ?? [];
-        var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>(
-            "/api/users", cancellationToken) ?? [];
-
-        ViewBag.Medications = meds;
-        ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+        await LoadFormListsAsync(cancellationToken);
         ViewBag.PreselectedEncounterId = encounterId;
         ViewBag.PreselectedPatientId = patientId;
 
@@ -65,18 +60,14 @@ public sealed class PrescriptionsController(IHttpClientFactory f) : AppControlle
     }
 
     [HttpPost("create")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> Create(CreatePrescriptionRequest request, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var response = await client.PostAsJsonAsync("/api/prescriptions", request, cancellationToken);
-
-        if (!response.IsSuccessStatusCode)
+        var result = await RunAsync(() => prescriptionService.CreateAsync(request, cancellationToken), "Failed to create prescription.");
+        if (!result.Ok)
         {
-            ModelState.AddModelError(string.Empty, "Failed to create prescription.");
-            var meds = await client.GetFromJsonAsync<IReadOnlyList<MedicationResponse>>("/api/medications?activeOnly=true", cancellationToken) ?? [];
-            var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
-            ViewBag.Medications = meds;
-            ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+            ModelState.AddModelError(string.Empty, result.Error!);
+            await LoadFormListsAsync(cancellationToken);
             return View(request);
         }
 
@@ -85,22 +76,27 @@ public sealed class PrescriptionsController(IHttpClientFactory f) : AppControlle
     }
 
     [HttpPost("{id:guid}/dispense")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Pharmacist)]
     public async Task<IActionResult> Dispense(Guid id, [FromForm] int QuantityDispensed, [FromForm] Guid DispensedByUserId, CancellationToken cancellationToken)
     {
-        var client = Api();
         var request = new DispensePrescriptionRequest(QuantityDispensed, DispensedByUserId);
-        await client.PatchAsJsonAsync($"/api/prescriptions/{id}/dispense", request, cancellationToken);
-        TempData["SuccessMessage"] = "Prescription dispensed.";
+        await RunWithToastAsync(() => prescriptionService.DispenseAsync(id, request, cancellationToken),
+            "Failed to dispense prescription.", "Prescription dispensed.");
         return RedirectToAction(nameof(Queue));
     }
 
     [HttpPost("{id:guid}/cancel")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> Cancel(Guid id, Guid? patientId, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.PatchAsync($"/api/prescriptions/{id}/cancel", null, cancellationToken);
+        await RunWithToastAsync(() => prescriptionService.CancelAsync(id, cancellationToken), "Failed to cancel prescription.");
         return RedirectToAction(nameof(Index), new { patientId });
     }
 
-
+    private async Task LoadFormListsAsync(CancellationToken cancellationToken)
+    {
+        ViewBag.Medications = await medicationService.GetAllAsync(true, cancellationToken);
+        var users = await userService.GetAllAsync(cancellationToken);
+        ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+    }
 }

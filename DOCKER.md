@@ -32,8 +32,7 @@ docker compose up -d
 
 Services:
 
-- Web: http://localhost:5001
-- API: http://localhost:5002
+- App (web pages + REST API under `/api`): http://localhost:5001
 - PgAdmin: http://localhost:5050
 - PostgreSQL: localhost:5432
 
@@ -43,16 +42,14 @@ Services:
 docker compose down
 docker compose logs -f
 docker compose logs -f web
-docker compose logs -f api
 docker compose exec web sh
-docker compose exec api sh
 docker compose exec postgres sh
 ```
 
 ## Health checks
 
 - PostgreSQL uses `pg_isready`.
-- Web and API call `/health`.
+- The app calls `/health`.
 - PgAdmin checks `/misc/ping`.
 
 Inspect health states:
@@ -74,5 +71,5 @@ docker compose ps
 - Replace development secrets before deployment.
 - Use a managed secret store instead of a plaintext `.env`.
 - Persist PostgreSQL data with production-grade storage and backups.
-- Add reverse proxy/TLS termination in front of the Web and API services.
+- Add reverse proxy/TLS termination in front of the app.
 - Review resource limits, logging, monitoring, and image-tag pinning before release.

@@ -1,4 +1,7 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Business.Services;
+using HospitalMS.Common.Auth;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,48 +9,43 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("facilities")]
 [RequireSession]
-public sealed class FacilitiesController(IHttpClientFactory f) : AppController(f)
+[RoleBasedAuth(UserRoles.Admin, UserRoles.Nurse, UserRoles.Doctor)]
+public sealed class FacilitiesController(IFacilitiesService facilitiesService, IUserService userService) : AppController
 {
-
     [HttpGet("rooms")]
     public async Task<IActionResult> Rooms(CancellationToken ct)
     {
-        var client = Api();
-        var rooms = await client.GetFromJsonAsync<IReadOnlyList<RoomResponse>>(
-            "/api/facilities/rooms", ct) ?? [];
-
+        var rooms = await facilitiesService.GetAllRoomsAsync(cancellationToken: ct);
         ViewData["Title"]      = "Rooms";
         ViewData["ActivePage"] = "Facilities";
         return View(rooms);
     }
 
     [HttpPost("rooms/create")]
+    [RoleBasedAuth(UserRoles.Admin)]
     public async Task<IActionResult> CreateRoom(
         [FromForm] string Name, [FromForm] string RoomNumber, [FromForm] string RoomType,
         [FromForm] int FloorNumber, [FromForm] string? Building, [FromForm] int CapacityPersons,
         [FromForm] string? Notes, CancellationToken ct)
     {
         var request = new CreateRoomRequest(Name, RoomNumber, RoomType, FloorNumber, Building, CapacityPersons, Notes);
-        var client = Api();
-        await client.PostAsJsonAsync("/api/facilities/rooms", request, ct);
+        await RunWithToastAsync(() => facilitiesService.CreateRoomAsync(request, ct), "Failed to create room.");
         return RedirectToAction(nameof(Rooms));
     }
 
     [HttpPost("rooms/{id:guid}/toggle")]
+    [RoleBasedAuth(UserRoles.Admin)]
     public async Task<IActionResult> ToggleRoom(Guid id, CancellationToken ct)
     {
-        var client = Api();
-        await client.PatchAsync($"/api/facilities/rooms/{id}/toggle-active", null, ct);
+        await RunWithToastAsync(() => facilitiesService.ToggleRoomActiveAsync(id, ct), "Failed to update room.");
         return RedirectToAction(nameof(Rooms));
     }
 
     [HttpGet("equipment")]
     public async Task<IActionResult> Equipment([FromQuery] string? status, CancellationToken ct)
     {
-        var client = Api();
-        var url = "/api/facilities/equipment" + (string.IsNullOrWhiteSpace(status) ? "" : $"?status={status}");
-        var equipment = await client.GetFromJsonAsync<IReadOnlyList<EquipmentResponse>>(url, ct) ?? [];
-        var rooms     = await client.GetFromJsonAsync<IReadOnlyList<RoomResponse>>("/api/facilities/rooms?activeOnly=true", ct) ?? [];
+        var equipment = await facilitiesService.GetAllEquipmentAsync(string.IsNullOrWhiteSpace(status) ? null : status, ct);
+        var rooms     = await facilitiesService.GetAllRoomsAsync(true, ct);
 
         ViewBag.Status = status;
         ViewBag.Rooms  = rooms;
@@ -57,6 +55,7 @@ public sealed class FacilitiesController(IHttpClientFactory f) : AppController(f
     }
 
     [HttpPost("equipment/create")]
+    [RoleBasedAuth(UserRoles.Admin)]
     public async Task<IActionResult> CreateEquipment(
         [FromForm] string Name, [FromForm] string Code, [FromForm] string EquipmentType,
         [FromForm] string? SerialNumber, [FromForm] string? Manufacturer, [FromForm] string? Model,
@@ -64,34 +63,28 @@ public sealed class FacilitiesController(IHttpClientFactory f) : AppController(f
     {
         var request = new CreateEquipmentRequest(Name, Code, EquipmentType, SerialNumber,
             Manufacturer, Model, LocationRoomId, Notes: Notes);
-        var client = Api();
-        await client.PostAsJsonAsync("/api/facilities/equipment", request, ct);
+        await RunWithToastAsync(() => facilitiesService.CreateEquipmentAsync(request, ct), "Failed to add equipment.");
         return RedirectToAction(nameof(Equipment));
     }
 
     [HttpPost("equipment/{id:guid}/status")]
     public async Task<IActionResult> UpdateEquipmentStatus(Guid id, [FromForm] string Status, CancellationToken ct)
     {
-        var client = Api();
-        await client.PatchAsJsonAsync($"/api/facilities/equipment/{id}/status",
-            new UpdateEquipmentStatusRequest(Status), ct);
+        await RunWithToastAsync(
+            () => facilitiesService.UpdateEquipmentStatusAsync(id, new UpdateEquipmentStatusRequest(Status), ct),
+            "Failed to update equipment status.");
         return RedirectToAction(nameof(Equipment));
     }
 
     [HttpGet("maintenance")]
     public async Task<IActionResult> MaintenanceRequests([FromQuery] string? status, CancellationToken ct)
     {
-        var client = Api();
-        var url = "/api/facilities/maintenance-requests" + (string.IsNullOrWhiteSpace(status) ? "" : $"?status={status}");
-        var requests = await client.GetFromJsonAsync<IReadOnlyList<MaintenanceRequestResponse>>(url, ct) ?? [];
-        var rooms    = await client.GetFromJsonAsync<IReadOnlyList<RoomResponse>>("/api/facilities/rooms?activeOnly=true", ct) ?? [];
-        var equipment = await client.GetFromJsonAsync<IReadOnlyList<EquipmentResponse>>("/api/facilities/equipment", ct) ?? [];
-        var users    = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", ct) ?? [];
+        var requests  = await facilitiesService.GetAllRequestsAsync(string.IsNullOrWhiteSpace(status) ? null : status, ct);
 
         ViewBag.Status    = status;
-        ViewBag.Rooms     = rooms;
-        ViewBag.Equipment = equipment;
-        ViewBag.Staff     = users;
+        ViewBag.Rooms     = await facilitiesService.GetAllRoomsAsync(true, ct);
+        ViewBag.Equipment = await facilitiesService.GetAllEquipmentAsync(cancellationToken: ct);
+        ViewBag.Staff     = await userService.GetAllAsync(ct);
         ViewData["Title"]      = "Maintenance Requests";
         ViewData["ActivePage"] = "Facilities";
         return View(requests);
@@ -105,35 +98,33 @@ public sealed class FacilitiesController(IHttpClientFactory f) : AppController(f
     {
         var request = new CreateMaintenanceRequestRequest(
             Title, Description, RequestedByUserId, RequestType, Priority, RoomId, EquipmentId);
-        var client = Api();
-        await client.PostAsJsonAsync("/api/facilities/maintenance-requests", request, ct);
+        await RunWithToastAsync(() => facilitiesService.CreateRequestAsync(request, ct), "Failed to create maintenance request.");
         return RedirectToAction(nameof(MaintenanceRequests));
     }
 
     [HttpPost("maintenance/{id:guid}/assign")]
     public async Task<IActionResult> AssignRequest(Guid id, [FromForm] Guid AssignedToUserId, CancellationToken ct)
     {
-        var client = Api();
-        await client.PatchAsJsonAsync($"/api/facilities/maintenance-requests/{id}/assign",
-            new AssignMaintenanceRequestRequest(AssignedToUserId), ct);
+        await RunWithToastAsync(
+            () => facilitiesService.AssignRequestAsync(id, new AssignMaintenanceRequestRequest(AssignedToUserId), ct),
+            "Failed to assign request.");
         return RedirectToAction(nameof(MaintenanceRequests));
     }
 
     [HttpPost("maintenance/{id:guid}/resolve")]
     public async Task<IActionResult> ResolveRequest(Guid id, [FromForm] string ResolutionNotes, CancellationToken ct)
     {
-        var client = Api();
-        await client.PatchAsJsonAsync($"/api/facilities/maintenance-requests/{id}/resolve",
-            new ResolveMaintenanceRequestRequest(ResolutionNotes), ct);
+        await RunWithToastAsync(
+            () => facilitiesService.ResolveRequestAsync(id, new ResolveMaintenanceRequestRequest(ResolutionNotes), ct),
+            "Failed to resolve request.");
         return RedirectToAction(nameof(MaintenanceRequests));
     }
 
     [HttpPost("maintenance/{id:guid}/close")]
+    [RoleBasedAuth(UserRoles.Admin)]
     public async Task<IActionResult> CloseRequest(Guid id, CancellationToken ct)
     {
-        var client = Api();
-        await client.PatchAsync($"/api/facilities/maintenance-requests/{id}/close", null, ct);
+        await RunWithToastAsync(() => facilitiesService.CloseRequestAsync(id, ct), "Failed to close request.");
         return RedirectToAction(nameof(MaintenanceRequests));
     }
-
 }

@@ -1,4 +1,5 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Business.Services;
 using HospitalMS.Common.Constants;
 using HospitalMS.Data.Persistence.Entities;
 using HospitalMS.Web.Filters;
@@ -9,42 +10,41 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("dashboard")]
 [RequireSession]
-public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
+public sealed class DashboardController(
+    IPatientService patientService,
+    IUserService userService,
+    IAnalyticsService analyticsService,
+    IHRService hrService,
+    IAppointmentService appointmentService,
+    IEncounterService encounterService,
+    IPortalService portalService) : AppController
 {
-
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
-        var role   = HttpContext.Session.GetString("role") ?? string.Empty;
-        var userId = HttpContext.Session.GetString("userId") ?? string.Empty;
-
         ViewData["Title"]      = "Dashboard";
         ViewData["ActivePage"] = "Dashboard";
 
-        return role switch
-        {
-            UserRoles.Doctor  => await DoctorDashboard(userId, cancellationToken),
-            UserRoles.Nurse   => await NurseDashboard(cancellationToken),
-            UserRoles.Patient => await PatientDashboard(cancellationToken),
-            _                 => await AdminDashboard(cancellationToken)
-        };
+        if (User.IsInRole(UserRoles.Doctor))  return await DoctorDashboard(cancellationToken);
+        if (User.IsInRole(UserRoles.Nurse))   return await NurseDashboard(cancellationToken);
+        if (User.IsInRole(UserRoles.Patient)) return await PatientDashboard(cancellationToken);
+        return await AdminDashboard(cancellationToken);
     }
 
     // ── Admin / HR Manager / default ────────────────────────────────────────
 
     private async Task<IActionResult> AdminDashboard(CancellationToken ct)
     {
-        var client = Api();
-
-        var patientsTask = client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>("/api/patients", ct);
-        var usersTask    = client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", ct);
-        var summaryTask  = client.GetFromJsonAsync<DashboardSummary>("/api/analytics/dashboard", ct);
-        var hrTask       = client.GetFromJsonAsync<HRSummary>("/api/hr/summary", ct);
-
-        await Task.WhenAll(patientsTask, usersTask, summaryTask, hrTask);
-
-        var patients = await patientsTask ?? [];
-        var staff    = await usersTask    ?? [];
+        // Each panel is filled only for the roles allowed to read it; the rest stay empty.
+        IReadOnlyList<PatientResponse> patients =
+            InAnyRole(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.Receptionist)
+                ? await patientService.GetAllAsync(ct) : [];
+        IReadOnlyList<UserSummary> staff =
+            InAnyRole(UserRoles.Admin) ? await userService.GetAllAsync(ct) : [];
+        var summary = InAnyRole(UserRoles.Admin, UserRoles.Doctor, UserRoles.AccountsManager)
+            ? await analyticsService.GetDashboardSummaryAsync(ct) : null;
+        var hrSummary = InAnyRole(UserRoles.Admin, UserRoles.HRManager)
+            ? await hrService.GetSummaryAsync(ct) : null;
 
         var vm = new DashboardViewModel
         {
@@ -54,8 +54,8 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
             TotalStaff     = staff.Count,
             RecentPatients = [.. patients.OrderByDescending(p => p.CreatedAtUtc).Take(6)],
             RecentStaff    = [.. staff.Take(8)],
-            Summary        = await summaryTask,
-            HRSummary      = await hrTask
+            Summary        = summary,
+            HRSummary      = hrSummary
         };
 
         return View("AdminIndex", vm);
@@ -63,22 +63,16 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
 
     // ── Doctor ──────────────────────────────────────────────────────────────
 
-    private async Task<IActionResult> DoctorDashboard(string userId, CancellationToken ct)
+    private async Task<IActionResult> DoctorDashboard(CancellationToken ct)
     {
-        if (!Guid.TryParse(userId, out var doctorId))
+        if (CurrentUserId is not { } doctorId)
             return await AdminDashboard(ct);
 
-        var client = Api();
-        var today  = DateTime.UtcNow.Date;
+        var today = DateTime.UtcNow.Date;
 
-        var staffTask      = client.GetFromJsonAsync<UserSummary>($"/api/users/{doctorId}", ct);
-        var appointTask    = client.GetFromJsonAsync<IReadOnlyList<AppointmentResponse>>($"/api/appointments?doctorUserId={doctorId}", ct);
-        var encountersTask = client.GetFromJsonAsync<IReadOnlyList<EncounterResponse>>($"/api/encounters?attendingDoctorId={doctorId}&isClosed=false", ct);
-
-        await Task.WhenAll(staffTask, appointTask, encountersTask);
-
-        var allAppts   = await appointTask    ?? [];
-        var encounters = await encountersTask ?? [];
+        var doctor        = await userService.GetByIdAsync(doctorId, ct);
+        var allAppts      = await appointmentService.GetAllAsync(doctorUserId: doctorId, cancellationToken: ct);
+        var allEncounters = await encounterService.GetAllAsync(attendingDoctorId: doctorId, cancellationToken: ct);
 
         var todayAppts = allAppts
             .Where(a => a.ScheduledAtUtc.Date == today
@@ -90,14 +84,11 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
         var completedToday = allAppts.Count(a =>
             a.ScheduledAtUtc.Date == today && a.Status == AppointmentStatus.Completed);
 
-        var allEncounters = await client.GetFromJsonAsync<IReadOnlyList<EncounterResponse>>(
-            $"/api/encounters?attendingDoctorId={doctorId}", ct) ?? [];
-
         var vm = new DoctorDashboardViewModel
         {
-            Doctor            = await staffTask ?? new UserSummary(doctorId, userId, string.Empty, UserRoles.Doctor, true, DateTime.UtcNow),
+            Doctor            = doctor ?? new UserSummary(doctorId, User.Identity?.Name ?? string.Empty, string.Empty, UserRoles.Doctor, true, DateTime.UtcNow),
             TodayAppointments = todayAppts,
-            OpenEncounters    = encounters,
+            OpenEncounters    = [.. allEncounters.Where(e => !e.IsClosed)],
             TotalPatientsSeen = allEncounters.Select(e => e.PatientId).Distinct().Count(),
             CompletedToday    = completedToday
         };
@@ -109,16 +100,10 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
 
     private async Task<IActionResult> PatientDashboard(CancellationToken ct)
     {
-        var client   = Api();
-        var response = await client.GetAsync("/api/portal/dashboard", ct);
+        var dashboard = CurrentUserId is { } userId
+            ? await portalService.GetDashboardAsync(userId, ct)
+            : null;
 
-        if (!response.IsSuccessStatusCode)
-        {
-            ViewData["NoLinkedPatient"] = true;
-            return View("PatientIndex", (PatientDashboardViewModel?)null);
-        }
-
-        var dashboard = await response.Content.ReadFromJsonAsync<PortalDashboardResponse>(cancellationToken: ct);
         if (dashboard is null)
         {
             ViewData["NoLinkedPatient"] = true;
@@ -131,7 +116,7 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
             .OrderBy(a => a.ScheduledAtUtc)
             .FirstOrDefault();
 
-        await TryLogPortalSessionAsync(client, dashboard.Profile.PatientId, ct);
+        await TryLogPortalSessionAsync(dashboard.Profile.PatientId, ct);
 
         return View("PatientIndex", new PatientDashboardViewModel
         {
@@ -140,25 +125,26 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
         });
     }
 
-    private async Task TryLogPortalSessionAsync(HttpClient client, Guid patientId, CancellationToken ct)
+    private async Task TryLogPortalSessionAsync(Guid patientId, CancellationToken ct)
     {
         try
         {
-            await client.PostAsJsonAsync("/api/portal/session",
-                new { UserId = Guid.Empty, PatientId = patientId, IpAddress = (string?)null, UserAgent = (string?)null }, ct);
+            await portalService.LogSessionAsync(
+                new LogPortalSessionRequest(CurrentUserId ?? Guid.Empty, patientId, null, null), ct);
         }
-        catch { }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Session logging is non-critical; never fail the page for it.
+        }
     }
 
     // ── Nurse ────────────────────────────────────────────────────────────────
 
     private async Task<IActionResult> NurseDashboard(CancellationToken ct)
     {
-        var client = Api();
-        var today  = DateTime.UtcNow.Date;
+        var today = DateTime.UtcNow.Date;
 
-        var appointments = await client.GetFromJsonAsync<IReadOnlyList<AppointmentResponse>>(
-            "/api/appointments", ct) ?? [];
+        var appointments = await appointmentService.GetAllAsync(cancellationToken: ct);
 
         var queue = appointments
             .Where(a => a.ScheduledAtUtc.Date == today
@@ -173,12 +159,11 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
 
         var vm = new NurseDashboardViewModel
         {
-            TriageQueue        = queue,
+            TriageQueue         = queue,
             VitalsRecordedToday = vitalsRecorded,
-            PendingTriage      = queue.Count(a => a.PreConsultVitals is null)
+            PendingTriage       = queue.Count(a => a.PreConsultVitals is null)
         };
 
         return View("NurseIndex", vm);
     }
-
 }

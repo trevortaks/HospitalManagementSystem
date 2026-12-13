@@ -35,7 +35,8 @@ public class ProjectStructureTests
         Assert.Contains("DistributedApplication.CreateBuilder(", appHostProgram);
         Assert.Contains("AddPostgres(", appHostProgram);
         Assert.Contains("AddDatabase(", appHostProgram);
-        Assert.Contains("AddProject<Projects.HospitalMS_API>", appHostProgram);
+        Assert.Contains("AddProject<Projects.HospitalMS_Web>", appHostProgram);
+        Assert.DoesNotContain("HospitalMS_API", appHostProgram);
     }
 
     private static string FindRepositoryRoot()

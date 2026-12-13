@@ -1,4 +1,6 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Business.Services;
+using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using HospitalMS.Web.Models;
@@ -8,14 +10,17 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("doctors")]
 [RequireSession]
-public sealed class DoctorsController(IHttpClientFactory f) : AppController(f)
+[RoleBasedAuth(UserRoles.Admin)]
+public sealed class DoctorsController(
+    IUserService userService,
+    IAppointmentService appointmentService,
+    IEncounterService encounterService,
+    IHRService hrService) : AppController
 {
-
     [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken ct)
     {
-        var client  = Api();
-        var allUsers = await client.GetFromJsonAsync<List<UserSummary>>("/api/users", ct) ?? [];
+        var allUsers = await userService.GetAllAsync(ct);
         var doctors  = allUsers.Where(u => u.Role == UserRoles.Doctor).ToList();
 
         ViewData["Title"]      = "Doctors";
@@ -26,32 +31,21 @@ public sealed class DoctorsController(IHttpClientFactory f) : AppController(f)
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Details(Guid id, CancellationToken ct)
     {
-        var client = Api();
-
-        var staffTask       = client.GetFromJsonAsync<UserSummary>($"/api/users/{id}", ct);
-        var appointmentsTask= client.GetFromJsonAsync<IReadOnlyList<AppointmentResponse>>($"/api/appointments?doctorUserId={id}", ct);
-        var encountersTask  = client.GetFromJsonAsync<IReadOnlyList<EncounterResponse>>($"/api/encounters?attendingDoctorId={id}", ct);
-        var employeesTask   = client.GetFromJsonAsync<IReadOnlyList<EmployeeRecordResponse>>($"/api/hr/employees?userId={id}", ct);
-
-        await Task.WhenAll(staffTask, appointmentsTask, encountersTask, employeesTask);
-
-        var staff = await staffTask;
+        var staff = await userService.GetByIdAsync(id, ct);
         if (staff is null) return NotFound();
 
-        var employeeRecord = (await employeesTask ?? []).FirstOrDefault();
-
-        IReadOnlyList<LeaveRequestResponse> leaveRequests = [];
-        if (employeeRecord is not null)
-            leaveRequests = await client.GetFromJsonAsync<IReadOnlyList<LeaveRequestResponse>>(
-                $"/api/hr/leave-requests?employeeRecordId={employeeRecord.Id}", ct) ?? [];
+        var employeeRecord = (await hrService.GetEmployeesAsync(userId: id, ct: ct)).FirstOrDefault();
+        IReadOnlyList<LeaveRequestResponse> leaveRequests = employeeRecord is null
+            ? []
+            : await hrService.GetLeaveRequestsAsync(employeeRecordId: employeeRecord.Id, ct: ct);
 
         ViewData["ActivePage"] = "Doctors";
         return View(new StaffDetailViewModel
         {
             Staff          = staff,
             EmployeeRecord = employeeRecord,
-            Appointments   = await appointmentsTask ?? [],
-            Encounters     = await encountersTask ?? [],
+            Appointments   = await appointmentService.GetAllAsync(doctorUserId: id, cancellationToken: ct),
+            Encounters     = await encounterService.GetAllAsync(attendingDoctorId: id, cancellationToken: ct),
             LeaveRequests  = leaveRequests
         });
     }
@@ -59,14 +53,13 @@ public sealed class DoctorsController(IHttpClientFactory f) : AppController(f)
     [HttpPost("create")]
     public async Task<IActionResult> Create([FromForm] RegisterRequest request, CancellationToken ct)
     {
-        var client   = Api();
-        var payload  = request with { Role = UserRoles.Doctor };
-        var response = await client.PostAsJsonAsync("/api/users", payload, ct);
+        var result = await RunAsync(() => userService.RegisterAsync(request with { Role = UserRoles.Doctor }, ct),
+            "Failed to create doctor account. Username may already be taken.");
 
-        if (!response.IsSuccessStatusCode)
-            TempData["Error"] = "Failed to create doctor account. Username may already be taken.";
-        else
+        if (result.Ok)
             TempData["SuccessMessage"] = "Doctor account created successfully.";
+        else
+            TempData["Error"] = result.Error;
 
         return RedirectToAction(nameof(Index));
     }
@@ -74,8 +67,7 @@ public sealed class DoctorsController(IHttpClientFactory f) : AppController(f)
     [HttpGet("{id:guid}/edit")]
     public async Task<IActionResult> Edit(Guid id, CancellationToken ct)
     {
-        var client = Api();
-        var doctor = await client.GetFromJsonAsync<UserSummary>($"/api/users/{id}", ct);
+        var doctor = await userService.GetByIdAsync(id, ct);
         if (doctor is null) return NotFound();
 
         ViewData["ActivePage"] = "Doctors";
@@ -93,24 +85,16 @@ public sealed class DoctorsController(IHttpClientFactory f) : AppController(f)
     [HttpPost("{id:guid}/edit")]
     public async Task<IActionResult> Edit(Guid id, [FromForm] UpdateUserProfileRequest request, CancellationToken ct)
     {
-        var client = Api();
-        var response = await client.PutAsJsonAsync($"/api/users/{id}/profile", request, ct);
-
-        if (!response.IsSuccessStatusCode)
-            TempData["Error"] = "Failed to update doctor profile.";
-        else
-            TempData["SuccessMessage"] = "Doctor profile updated.";
-
+        await RunWithToastAsync(() => userService.UpdateProfileAsync(id, request, ct),
+            "Failed to update doctor profile.", "Doctor profile updated.");
         return RedirectToAction(nameof(Index));
     }
 
     [HttpPost("{id:guid}/toggle")]
     public async Task<IActionResult> Toggle(Guid id, CancellationToken ct)
     {
-        var client = Api();
-        await client.PostAsJsonAsync($"/api/users/{id}/toggle-active", new { }, ct);
-        TempData["SuccessMessage"] = "Doctor status updated.";
+        await RunWithToastAsync(() => userService.ToggleActiveAsync(id, ct),
+            "Failed to update doctor status.", "Doctor status updated.");
         return RedirectToAction(nameof(Index));
     }
-
 }

@@ -16,6 +16,13 @@ public static class DataAccessExtensions
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
             .CreateLogger(nameof(DataAccessExtensions));
 
+        // The in-memory provider (no connection string configured) has no schema to create.
+        if (!context.Database.IsRelational())
+        {
+            logger.LogInformation("Non-relational database provider; skipping schema initialization.");
+            return;
+        }
+
         logger.LogInformation("Initializing database schema...");
 
         foreach (var sql in SchemaDdl)

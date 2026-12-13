@@ -1,4 +1,7 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Business.Services;
+using HospitalMS.Common.Auth;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -7,47 +10,45 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("patients")]
 [RequireSession]
-public sealed class PatientsController(IHttpClientFactory f) : AppController(f)
+[RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.Receptionist)]
+public sealed class PatientsController(
+    IPatientService patientService,
+    IAppointmentService appointmentService,
+    IEncounterService encounterService,
+    IPrescriptionService prescriptionService,
+    ILabService labService,
+    IImagingService imagingService,
+    IBillingService billingService) : AppController
 {
-
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
-        var client = Api();
-        var patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>(
-            "/api/patients", cancellationToken) ?? [];
+        var patients = await patientService.GetAllAsync(cancellationToken);
         return View(patients);
     }
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Details(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-
-        var patientTask      = client.GetFromJsonAsync<PatientResponse>($"/api/patients/{id}", cancellationToken);
-        var appointmentsTask = client.GetFromJsonAsync<IReadOnlyList<AppointmentResponse>>($"/api/appointments?patientId={id}", cancellationToken);
-        var encountersTask   = client.GetFromJsonAsync<IReadOnlyList<EncounterResponse>>($"/api/encounters?patientId={id}", cancellationToken);
-        var prescriptionsTask= client.GetFromJsonAsync<IReadOnlyList<PrescriptionResponse>>($"/api/prescriptions?patientId={id}", cancellationToken);
-        var labOrdersTask    = client.GetFromJsonAsync<IReadOnlyList<LabOrderResponse>>($"/api/lab-orders?patientId={id}", cancellationToken);
-        var imagingTask      = client.GetFromJsonAsync<IReadOnlyList<ImagingRequestResponse>>($"/api/imaging-requests?patientId={id}", cancellationToken);
-        var invoicesTask     = client.GetFromJsonAsync<IReadOnlyList<InvoiceResponse>>($"/api/invoices?patientId={id}", cancellationToken);
-
-        await Task.WhenAll(patientTask, appointmentsTask, encountersTask,
-            prescriptionsTask, labOrdersTask, imagingTask, invoicesTask);
-
-        var patient = await patientTask;
+        var patient = await patientService.GetByIdAsync(id, cancellationToken);
         if (patient is null) return NotFound();
 
+        // Each section is shown only to the roles allowed to read that kind of record.
         ViewData["ActivePage"] = "Patients";
         return View(new PatientDetailViewModel
         {
-            Patient          = patient,
-            Appointments     = await appointmentsTask ?? [],
-            Encounters       = await encountersTask ?? [],
-            Prescriptions    = await prescriptionsTask ?? [],
-            LabOrders        = await labOrdersTask ?? [],
-            ImagingRequests  = await imagingTask ?? [],
-            Invoices         = await invoicesTask ?? []
+            Patient = patient,
+            Appointments = await appointmentService.GetAllAsync(patientId: id, cancellationToken: cancellationToken),
+            Encounters = InAnyRole(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse)
+                ? await encounterService.GetAllAsync(patientId: id, cancellationToken: cancellationToken) : [],
+            Prescriptions = InAnyRole(UserRoles.Admin, UserRoles.Doctor, UserRoles.Pharmacist)
+                ? await prescriptionService.GetAllAsync(patientId: id, cancellationToken: cancellationToken) : [],
+            LabOrders = InAnyRole(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.LabTechnician)
+                ? await labService.GetAllOrdersAsync(patientId: id, cancellationToken: cancellationToken) : [],
+            ImagingRequests = InAnyRole(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.Radiologist)
+                ? await imagingService.GetAllRequestsAsync(patientId: id, cancellationToken: cancellationToken) : [],
+            Invoices = InAnyRole(UserRoles.Admin, UserRoles.AccountsManager, UserRoles.Doctor, UserRoles.Receptionist)
+                ? await billingService.GetAllInvoicesAsync(patientId: id, cancellationToken: cancellationToken) : []
         });
     }
 
@@ -57,12 +58,10 @@ public sealed class PatientsController(IHttpClientFactory f) : AppController(f)
     [HttpPost("create")]
     public async Task<IActionResult> Create(CreatePatientRequest request, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var response = await client.PostAsJsonAsync("/api/patients", request, cancellationToken);
-
-        if (!response.IsSuccessStatusCode)
+        var result = await RunAsync(() => patientService.CreateAsync(request, cancellationToken), "Failed to create patient.");
+        if (!result.Ok)
         {
-            ModelState.AddModelError(string.Empty, "Failed to create patient.");
+            ModelState.AddModelError(string.Empty, result.Error!);
             return View(request);
         }
 
@@ -73,10 +72,7 @@ public sealed class PatientsController(IHttpClientFactory f) : AppController(f)
     [HttpGet("{id:guid}/edit")]
     public async Task<IActionResult> Edit(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var patient = await client.GetFromJsonAsync<PatientResponse>(
-            $"/api/patients/{id}", cancellationToken);
-
+        var patient = await patientService.GetByIdAsync(id, cancellationToken);
         if (patient is null)
             return NotFound();
 
@@ -93,12 +89,10 @@ public sealed class PatientsController(IHttpClientFactory f) : AppController(f)
     [HttpPost("{id:guid}/edit")]
     public async Task<IActionResult> Edit(Guid id, UpdatePatientRequest request, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var response = await client.PutAsJsonAsync($"/api/patients/{id}", request, cancellationToken);
-
-        if (!response.IsSuccessStatusCode)
+        var result = await RunAsync(() => patientService.UpdateAsync(id, request, cancellationToken), "Failed to update patient.");
+        if (!result.Ok)
         {
-            ModelState.AddModelError(string.Empty, "Failed to update patient.");
+            ModelState.AddModelError(string.Empty, result.Error!);
             return View(request);
         }
 
@@ -109,10 +103,8 @@ public sealed class PatientsController(IHttpClientFactory f) : AppController(f)
     [HttpPost("{id:guid}/delete")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.DeleteAsync($"/api/patients/{id}", cancellationToken);
-        TempData["SuccessMessage"] = "Patient record deleted.";
+        await RunWithToastAsync(() => patientService.DeleteAsync(id, cancellationToken),
+            "Failed to delete patient.", "Patient record deleted.");
         return RedirectToAction("Index");
     }
-
 }

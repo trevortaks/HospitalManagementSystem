@@ -12,7 +12,6 @@ The AppHost starts the Aspire dashboard for local development at:
 
 - Dashboard: http://localhost:18888
 - Web service: http://localhost:5001
-- API service: http://localhost:5002
 - PostgreSQL: localhost:5432
 
 If you override `ASPNETCORE_URLS` before starting the AppHost, the dashboard uses your custom URL instead.
@@ -21,13 +20,13 @@ If you override `ASPNETCORE_URLS` before starting the AppHost, the dashboard use
 
 The dashboard gives a single place to monitor and orchestrate the HospitalMS local stack:
 
-- **Resources**: `hospitalms-web`, `hospitalms-api`, `postgres`, and the `hospitalms` database
+- **Resources**: `hospitalms-web`, `postgres`, and the `hospitalms` database
 - **Status**: running, starting, stopped, and failed states for each resource
-- **Endpoints**: the web and API HTTP endpoints plus PostgreSQL connection information
+- **Endpoints**: the app's HTTP endpoint plus PostgreSQL connection information
 - **Logs**: live console logs from all resources with built-in filtering and search
 - **Traces**: distributed traces emitted through OpenTelemetry OTLP export
 - **Metrics**: ASP.NET Core request metrics, HTTP client metrics, and runtime metrics flowing into Aspire
-- **Health**: `/health` readiness results for the web and API services
+- **Health**: `/health` readiness results for the app
 - **Environment**: injected environment variables, including selected values mirrored from each service's `appsettings*.json`
 
 ## Navigation tips
@@ -40,7 +39,7 @@ The dashboard gives a single place to monitor and orchestrate the HospitalMS loc
 
 ## Interpreting the metrics
 
-- **ASP.NET Core metrics** help confirm request volume and request duration for the web and API projects.
+- **ASP.NET Core metrics** help confirm request volume and request duration for the app.
 - **HTTP client metrics** appear when one service calls another through service discovery-enabled clients.
 - **Runtime metrics** help explain CPU and memory pressure by showing managed runtime activity such as GC and thread pool behavior.
 - **Resource usage** in the resource list helps confirm whether a service is under stress or idle.
@@ -55,8 +54,6 @@ info: Aspire.Hosting.DistributedApplication[0]
 info: Aspire.Hosting.DistributedApplication[0]
       Resource 'postgres' started
 info: Aspire.Hosting.DistributedApplication[0]
-      Resource 'hospitalms-api' started
-info: Aspire.Hosting.DistributedApplication[0]
       Resource 'hospitalms-web' started
 ```
 
@@ -67,14 +64,13 @@ Exact wording can vary by SDK version, but the dashboard URL and per-resource st
 After a healthy startup, expect to see:
 
 - `postgres` and `hospitalms` marked healthy and running
-- `hospitalms-api` marked running with an HTTP endpoint on port `5002` and a passing `/health` check
-- `hospitalms-web` marked running with an HTTP endpoint on port `5001`, a passing `/health` check, and a dependency on `hospitalms-api`
+- `hospitalms-web` marked running with an HTTP endpoint on port `5001` (pages and `/api`) and a passing `/health` check
 - live logs and OpenTelemetry traces visible within a few seconds of traffic hitting the services
 
 ## Troubleshooting
 
 - **Dashboard does not open**: confirm port `18888` is free or set a different `ASPNETCORE_URLS` value before starting the AppHost.
 - **No traces or metrics**: verify the AppHost is starting the services and that the projects were launched through `HospitalMS.AppHost`, not separately.
-- **No health status**: confirm the resource shows `/health` and that the web or API process is still running.
+- **No health status**: confirm the resource shows `/health` and that the app process is still running.
 - **PostgreSQL does not start**: make sure Docker is running locally because Aspire provisions PostgreSQL as a container resource.
 - **Logs are empty**: reload the resource view and confirm the target project is still in `Running` state.

@@ -1,4 +1,7 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Business.Services;
+using HospitalMS.Common.Auth;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,9 +9,9 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("audit")]
 [RequireSession]
-public sealed class AuditController(IHttpClientFactory f) : AppController(f)
+[RoleBasedAuth(UserRoles.Admin)]
+public sealed class AuditController(IAuditService auditService) : AppController
 {
-
     [HttpGet("")]
     public async Task<IActionResult> Index(
         [FromQuery] string? entityType,
@@ -18,18 +21,12 @@ public sealed class AuditController(IHttpClientFactory f) : AppController(f)
         [FromQuery] DateTime? to,
         CancellationToken cancellationToken)
     {
-        var client = Api();
-
-        var qs = new List<string>();
-        if (!string.IsNullOrWhiteSpace(entityType)) qs.Add($"entityType={Uri.EscapeDataString(entityType)}");
-        if (!string.IsNullOrWhiteSpace(action))     qs.Add($"action={Uri.EscapeDataString(action)}");
-        if (userId.HasValue)                         qs.Add($"userId={userId}");
-        if (from.HasValue)                           qs.Add($"from={from.Value:o}");
-        if (to.HasValue)                             qs.Add($"to={to.Value:o}");
-        qs.Add("limit=200");
-
-        var url = "/api/audit-entries" + (qs.Any() ? "?" + string.Join("&", qs) : "");
-        var entries = await client.GetFromJsonAsync<IReadOnlyList<AuditEntryResponse>>(url, cancellationToken) ?? [];
+        var filter = new AuditEntryFilter(
+            string.IsNullOrWhiteSpace(entityType) ? null : entityType,
+            null,
+            string.IsNullOrWhiteSpace(action) ? null : action,
+            userId, from, to);
+        var entries = await auditService.GetEntriesAsync(filter, 200, cancellationToken);
 
         ViewBag.EntityType = entityType;
         ViewBag.Action     = action;
@@ -40,5 +37,4 @@ public sealed class AuditController(IHttpClientFactory f) : AppController(f)
         ViewData["ActivePage"] = "Audit";
         return View(entries);
     }
-
 }

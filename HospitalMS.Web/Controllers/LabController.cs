@@ -1,4 +1,7 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Business.Services;
+using HospitalMS.Common.Auth;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,80 +9,70 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("lab")]
 [RequireSession]
-public sealed class LabController(IHttpClientFactory f) : AppController(f)
+public sealed class LabController(ILabService labService, IUserService userService) : AppController
 {
-
     // ── Panels ───────────────────────────────────────────────────────────────
 
     [HttpGet("panels")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.LabTechnician, UserRoles.Radiologist)]
     public async Task<IActionResult> Panels(CancellationToken cancellationToken)
     {
-        var client = Api();
-        var panels = await client.GetFromJsonAsync<IReadOnlyList<LabOrderPanelResponse>>(
-            "/api/lab-panels", cancellationToken) ?? [];
+        var panels = await labService.GetAllPanelsAsync(cancellationToken: cancellationToken);
         return View(panels);
     }
 
     [HttpGet("panels/create")]
+    [RoleBasedAuth(UserRoles.Admin)]
     public IActionResult CreatePanel() =>
         View(new CreateLabOrderPanelRequest(string.Empty, string.Empty));
 
     [HttpPost("panels/create")]
+    [RoleBasedAuth(UserRoles.Admin)]
     public async Task<IActionResult> CreatePanel(CreateLabOrderPanelRequest request, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var response = await client.PostAsJsonAsync("/api/lab-panels", request, cancellationToken);
-        if (!response.IsSuccessStatusCode)
+        var result = await RunAsync(() => labService.CreatePanelAsync(request, cancellationToken), "Failed to create panel.");
+        if (!result.Ok)
         {
-            ModelState.AddModelError(string.Empty, "Failed to create panel.");
+            ModelState.AddModelError(string.Empty, result.Error!);
             return View(request);
         }
+
         return RedirectToAction(nameof(Panels));
     }
 
     [HttpPost("panels/{id:guid}/toggle-active")]
+    [RoleBasedAuth(UserRoles.Admin)]
     public async Task<IActionResult> TogglePanelActive(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.PatchAsync($"/api/lab-panels/{id}/toggle-active", null, cancellationToken);
+        await RunWithToastAsync(() => labService.TogglePanelActiveAsync(id, cancellationToken), "Failed to update panel.");
         return RedirectToAction(nameof(Panels));
     }
 
     // ── Orders ───────────────────────────────────────────────────────────────
 
     [HttpGet("orders")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.LabTechnician)]
     public async Task<IActionResult> Orders(
         [FromQuery] Guid? patientId,
         [FromQuery] Guid? encounterId,
         [FromQuery] string? status,
         CancellationToken cancellationToken)
     {
-        var client = Api();
-        var qs = BuildQueryString(
-            ("patientId", patientId?.ToString()),
-            ("encounterId", encounterId?.ToString()),
-            ("status", status));
-        var orders = await client.GetFromJsonAsync<IReadOnlyList<LabOrderResponse>>(
-            $"/api/lab-orders{qs}", cancellationToken) ?? [];
+        var orders = await labService.GetAllOrdersAsync(patientId, encounterId, status, cancellationToken);
+
         ViewBag.PatientId = patientId;
         ViewBag.StatusFilter = status;
         return View(orders);
     }
 
     [HttpGet("orders/create")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> CreateOrder(
         [FromQuery] Guid? encounterId,
         [FromQuery] Guid? patientId,
         CancellationToken cancellationToken)
     {
-        var client = Api();
-        var panels = await client.GetFromJsonAsync<IReadOnlyList<LabOrderPanelResponse>>(
-            "/api/lab-panels?activeOnly=true", cancellationToken) ?? [];
-        var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>(
-            "/api/users", cancellationToken) ?? [];
-
-        ViewBag.Panels = panels;
-        ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+        await LoadOrderFormListsAsync(cancellationToken);
         ViewBag.PreselectedEncounterId = encounterId;
         ViewBag.PreselectedPatientId = patientId;
 
@@ -90,57 +83,61 @@ public sealed class LabController(IHttpClientFactory f) : AppController(f)
     }
 
     [HttpPost("orders/create")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> CreateOrder(CreateLabOrderRequest request, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var response = await client.PostAsJsonAsync("/api/lab-orders", request, cancellationToken);
-        if (!response.IsSuccessStatusCode)
+        var result = await RunAsync(() => labService.CreateOrderAsync(request, cancellationToken), "Failed to create lab order.");
+        if (!result.Ok)
         {
-            ModelState.AddModelError(string.Empty, "Failed to create lab order.");
-            var panels = await client.GetFromJsonAsync<IReadOnlyList<LabOrderPanelResponse>>("/api/lab-panels?activeOnly=true", cancellationToken) ?? [];
-            var users  = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
-            ViewBag.Panels  = panels;
-            ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+            ModelState.AddModelError(string.Empty, result.Error!);
+            await LoadOrderFormListsAsync(cancellationToken);
             return View(request);
         }
+
         return RedirectToAction(nameof(Orders), new { patientId = request.PatientId });
     }
 
     [HttpGet("orders/{id:guid}")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.LabTechnician)]
     public async Task<IActionResult> OrderDetail(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var order = await client.GetFromJsonAsync<LabOrderResponse>($"/api/lab-orders/{id}", cancellationToken);
+        var order = await labService.GetOrderByIdAsync(id, cancellationToken);
         if (order is null) return NotFound();
 
-        var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
+        var users = await userService.GetAllAsync(cancellationToken);
         ViewBag.LabTechnicians = users.Where(u => u.Role is "LabTechnician" or "Radiologist" or "Administrator").ToList();
+
         return View(order);
     }
 
     [HttpPost("orders/{id:guid}/collect")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.LabTechnician, UserRoles.Nurse)]
     public async Task<IActionResult> CollectOrder(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.PatchAsync($"/api/lab-orders/{id}/collect", null, cancellationToken);
+        await RunWithToastAsync(() => labService.CollectOrderAsync(id, cancellationToken), "Failed to mark the sample collected.");
         return RedirectToAction(nameof(OrderDetail), new { id });
     }
 
     [HttpPost("orders/{id:guid}/cancel")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> CancelOrder(Guid id, Guid? patientId, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.PatchAsync($"/api/lab-orders/{id}/cancel", null, cancellationToken);
+        await RunWithToastAsync(() => labService.CancelOrderAsync(id, cancellationToken), "Failed to cancel lab order.");
         return RedirectToAction(nameof(Orders), new { patientId });
     }
 
     [HttpPost("orders/{id:guid}/results")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.LabTechnician, UserRoles.Radiologist)]
     public async Task<IActionResult> AddResult(Guid id, AddLabResultRequest request, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.PostAsJsonAsync($"/api/lab-orders/{id}/results", request, cancellationToken);
+        await RunWithToastAsync(() => labService.AddResultAsync(id, request, cancellationToken), "Failed to add result.");
         return RedirectToAction(nameof(OrderDetail), new { id });
     }
 
-
+    private async Task LoadOrderFormListsAsync(CancellationToken cancellationToken)
+    {
+        ViewBag.Panels = await labService.GetAllPanelsAsync(true, cancellationToken);
+        var users = await userService.GetAllAsync(cancellationToken);
+        ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+    }
 }

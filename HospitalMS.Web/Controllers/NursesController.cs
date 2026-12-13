@@ -1,4 +1,6 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Business.Services;
+using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using HospitalMS.Web.Models;
@@ -8,14 +10,16 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("nurses")]
 [RequireSession]
-public sealed class NursesController(IHttpClientFactory f) : AppController(f)
+[RoleBasedAuth(UserRoles.Admin)]
+public sealed class NursesController(
+    IUserService userService,
+    IEncounterService encounterService,
+    IHRService hrService) : AppController
 {
-
     [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken ct)
     {
-        var client   = Api();
-        var allUsers = await client.GetFromJsonAsync<List<UserSummary>>("/api/users", ct) ?? [];
+        var allUsers = await userService.GetAllAsync(ct);
         var nurses   = allUsers.Where(u => u.Role == UserRoles.Nurse).ToList();
 
         ViewData["Title"]      = "Nurses";
@@ -26,23 +30,13 @@ public sealed class NursesController(IHttpClientFactory f) : AppController(f)
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Details(Guid id, CancellationToken ct)
     {
-        var client = Api();
-
-        var staffTask      = client.GetFromJsonAsync<UserSummary>($"/api/users/{id}", ct);
-        var encountersTask = client.GetFromJsonAsync<IReadOnlyList<EncounterResponse>>($"/api/encounters?attendingDoctorId={id}", ct);
-        var employeesTask  = client.GetFromJsonAsync<IReadOnlyList<EmployeeRecordResponse>>($"/api/hr/employees?userId={id}", ct);
-
-        await Task.WhenAll(staffTask, encountersTask, employeesTask);
-
-        var staff = await staffTask;
+        var staff = await userService.GetByIdAsync(id, ct);
         if (staff is null) return NotFound();
 
-        var employeeRecord = (await employeesTask ?? []).FirstOrDefault();
-
-        IReadOnlyList<LeaveRequestResponse> leaveRequests = [];
-        if (employeeRecord is not null)
-            leaveRequests = await client.GetFromJsonAsync<IReadOnlyList<LeaveRequestResponse>>(
-                $"/api/hr/leave-requests?employeeRecordId={employeeRecord.Id}", ct) ?? [];
+        var employeeRecord = (await hrService.GetEmployeesAsync(userId: id, ct: ct)).FirstOrDefault();
+        IReadOnlyList<LeaveRequestResponse> leaveRequests = employeeRecord is null
+            ? []
+            : await hrService.GetLeaveRequestsAsync(employeeRecordId: employeeRecord.Id, ct: ct);
 
         ViewData["ActivePage"] = "Nurses";
         return View(new StaffDetailViewModel
@@ -50,7 +44,7 @@ public sealed class NursesController(IHttpClientFactory f) : AppController(f)
             Staff          = staff,
             EmployeeRecord = employeeRecord,
             Appointments   = [],
-            Encounters     = await encountersTask ?? [],
+            Encounters     = await encounterService.GetAllAsync(attendingDoctorId: id, cancellationToken: ct),
             LeaveRequests  = leaveRequests
         });
     }
@@ -58,14 +52,13 @@ public sealed class NursesController(IHttpClientFactory f) : AppController(f)
     [HttpPost("create")]
     public async Task<IActionResult> Create([FromForm] RegisterRequest request, CancellationToken ct)
     {
-        var client   = Api();
-        var payload  = request with { Role = UserRoles.Nurse };
-        var response = await client.PostAsJsonAsync("/api/users", payload, ct);
+        var result = await RunAsync(() => userService.RegisterAsync(request with { Role = UserRoles.Nurse }, ct),
+            "Failed to create nurse account. Username may already be taken.");
 
-        if (!response.IsSuccessStatusCode)
-            TempData["Error"] = "Failed to create nurse account. Username may already be taken.";
-        else
+        if (result.Ok)
             TempData["SuccessMessage"] = "Nurse account created successfully.";
+        else
+            TempData["Error"] = result.Error;
 
         return RedirectToAction(nameof(Index));
     }
@@ -73,13 +66,12 @@ public sealed class NursesController(IHttpClientFactory f) : AppController(f)
     [HttpGet("{id:guid}/edit")]
     public async Task<IActionResult> Edit(Guid id, CancellationToken ct)
     {
-        var client = Api();
-        var nurse  = await client.GetFromJsonAsync<UserSummary>($"/api/users/{id}", ct);
+        var nurse  = await userService.GetByIdAsync(id, ct);
         if (nurse is null) return NotFound();
 
         ViewData["ActivePage"] = "Nurses";
-        ViewData["NurseId"]    = id;
-        ViewData["NurseName"]  = $"{nurse.FirstName} {nurse.LastName}".Trim().Length > 0
+        ViewData["NurseId"] = id;
+        ViewData["NurseName"] = $"{nurse.FirstName} {nurse.LastName}".Trim().Length > 0
             ? $"{nurse.FirstName} {nurse.LastName}".Trim()
             : nurse.Username;
 
@@ -92,24 +84,16 @@ public sealed class NursesController(IHttpClientFactory f) : AppController(f)
     [HttpPost("{id:guid}/edit")]
     public async Task<IActionResult> Edit(Guid id, [FromForm] UpdateUserProfileRequest request, CancellationToken ct)
     {
-        var client   = Api();
-        var response = await client.PutAsJsonAsync($"/api/users/{id}/profile", request, ct);
-
-        if (!response.IsSuccessStatusCode)
-            TempData["Error"] = "Failed to update nurse profile.";
-        else
-            TempData["SuccessMessage"] = "Nurse profile updated.";
-
+        await RunWithToastAsync(() => userService.UpdateProfileAsync(id, request, ct),
+            "Failed to update nurse profile.", "Nurse profile updated.");
         return RedirectToAction(nameof(Index));
     }
 
     [HttpPost("{id:guid}/toggle")]
     public async Task<IActionResult> Toggle(Guid id, CancellationToken ct)
     {
-        var client = Api();
-        await client.PostAsJsonAsync($"/api/users/{id}/toggle-active", new { }, ct);
-        TempData["SuccessMessage"] = "Nurse status updated.";
+        await RunWithToastAsync(() => userService.ToggleActiveAsync(id, ct),
+            "Failed to update nurse status.", "Nurse status updated.");
         return RedirectToAction(nameof(Index));
     }
-
 }

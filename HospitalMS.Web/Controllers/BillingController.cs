@@ -1,4 +1,7 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Business.Services;
+using HospitalMS.Common.Auth;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,25 +9,23 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("billing")]
 [RequireSession]
-public sealed class BillingController(IHttpClientFactory f) : AppController(f)
+public sealed class BillingController(
+    IBillingService billingService,
+    IInsuranceService insuranceService,
+    IUserService userService) : AppController
 {
+    private static readonly string[] InvoiceReaders =
+        [UserRoles.Admin, UserRoles.AccountsManager, UserRoles.Doctor, UserRoles.Receptionist];
+
+    private static readonly string[] InsuranceRoles = [UserRoles.Admin, UserRoles.AccountsManager];
 
     // ── Invoices ─────────────────────────────────────────────────────────────
 
     [HttpGet("invoices")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager, UserRoles.Doctor, UserRoles.Receptionist)]
     public async Task<IActionResult> Invoices([FromQuery] Guid? patientId, [FromQuery] string? status, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var url = "/api/invoices";
-        var qs = new List<string>();
-        if (patientId.HasValue) qs.Add($"patientId={patientId}");
-        if (!string.IsNullOrWhiteSpace(status)) qs.Add($"status={status}");
-        if (qs.Any()) url += "?" + string.Join("&", qs);
-
-        var response = await client.GetAsync(url, cancellationToken);
-        IReadOnlyList<InvoiceResponse> invoices = [];
-        if (response.IsSuccessStatusCode)
-            invoices = await response.Content.ReadFromJsonAsync<IReadOnlyList<InvoiceResponse>>(cancellationToken) ?? [];
+        var invoices = await billingService.GetAllInvoicesAsync(patientId, status, cancellationToken);
 
         ViewBag.PatientId = patientId;
         ViewBag.Status = status;
@@ -34,61 +35,47 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
     }
 
     [HttpGet("invoices/{id:guid}")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager, UserRoles.Doctor, UserRoles.Receptionist)]
     public async Task<IActionResult> InvoiceDetail(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var response = await client.GetAsync($"/api/invoices/{id}", cancellationToken);
-        if (!response.IsSuccessStatusCode) return NotFound();
-        var invoice = await response.Content.ReadFromJsonAsync<InvoiceResponse>(cancellationToken);
+        var invoice = await billingService.GetInvoiceByIdAsync(id, cancellationToken);
         if (invoice is null) return NotFound();
 
-        var chargeItems = await client.GetFromJsonAsync<IReadOnlyList<ChargeItemResponse>>(
-            "/api/charge-items?activeOnly=true", cancellationToken) ?? [];
+        var canManageBilling = InAnyRole(InsuranceRoles);
 
-        var usersResponse = await client.GetAsync("/api/users", cancellationToken);
-        IReadOnlyList<UserSummary> accountsStaff = [];
-        if (usersResponse.IsSuccessStatusCode)
-        {
-            var all = await usersResponse.Content.ReadFromJsonAsync<IReadOnlyList<UserSummary>>(cancellationToken) ?? [];
-            accountsStaff = [.. all.Where(u => u.Role is "AccountsManager" or "Admin")];
-        }
+        var chargeItems = canManageBilling
+            ? await billingService.GetAllChargeItemsAsync(true, cancellationToken)
+            : [];
 
-        var claimsResponse = await client.GetAsync($"/api/insurance/claims/{id}", cancellationToken);
+        var users = await userService.GetAllAsync(cancellationToken);
+        IReadOnlyList<UserSummary> accountsStaff = [.. users.Where(u => u.Role is "AccountsManager" or "Admin")];
+
+        // Claims and policies are visible to the insurance roles only.
         IReadOnlyList<InsuranceClaimResponse> claims = [];
-        if (claimsResponse.IsSuccessStatusCode)
-            claims = await claimsResponse.Content.ReadFromJsonAsync<IReadOnlyList<InsuranceClaimResponse>>(cancellationToken) ?? [];
-
-        // Active policies for this patient, used by the "File claim" form.
-        var policiesResponse = await client.GetAsync($"/api/insurance/patient/{invoice.PatientId}", cancellationToken);
         IReadOnlyList<PatientInsuranceResponse> policies = [];
-        if (policiesResponse.IsSuccessStatusCode)
+        if (canManageBilling)
         {
-            var all = await policiesResponse.Content.ReadFromJsonAsync<IReadOnlyList<PatientInsuranceResponse>>(cancellationToken) ?? [];
-            policies = [.. all.Where(p => p.IsActive).OrderByDescending(p => p.IsPrimary)];
+            claims = await insuranceService.GetClaimsForInvoiceAsync(id, cancellationToken);
+            var allPolicies = await insuranceService.GetPatientInsuranceAsync(invoice.PatientId, cancellationToken);
+            policies = [.. allPolicies.Where(p => p.IsActive).OrderByDescending(p => p.IsPrimary)];
         }
 
         ViewBag.ChargeItems = chargeItems;
         ViewBag.AccountsStaff = accountsStaff;
         ViewBag.Claims = claims;
         ViewBag.Policies = policies;
-        // Claims endpoints are restricted to these roles; a 403 on the lookups above means the same.
-        ViewBag.CanManageClaims = claimsResponse.IsSuccessStatusCode;
+        ViewBag.CanManageClaims = canManageBilling;
         ViewData["Title"] = $"Invoice {invoice.InvoiceNumber}";
         ViewData["ActivePage"] = "Billing";
         return View(invoice);
     }
 
     [HttpGet("invoices/create")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager, UserRoles.Receptionist)]
     public async Task<IActionResult> CreateInvoice([FromQuery] Guid? patientId, [FromQuery] Guid? encounterId, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var usersResponse = await client.GetAsync("/api/users", cancellationToken);
-        IReadOnlyList<UserSummary> staff = [];
-        if (usersResponse.IsSuccessStatusCode)
-        {
-            var all = await usersResponse.Content.ReadFromJsonAsync<IReadOnlyList<UserSummary>>(cancellationToken) ?? [];
-            staff = [.. all.Where(u => u.Role is "AccountsManager" or "Admin" or "Receptionist")];
-        }
+        var users = await userService.GetAllAsync(cancellationToken);
+        IReadOnlyList<UserSummary> staff = [.. users.Where(u => u.Role is "AccountsManager" or "Admin" or "Receptionist")];
 
         ViewBag.Staff = staff;
         ViewBag.PreselectedPatientId = patientId;
@@ -99,84 +86,81 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
     }
 
     [HttpPost("invoices/create")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager, UserRoles.Receptionist)]
     public async Task<IActionResult> CreateInvoice(CreateInvoiceRequest request, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var response = await client.PostAsJsonAsync("/api/invoices", request, cancellationToken);
-        if (!response.IsSuccessStatusCode)
+        var result = await RunAsync(() => billingService.CreateInvoiceAsync(request, cancellationToken), "Failed to create invoice.");
+        if (!result.Ok)
         {
-            TempData["Error"] = "Failed to create invoice.";
+            TempData["Error"] = result.Error;
             return RedirectToAction(nameof(Invoices));
         }
-        var invoice = await response.Content.ReadFromJsonAsync<InvoiceResponse>(cancellationToken);
+
         TempData["SuccessMessage"] = "Invoice created.";
-        return RedirectToAction(nameof(InvoiceDetail), new { id = invoice!.Id });
+        return RedirectToAction(nameof(InvoiceDetail), new { id = result.Value!.Id });
     }
 
     [HttpPost("invoices/{id:guid}/line-items")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager)]
     public async Task<IActionResult> AddLineItem(Guid id, [FromForm] Guid chargeItemId, [FromForm] int quantity, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.PostAsJsonAsync($"/api/invoices/{id}/line-items", new AddLineItemRequest(chargeItemId, quantity), cancellationToken);
+        await RunWithToastAsync(
+            () => billingService.AddLineItemAsync(id, new AddLineItemRequest(chargeItemId, quantity), cancellationToken),
+            "Failed to add line item.");
         return RedirectToAction(nameof(InvoiceDetail), new { id });
     }
 
     [HttpPost("invoices/{id:guid}/line-items/{lineItemId:guid}/remove")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager)]
     public async Task<IActionResult> RemoveLineItem(Guid id, Guid lineItemId, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.DeleteAsync($"/api/invoices/{id}/line-items/{lineItemId}", cancellationToken);
+        await RunWithToastAsync(() => billingService.RemoveLineItemAsync(id, lineItemId, cancellationToken), "Failed to remove line item.");
         return RedirectToAction(nameof(InvoiceDetail), new { id });
     }
 
     [HttpPost("invoices/{id:guid}/issue")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager)]
     public async Task<IActionResult> IssueInvoice(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var response = await client.PatchAsync($"/api/invoices/{id}/issue", null, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-            TempData["Error"] = "Cannot issue invoice — ensure it has at least one line item.";
-        else
-            TempData["SuccessMessage"] = "Invoice issued.";
+        await RunWithToastAsync(() => billingService.IssueInvoiceAsync(id, cancellationToken),
+            "Cannot issue invoice — ensure it has at least one line item.", "Invoice issued.");
         return RedirectToAction(nameof(InvoiceDetail), new { id });
     }
 
     [HttpPost("invoices/{id:guid}/void")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager)]
     public async Task<IActionResult> VoidInvoice(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.PatchAsync($"/api/invoices/{id}/void", null, cancellationToken);
-        TempData["SuccessMessage"] = "Invoice voided.";
+        await RunWithToastAsync(() => billingService.VoidInvoiceAsync(id, cancellationToken),
+            "Failed to void invoice.", "Invoice voided.");
         return RedirectToAction(nameof(InvoiceDetail), new { id });
     }
 
     [HttpPost("invoices/{id:guid}/payments")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager)]
     public async Task<IActionResult> RecordPayment(Guid id, [FromForm] decimal amount, [FromForm] string method,
         [FromForm] Guid recordedByUserId, [FromForm] string? referenceNumber, [FromForm] string? notes, CancellationToken cancellationToken)
     {
-        var client = Api();
         var request = new RecordPaymentRequest(id, amount, method, recordedByUserId, referenceNumber, notes);
-        var response = await client.PostAsJsonAsync($"/api/invoices/{id}/payments", request, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-            TempData["Error"] = "Failed to record payment.";
-        else
-            TempData["SuccessMessage"] = "Payment recorded.";
+        await RunWithToastAsync(() => billingService.RecordPaymentAsync(request, cancellationToken),
+            "Failed to record payment.", "Payment recorded.");
         return RedirectToAction(nameof(InvoiceDetail), new { id });
     }
 
     // ── Charge Items ─────────────────────────────────────────────────────────
 
     [HttpGet("charge-items")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager)]
     public async Task<IActionResult> ChargeItems(CancellationToken cancellationToken)
     {
-        var client = Api();
-        var items = await client.GetFromJsonAsync<IReadOnlyList<ChargeItemResponse>>("/api/charge-items", cancellationToken) ?? [];
+        var items = await billingService.GetAllChargeItemsAsync(cancellationToken: cancellationToken);
         ViewData["Title"] = "Charge Items";
         ViewData["ActivePage"] = "Billing";
         return View(items);
     }
 
     [HttpGet("charge-items/create")]
+    [RoleBasedAuth(UserRoles.Admin)]
     public IActionResult CreateChargeItem()
     {
         ViewData["Title"] = "New Charge Item";
@@ -185,24 +169,25 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
     }
 
     [HttpPost("charge-items/create")]
+    [RoleBasedAuth(UserRoles.Admin)]
     public async Task<IActionResult> CreateChargeItem(CreateChargeItemRequest request, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.PostAsJsonAsync("/api/charge-items", request, cancellationToken);
+        await RunWithToastAsync(() => billingService.CreateChargeItemAsync(request, cancellationToken), "Failed to create charge item.");
         return RedirectToAction(nameof(ChargeItems));
     }
 
     [HttpPost("charge-items/{id:guid}/toggle")]
+    [RoleBasedAuth(UserRoles.Admin)]
     public async Task<IActionResult> ToggleChargeItem(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.PatchAsync($"/api/charge-items/{id}/toggle-active", null, cancellationToken);
+        await RunWithToastAsync(() => billingService.ToggleChargeItemActiveAsync(id, cancellationToken), "Failed to update charge item.");
         return RedirectToAction(nameof(ChargeItems));
     }
 
-    // ── Helpers ──────────────────────────────────────────────────────────────
+    // ── Insurance claims ─────────────────────────────────────────────────────
 
     [HttpPost("invoices/{id:guid}/claims")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager)]
     public async Task<IActionResult> FileClaim(Guid id, Guid patientInsuranceId, string? claimNumber, CancellationToken cancellationToken)
     {
         if (patientInsuranceId == Guid.Empty || string.IsNullOrWhiteSpace(claimNumber))
@@ -211,19 +196,15 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
             return RedirectToAction("InvoiceDetail", new { id });
         }
 
-        var client = Api();
-        var response = await client.PostAsJsonAsync("/api/insurance/claims",
-            new CreateInsuranceClaimRequest(id, patientInsuranceId, claimNumber.Trim()), cancellationToken);
-
-        if (response.IsSuccessStatusCode)
-            TempData["SuccessMessage"] = "Claim filed.";
-        else
-            TempData["Error"] = await ApiErrorAsync(response, "Failed to file claim.", cancellationToken);
+        await RunWithToastAsync(
+            () => insuranceService.CreateClaimAsync(new CreateInsuranceClaimRequest(id, patientInsuranceId, claimNumber.Trim()), cancellationToken),
+            "Failed to file claim.", "Claim filed.");
 
         return RedirectToAction("InvoiceDetail", new { id });
     }
 
     [HttpPost("invoices/{id:guid}/claims/{claimId:guid}/status")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager)]
     public async Task<IActionResult> UpdateClaimStatus(Guid id, Guid claimId, string status,
         decimal? approvedAmount, string? rejectionReason, CancellationToken cancellationToken)
     {
@@ -231,14 +212,9 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
         var amount = status is "Approved" or "Paid" ? approvedAmount : null;
         var reason = status == "Rejected" && !string.IsNullOrWhiteSpace(rejectionReason) ? rejectionReason.Trim() : null;
 
-        var client = Api();
-        var response = await client.PatchAsJsonAsync($"/api/insurance/claims/{claimId}/status",
-            new UpdateClaimStatusRequest(status, amount, reason), cancellationToken);
-
-        if (response.IsSuccessStatusCode)
-            TempData["SuccessMessage"] = $"Claim marked {status.ToLowerInvariant()}.";
-        else
-            TempData["Error"] = await ApiErrorAsync(response, "Failed to update claim.", cancellationToken);
+        await RunWithToastAsync(
+            () => insuranceService.UpdateClaimStatusAsync(claimId, new UpdateClaimStatusRequest(status, amount, reason), cancellationToken),
+            "Failed to update claim.", $"Claim marked {status.ToLowerInvariant()}.");
 
         return RedirectToAction("InvoiceDetail", new { id });
     }

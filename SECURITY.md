@@ -7,7 +7,7 @@ Configure JWT settings in `appsettings.json` or environment-specific configurati
 ```json
 "JwtSettings": {
   "Secret": "ChangeThisJwtSecretInProduction1234567890",
-  "Issuer": "HospitalMS.API",
+  "Issuer": "HospitalMS.Web",
   "Audience": "HospitalMS.Clients",
   "ExpiryMinutes": 60
 }
@@ -24,6 +24,8 @@ Configure JWT settings in `appsettings.json` or environment-specific configurati
 - Permissions are defined and mapped in `HospitalMS.Common/Constants/Permissions.cs`.
 - Decorate controllers or actions with `[RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]`.
 - Permission claims are emitted into JWT tokens automatically from the assigned roles.
+- Web pages sign in with a cookie (`.HospitalMS.Auth`) that carries the same claims as the JWT; the default `HospitalMS` policy scheme uses the JWT for `/api/*` (or any `Authorization: Bearer` request) and the cookie otherwise, so the API never accepts the page cookie.
+- A page the signed-in role may not use redirects back with a "You don't have permission" toast; the API returns 401/403.
 - Authorization policies are registered for each permission and role.
 
 ## Audit logging integration

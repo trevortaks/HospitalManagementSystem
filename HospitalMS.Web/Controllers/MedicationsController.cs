@@ -1,4 +1,7 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Business.Services;
+using HospitalMS.Common.Auth;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,31 +9,29 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("medications")]
 [RequireSession]
-public sealed class MedicationsController(IHttpClientFactory f) : AppController(f)
+[RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.Pharmacist)]
+public sealed class MedicationsController(IMedicationService medicationService) : AppController
 {
-
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
-        var client = Api();
-        var meds = await client.GetFromJsonAsync<IReadOnlyList<MedicationResponse>>(
-            "/api/medications", cancellationToken) ?? [];
+        var meds = await medicationService.GetAllAsync(cancellationToken: cancellationToken);
         return View(meds);
     }
 
     [HttpGet("create")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
     public IActionResult Create() =>
         View(new CreateMedicationRequest(string.Empty, string.Empty));
 
     [HttpPost("create")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> Create(CreateMedicationRequest request, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var response = await client.PostAsJsonAsync("/api/medications", request, cancellationToken);
-
-        if (!response.IsSuccessStatusCode)
+        var result = await RunAsync(() => medicationService.CreateAsync(request, cancellationToken), "Failed to create medication.");
+        if (!result.Ok)
         {
-            ModelState.AddModelError(string.Empty, "Failed to create medication.");
+            ModelState.AddModelError(string.Empty, result.Error!);
             return View(request);
         }
 
@@ -38,10 +39,10 @@ public sealed class MedicationsController(IHttpClientFactory f) : AppController(
     }
 
     [HttpGet("{id:guid}/edit")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> Edit(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var med = await client.GetFromJsonAsync<MedicationResponse>($"/api/medications/{id}", cancellationToken);
+        var med = await medicationService.GetByIdAsync(id, cancellationToken);
         if (med is null) return NotFound();
 
         ViewBag.MedicationId = id;
@@ -51,14 +52,13 @@ public sealed class MedicationsController(IHttpClientFactory f) : AppController(
     }
 
     [HttpPost("{id:guid}/edit")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> Edit(Guid id, UpdateMedicationRequest request, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var response = await client.PutAsJsonAsync($"/api/medications/{id}", request, cancellationToken);
-
-        if (!response.IsSuccessStatusCode)
+        var result = await RunAsync(() => medicationService.UpdateAsync(id, request, cancellationToken), "Failed to update medication.");
+        if (!result.Ok)
         {
-            ModelState.AddModelError(string.Empty, "Failed to update medication.");
+            ModelState.AddModelError(string.Empty, result.Error!);
             ViewBag.MedicationId = id;
             return View(request);
         }
@@ -67,11 +67,10 @@ public sealed class MedicationsController(IHttpClientFactory f) : AppController(
     }
 
     [HttpPost("{id:guid}/toggle-active")]
+    [RoleBasedAuth(UserRoles.Admin)]
     public async Task<IActionResult> ToggleActive(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.PatchAsync($"/api/medications/{id}/toggle-active", null, cancellationToken);
+        await RunWithToastAsync(() => medicationService.ToggleActiveAsync(id, cancellationToken), "Failed to update medication.");
         return RedirectToAction(nameof(Index));
     }
-
 }

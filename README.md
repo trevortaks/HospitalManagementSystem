@@ -1,6 +1,21 @@
 # Hospital Management System
 
-HospitalMS is a .NET solution with an Aspire AppHost for local orchestration, an MVC web front end, an API, shared service defaults, and a PostgreSQL dependency.
+HospitalMS is a monolithic .NET application: a single ASP.NET Core host (`HospitalMS.Web`) serves both the MVC web front end and the REST API (`/api/*`), with an Aspire AppHost for local orchestration, shared service defaults, and a PostgreSQL dependency.
+
+## Architecture
+
+One deployable, layered internally by class library:
+
+| Project | Role |
+| --- | --- |
+| `HospitalMS.Web` | The application host. MVC pages (`Controllers/`) and REST API controllers (`Controllers/Api/`) both call the business services in-process. |
+| `HospitalMS.Business` | Domain services and request/response models. |
+| `HospitalMS.Data` | EF Core `DbContext`, entities, migrations. |
+| `HospitalMS.Common` | Auth (JWT + cookie), RBAC constants, audit, security headers. |
+| `HospitalMS.ServiceDefaults` | OpenTelemetry, health checks, service discovery. |
+| `HospitalMS.AppHost` | Aspire orchestration for local development (PostgreSQL + the app). |
+
+Authentication uses one default scheme that picks per request: API calls (`/api/*` or an `Authorization: Bearer` header) are authenticated with the JWT from `POST /api/auth/login`; pages use a sign-in cookie issued at `/auth/login`. Both carry the same role and permission claims, so `[RoleBasedAuth]` rules apply identically to pages and API endpoints.
 
 ## Local development
 
@@ -15,8 +30,8 @@ dotnet run --project HospitalMS.AppHost
 Default local endpoints:
 
 - Aspire dashboard: http://localhost:18888
-- Web: http://localhost:5001
-- API: http://localhost:5002
+- App (web pages + REST API under `/api`): http://localhost:5001
+- Swagger UI (Development only): http://localhost:5001/swagger
 - PostgreSQL: localhost:5432
 
 The dashboard surfaces resource state, health checks, environment variables, logs, traces, and metrics for all locally orchestrated services.

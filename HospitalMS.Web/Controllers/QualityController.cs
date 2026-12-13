@@ -1,4 +1,7 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Business.Services;
+using HospitalMS.Common.Auth;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,80 +9,69 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("quality")]
 [RequireSession]
-public sealed class QualityController(IHttpClientFactory f) : AppController(f)
+[RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse)]
+public sealed class QualityController(IQualityService qualityService) : AppController
 {
-
     [HttpGet("")]
     public async Task<IActionResult> Incidents(
         [FromQuery] string? status, [FromQuery] string? severity, CancellationToken ct)
     {
-        var client = Api();
-        var qs = new List<string>();
-        if (!string.IsNullOrEmpty(status))   qs.Add($"status={Uri.EscapeDataString(status)}");
-        if (!string.IsNullOrEmpty(severity)) qs.Add($"severity={Uri.EscapeDataString(severity)}");
-        var url = "/api/quality/incidents" + (qs.Count > 0 ? "?" + string.Join("&", qs) : "");
-        var incidents = await client.GetFromJsonAsync<List<QualityIncidentResponse>>(url, ct)
-                        ?? [];
+        var incidents = await qualityService.GetIncidentsAsync(
+            string.IsNullOrEmpty(status) ? null : status,
+            string.IsNullOrEmpty(severity) ? null : severity,
+            ct);
 
         ViewData["Title"]      = "Quality Incidents";
         ViewData["ActivePage"] = "Quality";
         ViewData["CurrentStatus"]   = status;
         ViewData["CurrentSeverity"] = severity;
-        return View(incidents);
+        return View(incidents.ToList());
     }
 
     [HttpGet("feedback")]
     public async Task<IActionResult> Feedback(CancellationToken ct)
     {
-        var client   = Api();
-        var feedback = await client.GetFromJsonAsync<List<PatientFeedbackResponse>>("/api/quality/feedback", ct)
-                       ?? [];
-        var summary  = await client.GetFromJsonAsync<QualitySummary>("/api/quality/summary", ct);
+        var feedback = await qualityService.GetFeedbackAsync(null, ct);
+        var summary  = await qualityService.GetSummaryAsync(ct);
 
         ViewData["Title"]      = "Patient Feedback";
         ViewData["ActivePage"] = "Quality";
         ViewData["Summary"]    = summary;
-        return View(feedback);
+        return View(feedback.ToList());
     }
 
     [HttpPost("incidents/create")]
     public async Task<IActionResult> CreateIncident([FromForm] CreateQualityIncidentRequest request, CancellationToken ct)
     {
-        var client   = Api();
-        var response = await client.PostAsJsonAsync("/api/quality/incidents", request, ct);
+        await RunWithToastAsync(() => qualityService.CreateIncidentAsync(request, ct), "Failed to report incident.");
         return RedirectToAction(nameof(Incidents));
     }
 
     [HttpPost("incidents/{id:guid}/assign")]
     public async Task<IActionResult> Assign(Guid id, [FromForm] AssignQualityIncidentRequest request, CancellationToken ct)
     {
-        var client = Api();
-        await client.PostAsJsonAsync($"/api/quality/incidents/{id}/assign", request, ct);
+        await RunWithToastAsync(() => qualityService.AssignIncidentAsync(id, request, ct), "Failed to assign incident.");
         return RedirectToAction(nameof(Incidents));
     }
 
     [HttpPost("incidents/{id:guid}/resolve")]
     public async Task<IActionResult> Resolve(Guid id, [FromForm] ResolveQualityIncidentRequest request, CancellationToken ct)
     {
-        var client = Api();
-        await client.PostAsJsonAsync($"/api/quality/incidents/{id}/resolve", request, ct);
+        await RunWithToastAsync(() => qualityService.ResolveIncidentAsync(id, request, ct), "Failed to resolve incident.");
         return RedirectToAction(nameof(Incidents));
     }
 
     [HttpPost("incidents/{id:guid}/close")]
     public async Task<IActionResult> Close(Guid id, CancellationToken ct)
     {
-        var client = Api();
-        await client.PostAsJsonAsync($"/api/quality/incidents/{id}/close", new { }, ct);
+        await RunWithToastAsync(() => qualityService.CloseIncidentAsync(id, ct), "Failed to close incident.");
         return RedirectToAction(nameof(Incidents));
     }
 
     [HttpPost("feedback/submit")]
     public async Task<IActionResult> SubmitFeedback([FromForm] CreatePatientFeedbackRequest request, CancellationToken ct)
     {
-        var client = Api();
-        await client.PostAsJsonAsync("/api/quality/feedback", request, ct);
+        await RunWithToastAsync(() => qualityService.SubmitFeedbackAsync(request, ct), "Failed to submit feedback.");
         return RedirectToAction(nameof(Feedback));
     }
-
 }

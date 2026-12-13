@@ -1,35 +1,44 @@
+using System.Security.Claims;
 using HospitalMS.Business.Models;
+using HospitalMS.Business.Services;
+using HospitalMS.Common.Constants;
+using HospitalMS.Web.Filters;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers;
 
 [Route("auth")]
-public sealed class AuthController(IHttpClientFactory httpClientFactory) : Controller
+public sealed class AuthController(IUserService userService) : Controller
 {
-    private const string TokenSessionKey = "jwt_token";
-
     [HttpGet("login")]
     public IActionResult Login() => View(new LoginRequest(string.Empty, string.Empty));
 
     [HttpPost("login")]
-    public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Login(LoginRequest request, string? returnUrl, CancellationToken cancellationToken)
     {
-        var client = httpClientFactory.CreateClient("HospitalAPI");
-        var response = await client.PostAsJsonAsync("/api/auth/login", request, cancellationToken);
-
-        if (!response.IsSuccessStatusCode)
+        AuthResponse auth;
+        try
+        {
+            auth = await userService.LoginAsync(request, cancellationToken);
+        }
+        catch (UnauthorizedAccessException)
         {
             ModelState.AddModelError(string.Empty, "Invalid username or password.");
             return View(request);
         }
 
-        var auth = await response.Content.ReadFromJsonAsync<AuthResponse>(cancellationToken: cancellationToken);
-        HttpContext.Session.SetString(TokenSessionKey, auth!.Token);
-        HttpContext.Session.SetString("username", auth.Username);
-        HttpContext.Session.SetString("role", auth.Role);
-        HttpContext.Session.SetString("userId", auth.UserId.ToString());
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            CreatePrincipal(auth),
+            new AuthenticationProperties { IsPersistent = false });
 
-        return RedirectToAction("Index", "Dashboard");
+        HttpContext.Session.SetString(SessionKeys.Username, auth.Username);
+        HttpContext.Session.SetString(SessionKeys.Role, auth.Role);
+        HttpContext.Session.SetString(SessionKeys.UserId, auth.UserId.ToString());
+
+        return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl) : RedirectToAction("Index", "Dashboard");
     }
 
     [HttpGet("register")]
@@ -38,10 +47,11 @@ public sealed class AuthController(IHttpClientFactory httpClientFactory) : Contr
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken cancellationToken)
     {
-        var client = httpClientFactory.CreateClient("HospitalAPI");
-        var response = await client.PostAsJsonAsync("/api/auth/register", request, cancellationToken);
-
-        if (!response.IsSuccessStatusCode)
+        try
+        {
+            await userService.RegisterAsync(request, cancellationToken);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
             ModelState.AddModelError(string.Empty, "Registration failed. Username may already be taken.");
             return View(request);
@@ -51,9 +61,32 @@ public sealed class AuthController(IHttpClientFactory httpClientFactory) : Contr
     }
 
     [HttpPost("logout")]
-    public IActionResult Logout()
+    public async Task<IActionResult> Logout()
     {
-        HttpContext.Session.Remove(TokenSessionKey);
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        HttpContext.Session.Clear();
         return RedirectToAction("Login");
+    }
+
+    /// <summary>
+    /// The cookie carries the same identity, role and permission claims as the API's JWT,
+    /// so pages and API endpoints are authorized by the same rules.
+    /// </summary>
+    private static ClaimsPrincipal CreatePrincipal(AuthResponse auth)
+    {
+        var userId = auth.UserId.ToString();
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, userId),
+            new("sub", userId),
+            new(ClaimTypes.Name, auth.Username),
+            new(ClaimTypes.Role, auth.Role)
+        };
+        claims.AddRange(Permissions.GetPermissionsForRoles([auth.Role])
+            .Select(permission => new Claim(Permissions.PermissionClaimType, permission)));
+
+        var identity = new ClaimsIdentity(
+            claims, CookieAuthenticationDefaults.AuthenticationScheme, ClaimTypes.Name, ClaimTypes.Role);
+        return new ClaimsPrincipal(identity);
     }
 }

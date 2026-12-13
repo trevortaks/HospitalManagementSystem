@@ -11,13 +11,9 @@ var postgres = builder.AddPostgres("postgres")
     .WithPgAdmin(pgAdmin => pgAdmin.WithHostPort(5050))
     .AddDatabase("hospitalms");
 
-var api = builder.AddProject<Projects.HospitalMS_API>("hospitalms-api")
-    .WithReference(postgres)
-    .WaitFor(postgres);
-
+// Single application: serves the MVC pages and the REST API (/api/*) from one process.
 builder.AddProject<Projects.HospitalMS_Web>("hospitalms-web")
     .WithReference(postgres)
-    .WaitFor(postgres).WaitFor(api);
-
+    .WaitFor(postgres);
 
 builder.Build().Run();

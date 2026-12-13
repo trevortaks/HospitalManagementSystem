@@ -5,7 +5,6 @@ ARG APP_DLL=HospitalMS.Web.dll
 WORKDIR /src
 
 COPY HospitalManagementSystem.sln ./
-COPY HospitalMS.API/HospitalMS.API.csproj HospitalMS.API/
 COPY HospitalMS.AppHost/HospitalMS.AppHost.csproj HospitalMS.AppHost/
 COPY HospitalMS.Business/HospitalMS.Business.csproj HospitalMS.Business/
 COPY HospitalMS.Common/HospitalMS.Common.csproj HospitalMS.Common/
@@ -37,6 +36,6 @@ ENV ASPNETCORE_URLS=http://+:5001 \
     ASPNETCORE_ENVIRONMENT=Production \
     APP_DLL=${APP_DLL}
 
-EXPOSE 5001 5002
+EXPOSE 5001
 
 ENTRYPOINT ["sh", "-c", "dotnet ${APP_DLL}"]

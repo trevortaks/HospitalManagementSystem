@@ -1,4 +1,7 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Business.Services;
+using HospitalMS.Common.Auth;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,22 +9,20 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("encounters")]
 [RequireSession]
-public sealed class EncountersController(IHttpClientFactory f) : AppController(f)
+[RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse)]
+public sealed class EncountersController(
+    IEncounterService encounterService,
+    IPatientService patientService,
+    IUserService userService) : AppController
 {
-
     [HttpGet]
     public async Task<IActionResult> Index([FromQuery] Guid? patientId, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var qs = patientId.HasValue ? $"?patientId={patientId}" : string.Empty;
-        var encounters = await client.GetFromJsonAsync<IReadOnlyList<EncounterResponse>>(
-            $"/api/encounters{qs}", cancellationToken) ?? [];
+        var encounters = await encounterService.GetAllAsync(patientId: patientId, cancellationToken: cancellationToken);
 
         if (patientId.HasValue)
         {
-            var patient = await client.GetFromJsonAsync<PatientResponse>(
-                $"/api/patients/{patientId}", cancellationToken);
-            ViewBag.Patient = patient;
+            ViewBag.Patient = await patientService.GetByIdAsync(patientId.Value, cancellationToken);
         }
 
         return View(encounters);
@@ -30,10 +31,7 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Detail(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var encounter = await client.GetFromJsonAsync<EncounterResponse>(
-            $"/api/encounters/{id}", cancellationToken);
-
+        var encounter = await encounterService.GetByIdAsync(id, cancellationToken);
         if (encounter is null) return NotFound();
         return View(encounter);
     }
@@ -41,12 +39,7 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
     [HttpGet("create")]
     public async Task<IActionResult> Create([FromQuery] Guid? patientId, [FromQuery] Guid? appointmentId, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>("/api/patients", cancellationToken) ?? [];
-        var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
-
-        ViewBag.Patients = patients;
-        ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+        await LoadFormListsAsync(cancellationToken);
         ViewBag.PreselectedPatientId = patientId;
         ViewBag.PreselectedAppointmentId = appointmentId;
 
@@ -60,30 +53,21 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
     [HttpPost("create")]
     public async Task<IActionResult> Create(CreateEncounterRequest request, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var response = await client.PostAsJsonAsync("/api/encounters", request, cancellationToken);
-
-        if (!response.IsSuccessStatusCode)
+        var result = await RunAsync(() => encounterService.CreateAsync(request, cancellationToken), "Failed to create encounter.");
+        if (!result.Ok)
         {
-            ModelState.AddModelError(string.Empty, "Failed to create encounter.");
-            var patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>("/api/patients", cancellationToken) ?? [];
-            var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
-            ViewBag.Patients = patients;
-            ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+            ModelState.AddModelError(string.Empty, result.Error!);
+            await LoadFormListsAsync(cancellationToken);
             return View(request);
         }
 
-        var created = await response.Content.ReadFromJsonAsync<EncounterResponse>(cancellationToken);
-        return RedirectToAction("Detail", new { id = created!.Id });
+        return RedirectToAction("Detail", new { id = result.Value!.Id });
     }
 
     [HttpGet("{id:guid}/edit")]
     public async Task<IActionResult> Edit(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var encounter = await client.GetFromJsonAsync<EncounterResponse>(
-            $"/api/encounters/{id}", cancellationToken);
-
+        var encounter = await encounterService.GetByIdAsync(id, cancellationToken);
         if (encounter is null) return NotFound();
 
         ViewBag.Encounter = encounter;
@@ -100,14 +84,11 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
     [HttpPost("{id:guid}/edit")]
     public async Task<IActionResult> Edit(Guid id, UpdateEncounterRequest request, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var response = await client.PutAsJsonAsync($"/api/encounters/{id}", request, cancellationToken);
-
-        if (!response.IsSuccessStatusCode)
+        var result = await RunAsync(() => encounterService.UpdateAsync(id, request, cancellationToken), "Failed to update encounter.");
+        if (!result.Ok)
         {
-            ModelState.AddModelError(string.Empty, "Failed to update encounter.");
-            var encounter = await client.GetFromJsonAsync<EncounterResponse>($"/api/encounters/{id}", cancellationToken);
-            ViewBag.Encounter = encounter;
+            ModelState.AddModelError(string.Empty, result.Error!);
+            ViewBag.Encounter = await encounterService.GetByIdAsync(id, cancellationToken);
             return View(request);
         }
 
@@ -115,6 +96,7 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
     }
 
     [HttpPost("{id:guid}/diagnoses")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> AddDiagnosis(Guid id, AddDiagnosisRequest request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.IcdCode) || string.IsNullOrWhiteSpace(request.Description))
@@ -123,30 +105,23 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
             return RedirectToAction("Detail", new { id });
         }
 
-        var client = Api();
-        var response = await client.PostAsJsonAsync($"/api/encounters/{id}/diagnoses",
-            request with { IcdCode = request.IcdCode.Trim().ToUpperInvariant(), Description = request.Description.Trim() },
-            cancellationToken);
-
-        if (response.IsSuccessStatusCode)
-            TempData["SuccessMessage"] = "Diagnosis added.";
-        else
-            TempData["Error"] = await ApiErrorAsync(response, "Failed to add diagnosis.", cancellationToken);
+        var normalized = request with
+        {
+            IcdCode = request.IcdCode.Trim().ToUpperInvariant(),
+            Description = request.Description.Trim()
+        };
+        await RunWithToastAsync(() => encounterService.AddDiagnosisAsync(id, normalized, cancellationToken),
+            "Failed to add diagnosis.", "Diagnosis added.");
 
         return RedirectToAction("Detail", new { id });
     }
 
     [HttpPost("{id:guid}/diagnoses/{diagnosisId:guid}/delete")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> RemoveDiagnosis(Guid id, Guid diagnosisId, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var response = await client.DeleteAsync($"/api/encounters/{id}/diagnoses/{diagnosisId}", cancellationToken);
-
-        if (response.IsSuccessStatusCode)
-            TempData["SuccessMessage"] = "Diagnosis removed.";
-        else
-            TempData["Error"] = await ApiErrorAsync(response, "Failed to remove diagnosis.", cancellationToken);
-
+        await RunWithToastAsync(() => encounterService.DeleteDiagnosisAsync(id, diagnosisId, cancellationToken),
+            "Failed to remove diagnosis.", "Diagnosis removed.");
         return RedirectToAction("Detail", new { id });
     }
 
@@ -160,23 +135,29 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
             return RedirectToAction("Detail", new { id });
         }
 
-        var client = Api();
-        var response = await client.PostAsJsonAsync($"/api/encounters/{id}/vitals", request, cancellationToken);
+        if (CurrentUserId is not { } userId)
+        {
+            TempData["Error"] = "Your session has no user id; sign in again.";
+            return RedirectToAction("Detail", new { id });
+        }
 
-        if (response.IsSuccessStatusCode)
-            TempData["SuccessMessage"] = "Vitals recorded.";
-        else
-            TempData["Error"] = await ApiErrorAsync(response, "Failed to record vitals.", cancellationToken);
-
+        await RunWithToastAsync(() => encounterService.AddVitalsAsync(id, userId, request, cancellationToken),
+            "Failed to record vitals.", "Vitals recorded.");
         return RedirectToAction("Detail", new { id });
     }
 
     [HttpPost("{id:guid}/close")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> Close(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.PostAsync($"/api/encounters/{id}/close", null, cancellationToken);
+        await RunWithToastAsync(() => encounterService.CloseAsync(id, cancellationToken), "Failed to close encounter.");
         return RedirectToAction("Detail", new { id });
     }
 
+    private async Task LoadFormListsAsync(CancellationToken cancellationToken)
+    {
+        ViewBag.Patients = await patientService.GetAllAsync(cancellationToken);
+        var users = await userService.GetAllAsync(cancellationToken);
+        ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+    }
 }
