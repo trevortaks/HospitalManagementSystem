@@ -12,6 +12,8 @@ public interface ISupplyChainService
 
     // Purchase Orders
     Task<IReadOnlyList<PurchaseOrderResponse>> GetAllPurchaseOrdersAsync(string? status = null, CancellationToken cancellationToken = default);
+    /// <summary>One page of the same list, newest first.</summary>
+    Task<PagedResult<PurchaseOrderResponse>> GetPurchaseOrdersPageAsync(string? status, PageRequest page, CancellationToken cancellationToken = default);
     Task<PurchaseOrderResponse?> GetPurchaseOrderByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<PurchaseOrderResponse> CreatePurchaseOrderAsync(CreatePurchaseOrderRequest request, CancellationToken cancellationToken = default);
     Task<PurchaseOrderResponse> SubmitPurchaseOrderAsync(Guid id, CancellationToken cancellationToken = default);

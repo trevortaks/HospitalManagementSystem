@@ -50,8 +50,18 @@ public sealed class LabService(HospitalDbContext dbContext) : ILabService
     // ── Orders ───────────────────────────────────────────────────────────────
 
     public async Task<IReadOnlyList<LabOrderResponse>> GetAllOrdersAsync(
-        Guid? patientId = null, Guid? encounterId = null, string? status = null,
-        CancellationToken cancellationToken = default)
+        Guid? patientId = null, Guid? encounterId = null, string? status = null, CancellationToken cancellationToken = default)
+    {
+        var items = await FilteredLabOrders(patientId, encounterId, status).ToListAsync(cancellationToken);
+        return items.Select(ToOrderResponse).ToArray();
+    }
+
+    public Task<PagedResult<LabOrderResponse>> GetOrdersPageAsync(
+        Guid? patientId, Guid? encounterId, string? status, PageRequest page, CancellationToken cancellationToken = default) =>
+        FilteredLabOrders(patientId, encounterId, status).ToPagedResultAsync(page, ToOrderResponse, cancellationToken);
+
+    /// <summary>Filtered and ordered newest first, with Id as a tie-breaker so pages are stable.</summary>
+    private IQueryable<LabOrder> FilteredLabOrders(Guid? patientId, Guid? encounterId, string? status)
     {
         var query = dbContext.LabOrders
             .AsNoTracking()
@@ -65,8 +75,7 @@ public sealed class LabService(HospitalDbContext dbContext) : ILabService
         if (encounterId.HasValue) query = query.Where(o => o.EncounterId == encounterId.Value);
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(o => o.Status == status);
 
-        var orders = await query.OrderByDescending(o => o.OrderedAtUtc).ToListAsync(cancellationToken);
-        return orders.Select(ToOrderResponse).ToArray();
+        return query.OrderByDescending(o => o.OrderedAtUtc).ThenByDescending(o => o.Id);
     }
 
     public async Task<LabOrderResponse?> GetOrderByIdAsync(Guid id, CancellationToken cancellationToken = default)

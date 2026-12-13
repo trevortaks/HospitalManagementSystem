@@ -19,14 +19,14 @@ public sealed class AuditController(IAuditService auditService) : AppController
         [FromQuery] Guid? userId,
         [FromQuery] DateTime? from,
         [FromQuery] DateTime? to,
-        CancellationToken cancellationToken)
+        [FromQuery] int? page, CancellationToken cancellationToken)
     {
         var filter = new AuditEntryFilter(
             string.IsNullOrWhiteSpace(entityType) ? null : entityType,
             null,
             string.IsNullOrWhiteSpace(action) ? null : action,
             userId, from, to);
-        var entries = await auditService.GetEntriesAsync(filter, 200, cancellationToken);
+        var entries = await auditService.GetEntriesPageAsync(filter, new PageRequest(page, 50), cancellationToken);
 
         ViewBag.EntityType = entityType;
         ViewBag.Action     = action;

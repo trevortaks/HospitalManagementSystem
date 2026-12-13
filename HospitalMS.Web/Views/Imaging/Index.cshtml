@@ -1,4 +1,4 @@
-@model IReadOnlyList<HospitalMS.Business.Models.ImagingRequestResponse>
+@model HospitalMS.Business.Models.PagedResult<HospitalMS.Business.Models.ImagingRequestResponse>
 @using HospitalMS.Data.Persistence.Entities
 @{
     ViewData["Title"] = "Imaging Requests";
@@ -18,7 +18,7 @@
 <div class="page-header">
     <div>
         <h1 class="page-header-title">Imaging Requests</h1>
-        <div class="page-header-subtitle">Total: <strong>@Model.Count</strong></div>
+        <div class="page-header-subtitle">Total: <strong>@Model.TotalCount</strong></div>
     </div>
     <a asp-action="Create" asp-route-patientId="@patientId" class="btn-primary-dash">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -121,7 +121,7 @@
             </table>
         </div>
         <div class="patients-table-footer">
-            <span>Showing <strong>@Model.Count</strong> request@(Model.Count == 1 ? "" : "s")</span>
+            <partial name="_Pager" model="Model" />
         </div>
     }
 </div>

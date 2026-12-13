@@ -20,9 +20,9 @@ public sealed class PrescriptionsController(
     public async Task<IActionResult> Index(
         [FromQuery] Guid? patientId,
         [FromQuery] Guid? encounterId,
-        CancellationToken cancellationToken)
+        [FromQuery] int? page, CancellationToken cancellationToken)
     {
-        var prescriptions = await prescriptionService.GetAllAsync(patientId, encounterId, null, cancellationToken);
+        var prescriptions = await prescriptionService.GetPageAsync(patientId, encounterId, null, new PageRequest(page), cancellationToken);
 
         if (patientId.HasValue && InAnyRole(UserRoles.Admin, UserRoles.Doctor))
         {

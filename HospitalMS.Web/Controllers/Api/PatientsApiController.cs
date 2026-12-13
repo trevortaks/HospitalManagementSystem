@@ -3,6 +3,7 @@ using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
+using HospitalMS.Web.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers.Api;
@@ -12,15 +13,23 @@ namespace HospitalMS.Web.Controllers.Api;
 [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.Receptionist)]
 public sealed class PatientsApiController(IPatientService patientService) : ControllerBase
 {
-    /// <summary>Active patients; <c>?archived=true</c> lists the archived ones (Admin only).</summary>
+    /// <summary>
+    /// One page of active patients by name (default 50, max 200; totals in X-Total-Count/Link).
+    /// <c>?q=</c> searches name, MRN, email and phone; <c>?archived=true</c> lists archived ones (Admin only).
+    /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAll([FromQuery] bool archived, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAll(
+        [FromQuery] bool archived,
+        [FromQuery(Name = "q")] string? search,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        CancellationToken cancellationToken)
     {
         if (archived && !User.IsInRole(UserRoles.Admin))
             return StatusCode(StatusCodes.Status403Forbidden, new { error = "Only an Admin can list archived patients." });
 
-        var patients = await patientService.GetAllAsync(archived, cancellationToken);
-        return Ok(patients);
+        return this.OkPaged(await patientService.GetPageAsync(
+            archived, search, PagingHeaders.ApiPage(page, pageSize), cancellationToken));
     }
 
     [HttpGet("{id:guid}")]

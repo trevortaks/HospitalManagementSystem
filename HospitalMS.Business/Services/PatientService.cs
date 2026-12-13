@@ -15,6 +15,33 @@ public sealed class PatientService(IRepository<Patient> repository) : IPatientSe
         return patients.Where(p => p.IsArchived == archived).Select(ToResponse).ToArray();
     }
 
+    public Task<PagedResult<PatientResponse>> GetPageAsync(
+        bool archived, string? search, PageRequest page, CancellationToken cancellationToken = default)
+    {
+        var query = repository.Query().Where(p => p.IsArchived == archived);
+
+        // Every word must match one of name, MRN, email or phone ("ada love" finds Ada Lovelace).
+        foreach (var term in SearchTerms(search))
+        {
+            query = query.Where(p =>
+                p.FirstName.ToLower().Contains(term) ||
+                p.LastName.ToLower().Contains(term) ||
+                p.MedicalRecordNumber.ToLower().Contains(term) ||
+                p.Email.ToLower().Contains(term) ||
+                (p.PhoneNumber != null && p.PhoneNumber.Contains(term)));
+        }
+
+        return query
+            .OrderBy(p => p.LastName).ThenBy(p => p.FirstName).ThenBy(p => p.Id)
+            .ToPagedResultAsync(page, ToResponse, cancellationToken);
+    }
+
+    internal static string[] SearchTerms(string? search) =>
+        (search ?? string.Empty).ToLowerInvariant()
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Take(5)
+            .ToArray();
+
     public async Task<PatientResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var patient = await repository.GetByIdAsync(id, cancellationToken);

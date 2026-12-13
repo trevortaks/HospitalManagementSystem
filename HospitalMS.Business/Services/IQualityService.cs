@@ -6,6 +6,8 @@ public interface IQualityService
 {
     Task<QualityIncidentResponse> CreateIncidentAsync(CreateQualityIncidentRequest request, CancellationToken ct = default);
     Task<IReadOnlyList<QualityIncidentResponse>> GetIncidentsAsync(string? status = null, string? severity = null, CancellationToken ct = default);
+    /// <summary>One page of the same list, newest first.</summary>
+    Task<PagedResult<QualityIncidentResponse>> GetIncidentsPageAsync(string? status, string? severity, PageRequest page, CancellationToken cancellationToken = default);
     Task<QualityIncidentResponse> GetIncidentByIdAsync(Guid id, CancellationToken ct = default);
     Task<QualityIncidentResponse> AssignIncidentAsync(Guid id, AssignQualityIncidentRequest request, CancellationToken ct = default);
     Task<QualityIncidentResponse> StartInvestigationAsync(Guid id, InvestigateQualityIncidentRequest request, CancellationToken ct = default);

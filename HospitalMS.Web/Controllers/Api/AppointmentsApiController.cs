@@ -2,6 +2,7 @@ using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
+using HospitalMS.Web.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers.Api;
@@ -11,15 +12,15 @@ namespace HospitalMS.Web.Controllers.Api;
 [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.Receptionist)]
 public sealed class AppointmentsApiController(IAppointmentService appointmentService) : ControllerBase
 {
+    /// <summary>One page (default 50, max 200); totals and links are in the X-Total-Count and Link headers.</summary>
     [HttpGet]
     public async Task<IActionResult> GetAll(
         [FromQuery] Guid? patientId,
         [FromQuery] Guid? doctorUserId,
         [FromQuery] string? status,
-        CancellationToken cancellationToken)
+        [FromQuery] int? page, [FromQuery] int? pageSize, [FromQuery(Name = "q")] string? search, CancellationToken cancellationToken)
     {
-        var appointments = await appointmentService.GetAllAsync(patientId, doctorUserId, status, cancellationToken);
-        return Ok(appointments);
+        return this.OkPaged(await appointmentService.GetPageAsync(patientId, doctorUserId, status, search, PagingHeaders.ApiPage(page, pageSize), cancellationToken));
     }
 
     [HttpGet("{id:guid}")]

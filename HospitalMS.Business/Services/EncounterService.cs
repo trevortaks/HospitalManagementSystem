@@ -8,10 +8,18 @@ namespace HospitalMS.Business.Services;
 public sealed class EncounterService(HospitalDbContext dbContext) : IEncounterService
 {
     public async Task<IReadOnlyList<EncounterResponse>> GetAllAsync(
-        Guid? patientId = null,
-        bool? isClosed = null,
-        Guid? attendingDoctorId = null,
-        CancellationToken cancellationToken = default)
+        Guid? patientId = null, bool? isClosed = null, Guid? attendingDoctorId = null, CancellationToken cancellationToken = default)
+    {
+        var items = await FilteredClinicalEncounters(patientId, isClosed, attendingDoctorId).ToListAsync(cancellationToken);
+        return items.Select(ToResponse).ToArray();
+    }
+
+    public Task<PagedResult<EncounterResponse>> GetPageAsync(
+        Guid? patientId, bool? isClosed, Guid? attendingDoctorId, PageRequest page, CancellationToken cancellationToken = default) =>
+        FilteredClinicalEncounters(patientId, isClosed, attendingDoctorId).ToPagedResultAsync(page, ToResponse, cancellationToken);
+
+    /// <summary>Filtered and ordered newest first, with Id as a tie-breaker so pages are stable.</summary>
+    private IQueryable<ClinicalEncounter> FilteredClinicalEncounters(Guid? patientId, bool? isClosed, Guid? attendingDoctorId)
     {
         var query = dbContext.ClinicalEncounters
             .AsNoTracking()
@@ -28,11 +36,7 @@ public sealed class EncounterService(HospitalDbContext dbContext) : IEncounterSe
         if (attendingDoctorId.HasValue)
             query = query.Where(e => e.AttendingDoctorId == attendingDoctorId.Value);
 
-        var encounters = await query
-            .OrderByDescending(e => e.StartedAtUtc)
-            .ToListAsync(cancellationToken);
-
-        return encounters.Select(ToResponse).ToArray();
+        return query.OrderByDescending(e => e.StartedAtUtc).ThenByDescending(e => e.Id);
     }
 
     public async Task<EncounterResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)

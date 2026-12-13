@@ -1,0 +1,52 @@
+@model HospitalMS.Business.Models.IPagedResult
+@{
+    // Links keep every current query value (filters, search) and change only "page".
+    string PageUrl(int page)
+    {
+        var query = Context.Request.Query
+            .Where(q => !q.Key.Equals("page", StringComparison.OrdinalIgnoreCase))
+            .SelectMany(q => q.Value.Select(v => new KeyValuePair<string, string?>(q.Key, v)))
+            .Append(new("page", page.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        return $"{Context.Request.PathBase}{Context.Request.Path}{Microsoft.AspNetCore.Http.QueryString.Create(query)}";
+    }
+
+    // First, last, and two either side of the current page; gaps shown as "…".
+    var pages = new SortedSet<int> { 1, Model.TotalPages };
+    for (var p = Model.Page - 2; p <= Model.Page + 2; p++)
+        if (p >= 1 && p <= Model.TotalPages) pages.Add(p);
+}
+<nav class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2" aria-label="Pages">
+    <span class="text-muted small" data-testid="pager-summary">
+        @if (Model.TotalCount == 0)
+        {
+            <text>No results</text>
+        }
+        else
+        {
+            <text>Showing <strong>@Model.FirstItem–@Model.LastItem</strong> of <strong>@Model.TotalCount</strong></text>
+        }
+    </span>
+    @if (Model.TotalPages > 1)
+    {
+        <ul class="pagination pagination-sm mb-0">
+            <li class="page-item @(Model.HasPrevious ? "" : "disabled")">
+                <a class="page-link" href="@(Model.HasPrevious ? PageUrl(Model.Page - 1) : "#")" rel="prev" aria-label="Previous page">‹</a>
+            </li>
+            @{ var previous = 0; }
+            @foreach (var p in pages)
+            {
+                if (previous != 0 && p > previous + 1)
+                {
+                    <li class="page-item disabled"><span class="page-link">…</span></li>
+                }
+                <li class="page-item @(p == Model.Page ? "active" : "")">
+                    <a class="page-link" href="@PageUrl(p)" aria-current="@(p == Model.Page ? "page" : null)">@p</a>
+                </li>
+                previous = p;
+            }
+            <li class="page-item @(Model.HasNext ? "" : "disabled")">
+                <a class="page-link" href="@(Model.HasNext ? PageUrl(Model.Page + 1) : "#")" rel="next" aria-label="Next page">›</a>
+            </li>
+        </ul>
+    }
+</nav>

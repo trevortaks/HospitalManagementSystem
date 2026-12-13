@@ -50,7 +50,19 @@ public sealed class SupplyChainService(HospitalDbContext dbContext) : ISupplyCha
 
     // ── Purchase Orders ───────────────────────────────────────────────────────
 
-    public async Task<IReadOnlyList<PurchaseOrderResponse>> GetAllPurchaseOrdersAsync(string? status = null, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<PurchaseOrderResponse>> GetAllPurchaseOrdersAsync(
+        string? status = null, CancellationToken cancellationToken = default)
+    {
+        var items = await FilteredPurchaseOrders(status).ToListAsync(cancellationToken);
+        return items.Select(ToPurchaseOrderResponse).ToArray();
+    }
+
+    public Task<PagedResult<PurchaseOrderResponse>> GetPurchaseOrdersPageAsync(
+        string? status, PageRequest page, CancellationToken cancellationToken = default) =>
+        FilteredPurchaseOrders(status).ToPagedResultAsync(page, ToPurchaseOrderResponse, cancellationToken);
+
+    /// <summary>Filtered and ordered newest first, with Id as a tie-breaker so pages are stable.</summary>
+    private IQueryable<PurchaseOrder> FilteredPurchaseOrders(string? status)
     {
         var query = dbContext.PurchaseOrders.AsNoTracking()
             .Include(p => p.Supplier)
@@ -58,8 +70,8 @@ public sealed class SupplyChainService(HospitalDbContext dbContext) : ISupplyCha
             .Include(p => p.Lines).ThenInclude(l => l.InventoryItem)
             .AsQueryable();
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(p => p.Status == status);
-        var orders = await query.OrderByDescending(p => p.CreatedAtUtc).ToListAsync(cancellationToken);
-        return orders.Select(ToPurchaseOrderResponse).ToArray();
+
+        return query.OrderByDescending(p => p.CreatedAtUtc).ThenByDescending(p => p.Id);
     }
 
     public async Task<PurchaseOrderResponse?> GetPurchaseOrderByIdAsync(Guid id, CancellationToken cancellationToken = default)

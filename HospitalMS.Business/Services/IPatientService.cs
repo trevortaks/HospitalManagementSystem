@@ -9,6 +9,9 @@ public interface IPatientService
 
     /// <summary>Active patients, or with <paramref name="archived"/> only the archived ones.</summary>
     Task<IReadOnlyList<PatientResponse>> GetAllAsync(bool archived, CancellationToken cancellationToken = default);
+    /// <summary>One page of active (or archived) patients, by name, optionally filtered by a search.</summary>
+    Task<PagedResult<PatientResponse>> GetPageAsync(bool archived, string? search, PageRequest page, CancellationToken cancellationToken = default);
+
     Task<PatientResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<PatientResponse> CreateAsync(CreatePatientRequest request, CancellationToken cancellationToken = default);
     Task<PatientResponse> UpdateAsync(Guid id, UpdatePatientRequest request, CancellationToken cancellationToken = default);

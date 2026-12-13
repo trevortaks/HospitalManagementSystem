@@ -27,6 +27,17 @@ public sealed class AuditService(HospitalDbContext dbContext) : IAuditService
     public async Task<IReadOnlyList<AuditEntryResponse>> GetEntriesAsync(
         AuditEntryFilter filter, int limit = 200, CancellationToken cancellationToken = default)
     {
+        var entries = await FilteredEntries(filter).Take(limit).ToListAsync(cancellationToken);
+        return entries.Select(ToResponse).ToArray();
+    }
+
+    public Task<PagedResult<AuditEntryResponse>> GetEntriesPageAsync(
+        AuditEntryFilter filter, PageRequest page, CancellationToken cancellationToken = default) =>
+        FilteredEntries(filter).ToPagedResultAsync(page, ToResponse, cancellationToken);
+
+    /// <summary>Filtered and ordered newest first, with Id as a tie-breaker so pages are stable.</summary>
+    private IQueryable<HospitalMS.Data.Persistence.Entities.AuditEntry> FilteredEntries(AuditEntryFilter filter)
+    {
         var query = dbContext.AuditEntries.AsNoTracking().AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(filter.EntityType))
@@ -47,12 +58,7 @@ public sealed class AuditService(HospitalDbContext dbContext) : IAuditService
         if (filter.To.HasValue)
             query = query.Where(a => a.PerformedAtUtc <= filter.To.Value);
 
-        var entries = await query
-            .OrderByDescending(a => a.PerformedAtUtc)
-            .Take(limit)
-            .ToListAsync(cancellationToken);
-
-        return entries.Select(ToResponse).ToArray();
+        return query.OrderByDescending(a => a.PerformedAtUtc).ThenByDescending(a => a.Id);
     }
 
     public async Task<IReadOnlyList<AuditEntryResponse>> GetEntriesByEntityAsync(

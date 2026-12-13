@@ -19,9 +19,9 @@ public sealed class AppointmentsController(
     public async Task<IActionResult> Index(
         [FromQuery] Guid? patientId,
         [FromQuery] string? status,
-        CancellationToken cancellationToken)
+        [FromQuery] string? q, [FromQuery] int? page, CancellationToken cancellationToken)
     {
-        var appointments = await appointmentService.GetAllAsync(patientId, null, status, cancellationToken);
+        var appointments = await appointmentService.GetPageAsync(patientId, null, status, q, new PageRequest(page), cancellationToken);
 
         ViewBag.PatientId = patientId;
         ViewBag.StatusFilter = status;

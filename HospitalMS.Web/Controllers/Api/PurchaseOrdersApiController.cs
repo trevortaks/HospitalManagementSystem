@@ -2,6 +2,7 @@ using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
+using HospitalMS.Web.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers.Api;
@@ -11,11 +12,11 @@ namespace HospitalMS.Web.Controllers.Api;
 [RoleBasedAuth(UserRoles.Admin, UserRoles.Pharmacist, UserRoles.AccountsManager)]
 public sealed class PurchaseOrdersApiController(ISupplyChainService supplyChainService) : ControllerBase
 {
+    /// <summary>One page (default 50, max 200); totals and links are in the X-Total-Count and Link headers.</summary>
     [HttpGet]
-    public async Task<IActionResult> GetAll([FromQuery] string? status, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAll([FromQuery] string? status, [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken cancellationToken)
     {
-        var orders = await supplyChainService.GetAllPurchaseOrdersAsync(status, cancellationToken);
-        return Ok(orders);
+        return this.OkPaged(await supplyChainService.GetPurchaseOrdersPageAsync(status, PagingHeaders.ApiPage(page, pageSize), cancellationToken));
     }
 
     [HttpGet("{id:guid}")]

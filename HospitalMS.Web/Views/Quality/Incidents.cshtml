@@ -1,4 +1,4 @@
-@model List<HospitalMS.Business.Models.QualityIncidentResponse>
+@model HospitalMS.Business.Models.PagedResult<HospitalMS.Business.Models.QualityIncidentResponse>
 @using HospitalMS.Data.Persistence.Entities
 @{
     Layout = "_Layout";
@@ -94,7 +94,7 @@
                 </tbody>
             </table>
         </div>
-        <div class="card-footer text-muted small">@Model.Count incident(s)</div>
+        <div class="card-footer"><partial name="_Pager" model="Model" /></div>
     }
 </div>
 

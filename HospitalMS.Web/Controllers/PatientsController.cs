@@ -22,11 +22,11 @@ public sealed class PatientsController(
 {
     /// <summary>Active patients; an Admin can switch to the archived ones with <c>?archived=true</c>.</summary>
     [HttpGet]
-    public async Task<IActionResult> Index(bool archived, CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(bool archived, [FromQuery] string? q, [FromQuery] int? page, CancellationToken cancellationToken)
     {
         var showArchived = archived && User.IsInRole(UserRoles.Admin);
         ViewData["ShowArchived"] = showArchived;
-        var patients = await patientService.GetAllAsync(showArchived, cancellationToken);
+        var patients = await patientService.GetPageAsync(showArchived, q, new PageRequest(page), cancellationToken);
         return View(patients);
     }
 

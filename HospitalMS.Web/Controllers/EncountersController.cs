@@ -16,9 +16,9 @@ public sealed class EncountersController(
     IUserService userService) : AppController
 {
     [HttpGet]
-    public async Task<IActionResult> Index([FromQuery] Guid? patientId, CancellationToken cancellationToken)
+    public async Task<IActionResult> Index([FromQuery] Guid? patientId, [FromQuery] int? page, CancellationToken cancellationToken)
     {
-        var encounters = await encounterService.GetAllAsync(patientId: patientId, cancellationToken: cancellationToken);
+        var encounters = await encounterService.GetPageAsync(patientId, null, null, new PageRequest(page), cancellationToken);
 
         if (patientId.HasValue)
         {

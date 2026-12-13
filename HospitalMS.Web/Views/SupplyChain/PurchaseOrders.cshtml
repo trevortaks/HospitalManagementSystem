@@ -1,4 +1,4 @@
-@model IReadOnlyList<HospitalMS.Business.Models.PurchaseOrderResponse>
+@model HospitalMS.Business.Models.PagedResult<HospitalMS.Business.Models.PurchaseOrderResponse>
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Purchase Orders";
@@ -71,4 +71,5 @@ else
             </tbody>
         </table>
     </div>
+    <partial name="_Pager" model="Model" />
 }

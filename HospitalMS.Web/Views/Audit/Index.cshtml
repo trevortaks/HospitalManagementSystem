@@ -1,4 +1,4 @@
-@model IReadOnlyList<HospitalMS.Business.Models.AuditEntryResponse>
+@model HospitalMS.Business.Models.PagedResult<HospitalMS.Business.Models.AuditEntryResponse>
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Audit Log";
@@ -118,5 +118,5 @@ else
             </tbody>
         </table>
     </div>
-    <p class="text-muted small text-end">@Model.Count entries displayed</p>
+    <partial name="_Pager" model="Model" />
 }

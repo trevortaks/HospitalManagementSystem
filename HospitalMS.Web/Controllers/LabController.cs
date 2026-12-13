@@ -56,9 +56,9 @@ public sealed class LabController(ILabService labService, IUserService userServi
         [FromQuery] Guid? patientId,
         [FromQuery] Guid? encounterId,
         [FromQuery] string? status,
-        CancellationToken cancellationToken)
+        [FromQuery] int? page, CancellationToken cancellationToken)
     {
-        var orders = await labService.GetAllOrdersAsync(patientId, encounterId, status, cancellationToken);
+        var orders = await labService.GetOrdersPageAsync(patientId, encounterId, status, new PageRequest(page), cancellationToken);
 
         ViewBag.PatientId = patientId;
         ViewBag.StatusFilter = status;

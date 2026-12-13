@@ -2,6 +2,7 @@ using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
+using HospitalMS.Web.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers.Api;
@@ -11,11 +12,11 @@ namespace HospitalMS.Web.Controllers.Api;
 [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager, UserRoles.Doctor, UserRoles.Receptionist)]
 public sealed class InvoicesApiController(IBillingService billingService) : ControllerBase
 {
+    /// <summary>One page (default 50, max 200); totals and links are in the X-Total-Count and Link headers.</summary>
     [HttpGet]
-    public async Task<IActionResult> GetAll([FromQuery] Guid? patientId, [FromQuery] string? status, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAll([FromQuery] Guid? patientId, [FromQuery] string? status, [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken cancellationToken)
     {
-        var invoices = await billingService.GetAllInvoicesAsync(patientId, status, cancellationToken);
-        return Ok(invoices);
+        return this.OkPaged(await billingService.GetInvoicesPageAsync(patientId, status, PagingHeaders.ApiPage(page, pageSize), cancellationToken));
     }
 
     [HttpGet("{id:guid}")]

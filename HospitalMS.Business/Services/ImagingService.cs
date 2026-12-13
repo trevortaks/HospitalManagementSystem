@@ -8,8 +8,18 @@ namespace HospitalMS.Business.Services;
 public sealed class ImagingService(HospitalDbContext dbContext) : IImagingService
 {
     public async Task<IReadOnlyList<ImagingRequestResponse>> GetAllRequestsAsync(
-        Guid? patientId = null, Guid? encounterId = null, string? status = null,
-        CancellationToken cancellationToken = default)
+        Guid? patientId = null, Guid? encounterId = null, string? status = null, CancellationToken cancellationToken = default)
+    {
+        var items = await FilteredImagingRequests(patientId, encounterId, status).ToListAsync(cancellationToken);
+        return items.Select(ToResponse).ToArray();
+    }
+
+    public Task<PagedResult<ImagingRequestResponse>> GetRequestsPageAsync(
+        Guid? patientId, Guid? encounterId, string? status, PageRequest page, CancellationToken cancellationToken = default) =>
+        FilteredImagingRequests(patientId, encounterId, status).ToPagedResultAsync(page, ToResponse, cancellationToken);
+
+    /// <summary>Filtered and ordered newest first, with Id as a tie-breaker so pages are stable.</summary>
+    private IQueryable<ImagingRequest> FilteredImagingRequests(Guid? patientId, Guid? encounterId, string? status)
     {
         var query = dbContext.ImagingRequests
             .AsNoTracking()
@@ -22,8 +32,7 @@ public sealed class ImagingService(HospitalDbContext dbContext) : IImagingServic
         if (encounterId.HasValue) query = query.Where(r => r.EncounterId == encounterId.Value);
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(r => r.Status == status);
 
-        var requests = await query.OrderByDescending(r => r.RequestedAtUtc).ToListAsync(cancellationToken);
-        return requests.Select(ToResponse).ToArray();
+        return query.OrderByDescending(r => r.RequestedAtUtc).ThenByDescending(r => r.Id);
     }
 
     public async Task<ImagingRequestResponse?> GetRequestByIdAsync(Guid id, CancellationToken cancellationToken = default)

@@ -8,10 +8,18 @@ namespace HospitalMS.Business.Services;
 public sealed class PrescriptionService(HospitalDbContext dbContext) : IPrescriptionService
 {
     public async Task<IReadOnlyList<PrescriptionResponse>> GetAllAsync(
-        Guid? patientId = null,
-        Guid? encounterId = null,
-        string? status = null,
-        CancellationToken cancellationToken = default)
+        Guid? patientId = null, Guid? encounterId = null, string? status = null, CancellationToken cancellationToken = default)
+    {
+        var items = await FilteredPrescriptions(patientId, encounterId, status).ToListAsync(cancellationToken);
+        return items.Select(ToResponse).ToArray();
+    }
+
+    public Task<PagedResult<PrescriptionResponse>> GetPageAsync(
+        Guid? patientId, Guid? encounterId, string? status, PageRequest page, CancellationToken cancellationToken = default) =>
+        FilteredPrescriptions(patientId, encounterId, status).ToPagedResultAsync(page, ToResponse, cancellationToken);
+
+    /// <summary>Filtered and ordered newest first, with Id as a tie-breaker so pages are stable.</summary>
+    private IQueryable<Prescription> FilteredPrescriptions(Guid? patientId, Guid? encounterId, string? status)
     {
         var query = dbContext.Prescriptions
             .AsNoTracking()
@@ -28,11 +36,7 @@ public sealed class PrescriptionService(HospitalDbContext dbContext) : IPrescrip
         if (!string.IsNullOrWhiteSpace(status))
             query = query.Where(p => p.Status == status);
 
-        var prescriptions = await query
-            .OrderByDescending(p => p.PrescribedAtUtc)
-            .ToListAsync(cancellationToken);
-
-        return prescriptions.Select(ToResponse).ToArray();
+        return query.OrderByDescending(p => p.PrescribedAtUtc).ThenByDescending(p => p.Id);
     }
 
     public async Task<PrescriptionResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)

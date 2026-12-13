@@ -2,6 +2,7 @@ using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
+using HospitalMS.Web.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers.Api;
@@ -19,12 +20,14 @@ public sealed class AuditEntriesApiController(IAuditService auditService) : Cont
         [FromQuery] Guid? userId,
         [FromQuery] DateTime? from,
         [FromQuery] DateTime? to,
-        [FromQuery] int limit = 200,
+        [FromQuery] int? page = null,
+        [FromQuery] int? pageSize = null,
+        [FromQuery] int? limit = null, // older name for pageSize
         CancellationToken cancellationToken = default)
     {
         var filter = new AuditEntryFilter(entityType, entityId, action, userId, from, to);
-        var entries = await auditService.GetEntriesAsync(filter, Math.Clamp(limit, 1, 500), cancellationToken);
-        return Ok(entries);
+        return this.OkPaged(await auditService.GetEntriesPageAsync(
+            filter, PagingHeaders.ApiPage(page, pageSize ?? limit), cancellationToken));
     }
 
     [HttpGet("entity/{entityType}/{entityId:guid}")]

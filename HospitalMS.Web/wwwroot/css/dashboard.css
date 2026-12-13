@@ -1248,3 +1248,9 @@ textarea.pf-input {
 select.pf-input {
     appearance: auto;
 }
+
+/* The pager carries its own padding; inside a footer that already has some, drop it. */
+.patients-table-footer > nav,
+.card-footer > nav {
+    padding: 0 !important;
+}

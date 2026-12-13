@@ -14,18 +14,18 @@ public sealed class QualityController(IQualityService qualityService) : AppContr
 {
     [HttpGet("")]
     public async Task<IActionResult> Incidents(
-        [FromQuery] string? status, [FromQuery] string? severity, CancellationToken ct)
+        [FromQuery] string? status, [FromQuery] string? severity, [FromQuery] int? page, CancellationToken ct)
     {
-        var incidents = await qualityService.GetIncidentsAsync(
+        var incidents = await qualityService.GetIncidentsPageAsync(
             string.IsNullOrEmpty(status) ? null : status,
             string.IsNullOrEmpty(severity) ? null : severity,
-            ct);
+            new PageRequest(page), ct);
 
         ViewData["Title"]      = "Quality Incidents";
         ViewData["ActivePage"] = "Quality";
         ViewData["CurrentStatus"]   = status;
         ViewData["CurrentSeverity"] = severity;
-        return View(incidents.ToList());
+        return View(incidents);
     }
 
     [HttpGet("feedback")]

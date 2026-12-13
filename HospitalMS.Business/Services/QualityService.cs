@@ -32,6 +32,17 @@ public sealed class QualityService(HospitalDbContext dbContext) : IQualityServic
     public async Task<IReadOnlyList<QualityIncidentResponse>> GetIncidentsAsync(
         string? status = null, string? severity = null, CancellationToken ct = default)
     {
+        var items = await FilteredQualityIncidents(status, severity).ToListAsync(ct);
+        return items.Select(ToResponse).ToArray();
+    }
+
+    public Task<PagedResult<QualityIncidentResponse>> GetIncidentsPageAsync(
+        string? status, string? severity, PageRequest page, CancellationToken cancellationToken = default) =>
+        FilteredQualityIncidents(status, severity).ToPagedResultAsync(page, ToResponse, cancellationToken);
+
+    /// <summary>Filtered and ordered newest first, with Id as a tie-breaker so pages are stable.</summary>
+    private IQueryable<QualityIncident> FilteredQualityIncidents(string? status, string? severity)
+    {
         var query = dbContext.QualityIncidents
             .Include(q => q.ReportedByUser)
             .Include(q => q.AssignedToUser)
@@ -44,8 +55,7 @@ public sealed class QualityService(HospitalDbContext dbContext) : IQualityServic
         if (!string.IsNullOrEmpty(severity))
             query = query.Where(q => q.Severity == severity);
 
-        var list = await query.OrderByDescending(q => q.OccurredAtUtc).ToListAsync(ct);
-        return list.Select(ToResponse).ToArray();
+        return query.OrderByDescending(q => q.OccurredAtUtc).ThenByDescending(q => q.Id);
     }
 
     public async Task<QualityIncidentResponse> GetIncidentByIdAsync(Guid id, CancellationToken ct = default)

@@ -2,6 +2,7 @@ using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
+using HospitalMS.Web.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers.Api;
@@ -19,8 +20,8 @@ public sealed class QualityApiController(IQualityService qualityService) : Contr
 
     [HttpGet("incidents")]
     public async Task<IActionResult> GetIncidents(
-        [FromQuery] string? status, [FromQuery] string? severity, CancellationToken ct)
-        => Ok(await qualityService.GetIncidentsAsync(status, severity, ct));
+        [FromQuery] string? status, [FromQuery] string? severity, [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken ct)
+        => this.OkPaged(await qualityService.GetIncidentsPageAsync(status, severity, PagingHeaders.ApiPage(page, pageSize), ct));
 
     [HttpGet("incidents/{id:guid}")]
     public async Task<IActionResult> GetIncident(Guid id, CancellationToken ct)

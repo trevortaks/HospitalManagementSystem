@@ -17,9 +17,9 @@ public sealed class ImagingController(IImagingService imagingService, IUserServi
         [FromQuery] Guid? patientId,
         [FromQuery] Guid? encounterId,
         [FromQuery] string? status,
-        CancellationToken cancellationToken)
+        [FromQuery] int? page, CancellationToken cancellationToken)
     {
-        var requests = await imagingService.GetAllRequestsAsync(patientId, encounterId, status, cancellationToken);
+        var requests = await imagingService.GetRequestsPageAsync(patientId, encounterId, status, new PageRequest(page), cancellationToken);
 
         ViewBag.PatientId = patientId;
         ViewBag.StatusFilter = status;

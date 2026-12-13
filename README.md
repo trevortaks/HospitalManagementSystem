@@ -46,6 +46,30 @@ which is frozen and must not be edited.
   already exists." Pages show it as a form error or toast; the API returns 409 (duplicate, record
   in use) or 400 (invalid value) via `ApiBusinessExceptionFilter`, instead of a 500.
 
+## Lists and paging
+
+Long lists are paged in the database, never loaded whole.
+
+- **Pages** (patients, appointments, encounters, prescriptions, lab orders, imaging, invoices,
+  purchase orders, quality incidents, audit log) show 25 rows (audit: 50) with a pager; filters
+  and the search box are kept in the page links. Patient search matches every word against name,
+  MRN, email or phone; appointment search matches patient and doctor names. Both run on the
+  server, across all pages.
+- **API** list endpoints take `?page=` (from 1) and `?pageSize=` (default 50, max 200; out-of-range
+  values are clamped, a page past the end returns the last page). `/api/patients` and
+  `/api/appointments` also take `?q=` for search. The body is still a JSON array of one page;
+  the totals are in response headers, exposed to allowed CORS origins:
+
+  | Header | Meaning |
+  | --- | --- |
+  | `X-Total-Count` | rows matching the filters, across all pages |
+  | `X-Page`, `X-Page-Size`, `X-Total-Pages` | where this page is |
+  | `Link` | `first`, `prev`, `next`, `last` URLs (RFC 8288), with the other query values kept |
+
+  `/api/audit-entries` still accepts its older `?limit=` as a page size.
+- New list queries should order by a unique last key (the services use `Id`) and finish with
+  `ToPagedResultAsync` (`HospitalMS.Business/Models/Paging.cs`) so pages don't overlap.
+
 ## Local development
 
 ### Aspire dashboard

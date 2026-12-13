@@ -23,9 +23,9 @@ public sealed class BillingController(
 
     [HttpGet("invoices")]
     [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager, UserRoles.Doctor, UserRoles.Receptionist)]
-    public async Task<IActionResult> Invoices([FromQuery] Guid? patientId, [FromQuery] string? status, CancellationToken cancellationToken)
+    public async Task<IActionResult> Invoices([FromQuery] Guid? patientId, [FromQuery] string? status, [FromQuery] int? page, CancellationToken cancellationToken)
     {
-        var invoices = await billingService.GetAllInvoicesAsync(patientId, status, cancellationToken);
+        var invoices = await billingService.GetInvoicesPageAsync(patientId, status, new PageRequest(page), cancellationToken);
 
         ViewBag.PatientId = patientId;
         ViewBag.Status = status;

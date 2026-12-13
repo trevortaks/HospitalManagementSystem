@@ -59,10 +59,10 @@ public sealed class SupplyChainController(
     // ── Purchase Orders ───────────────────────────────────────────────────────
 
     [HttpGet("purchase-orders")]
-    public async Task<IActionResult> PurchaseOrders([FromQuery] string? status, CancellationToken cancellationToken)
+    public async Task<IActionResult> PurchaseOrders([FromQuery] string? status, [FromQuery] int? page, CancellationToken cancellationToken)
     {
-        var orders = await supplyChainService.GetAllPurchaseOrdersAsync(
-            string.IsNullOrWhiteSpace(status) ? null : status, cancellationToken);
+        var orders = await supplyChainService.GetPurchaseOrdersPageAsync(
+            string.IsNullOrWhiteSpace(status) ? null : status, new PageRequest(page), cancellationToken);
 
         ViewBag.Status = status;
         ViewData["Title"] = "Purchase Orders";

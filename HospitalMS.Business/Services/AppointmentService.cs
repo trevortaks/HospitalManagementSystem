@@ -8,10 +8,37 @@ namespace HospitalMS.Business.Services;
 public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointmentService
 {
     public async Task<IReadOnlyList<AppointmentResponse>> GetAllAsync(
-        Guid? patientId = null,
-        Guid? doctorUserId = null,
-        string? status = null,
-        CancellationToken cancellationToken = default)
+        Guid? patientId = null, Guid? doctorUserId = null, string? status = null, CancellationToken cancellationToken = default)
+    {
+        var items = await FilteredAppointments(patientId, doctorUserId, status).ToListAsync(cancellationToken);
+        return items.Select(ToResponse).ToArray();
+    }
+
+    public Task<PagedResult<AppointmentResponse>> GetPageAsync(
+        Guid? patientId, Guid? doctorUserId, string? status, PageRequest page, CancellationToken cancellationToken = default) =>
+        GetPageAsync(patientId, doctorUserId, status, search: null, page, cancellationToken);
+
+    public Task<PagedResult<AppointmentResponse>> GetPageAsync(
+        Guid? patientId, Guid? doctorUserId, string? status, string? search, PageRequest page, CancellationToken cancellationToken = default)
+    {
+        var query = FilteredAppointments(patientId, doctorUserId, status);
+
+        // Every word must match the patient's or the doctor's name.
+        foreach (var term in PatientService.SearchTerms(search))
+        {
+            query = query.Where(a =>
+                a.Patient.FirstName.ToLower().Contains(term) ||
+                a.Patient.LastName.ToLower().Contains(term) ||
+                (a.DoctorUser.FirstName != null && a.DoctorUser.FirstName.ToLower().Contains(term)) ||
+                (a.DoctorUser.LastName != null && a.DoctorUser.LastName.ToLower().Contains(term)) ||
+                a.DoctorUser.Username.ToLower().Contains(term));
+        }
+
+        return query.ToPagedResultAsync(page, ToResponse, cancellationToken);
+    }
+
+    /// <summary>Filtered and ordered newest first, with Id as a tie-breaker so pages are stable.</summary>
+    private IQueryable<Appointment> FilteredAppointments(Guid? patientId, Guid? doctorUserId, string? status)
     {
         var query = dbContext.Appointments
             .AsNoTracking()
@@ -27,11 +54,7 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
         if (!string.IsNullOrWhiteSpace(status))
             query = query.Where(a => a.Status == status);
 
-        var appointments = await query
-            .OrderByDescending(a => a.ScheduledAtUtc)
-            .ToListAsync(cancellationToken);
-
-        return appointments.Select(ToResponse).ToArray();
+        return query.OrderByDescending(a => a.ScheduledAtUtc).ThenByDescending(a => a.Id);
     }
 
     public async Task<AppointmentResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)

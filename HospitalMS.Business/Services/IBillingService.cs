@@ -13,6 +13,8 @@ public interface IBillingService
 
     // Invoices
     Task<IReadOnlyList<InvoiceResponse>> GetAllInvoicesAsync(Guid? patientId = null, string? status = null, CancellationToken cancellationToken = default);
+    /// <summary>One page of the same list, newest first.</summary>
+    Task<PagedResult<InvoiceResponse>> GetInvoicesPageAsync(Guid? patientId, string? status, PageRequest page, CancellationToken cancellationToken = default);
     Task<InvoiceResponse?> GetInvoiceByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<InvoiceResponse> CreateInvoiceAsync(CreateInvoiceRequest request, CancellationToken cancellationToken = default);
     Task<InvoiceResponse> UpdateInvoiceAsync(Guid id, UpdateInvoiceRequest request, CancellationToken cancellationToken = default);

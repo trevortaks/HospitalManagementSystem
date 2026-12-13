@@ -1,9 +1,11 @@
-@model IReadOnlyList<HospitalMS.Business.Models.PatientResponse>
+@model HospitalMS.Business.Models.PagedResult<HospitalMS.Business.Models.PatientResponse>
 @{
     ViewData["Title"] = "Patients";
     ViewData["ActivePage"] = "Patients";
     var showArchived = ViewData["ShowArchived"] as bool? == true;
     var isAdmin = User.IsInRole(HospitalMS.Common.Constants.UserRoles.Admin);
+    var search = Context.Request.Query["q"].ToString().Trim();
+    var searching = search.Length > 0;
 
     // Deterministic avatar colour from name
     int Age(DateTime dob)
@@ -20,7 +22,7 @@
     <div>
         <h1 class="page-header-title">@(showArchived ? "Archived Patients" : "Patients List")</h1>
         <div class="page-header-subtitle">
-            @(showArchived ? "Archived" : "Total") Patients: <strong>@Model.Count</strong>
+            @(searching ? "Matching" : showArchived ? "Archived" : "Total") Patients: <strong>@Model.TotalCount</strong>
             @if (isAdmin)
             {
                 <span class="ms-2">·</span>
@@ -44,28 +46,40 @@
     </a>
 </div>
 
-<!-- ── Toolbar ── -->
-<div class="patients-toolbar">
+<!-- ── Toolbar: the search runs on the server, across every page ── -->
+<form method="get" asp-action="Index" class="patients-toolbar" role="search">
+    @if (showArchived)
+    {
+        <input type="hidden" name="archived" value="true" />
+    }
     <div class="patients-search-wrap">
         <svg class="patients-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
-        <input type="text" id="patientSearch" class="patients-search-input"
-               placeholder="Search by name, MRN or email…" autocomplete="off" />
-        <button type="button" class="patients-search-clear d-none" id="searchClear" aria-label="Clear search">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                 stroke-linecap="round" stroke-linejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-        </button>
+        <input type="search" id="patientSearch" name="q" value="@search" class="patients-search-input"
+               placeholder="Search by name, MRN, email or phone…" autocomplete="off" maxlength="200"
+               aria-label="Search patients" />
     </div>
-    <div id="searchResultCount" class="patients-result-count d-none"></div>
-</div>
+    <button type="submit" class="btn btn-sm btn-outline-primary">Search</button>
+    @if (searching)
+    {
+        <a asp-action="Index" asp-route-archived="@(showArchived ? "true" : null)" class="btn btn-sm btn-link">Clear</a>
+    }
+</form>
 
 <!-- ── Main card ── -->
 <div class="dash-card">
-    @if (!Model.Any())
+    @if (!Model.Any() && searching)
+    {
+        <div class="patients-no-results">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <p>No patients match <strong>"@search"</strong></p>
+        </div>
+    }
+    else if (!Model.Any())
     {
         <!-- Empty state -->
         <div class="patients-empty">
@@ -109,10 +123,7 @@
                         var initials = $"{p.FirstName[0]}{p.LastName[0]}".ToUpper();
                         var color    = ViewHelpers.AvatarColor(p.FirstName + p.LastName);
                         var age      = Age(p.DateOfBirth);
-                        <tr class="patient-row"
-                            data-name="@($"{p.FirstName} {p.LastName}".ToLower())"
-                            data-mrn="@p.MedicalRecordNumber.ToLower()"
-                            data-email="@p.Email.ToLower()">
+                        <tr class="patient-row">
                             <td>
                                 <div class="pt-name-cell">
                                     <div class="pt-avatar" style="background:@color">@initials</div>
@@ -199,17 +210,8 @@
             </table>
         </div>
 
-        <!-- No-search-results row (hidden until needed) -->
-        <div id="noResults" class="patients-no-results d-none">
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-            </svg>
-            <p>No patients match <strong id="noResultsTerm"></strong></p>
-        </div>
-
-        <!-- Table footer -->
         <div class="patients-table-footer">
-            <span id="footerCount">Showing <strong>@Model.Count</strong> patient@(Model.Count == 1 ? "" : "s")</span>
+            <partial name="_Pager" model="Model" />
         </div>
     }
 </div>
@@ -249,48 +251,6 @@
 
 @section Scripts {
     <script>
-        // ── Search filtering ──────────────────────────────────────────────────
-        const searchInput   = document.getElementById('patientSearch');
-        const searchClear   = document.getElementById('searchClear');
-        const resultCount   = document.getElementById('searchResultCount');
-        const noResults     = document.getElementById('noResults');
-        const noResultsTerm = document.getElementById('noResultsTerm');
-        const footerCount   = document.getElementById('footerCount');
-        const rows          = document.querySelectorAll('.patient-row');
-        const total         = rows.length;
-
-        function filterTable() {
-            const q = searchInput.value.trim().toLowerCase();
-            searchClear.classList.toggle('d-none', q === '');
-
-            let visible = 0;
-            rows.forEach(row => {
-                const match = !q
-                    || row.dataset.name.includes(q)
-                    || row.dataset.mrn.includes(q)
-                    || row.dataset.email.includes(q);
-                row.style.display = match ? '' : 'none';
-                if (match) visible++;
-            });
-
-            const hasQuery = q !== '';
-            noResults.classList.toggle('d-none', !hasQuery || visible > 0);
-            resultCount.classList.toggle('d-none', !hasQuery);
-            if (hasQuery) {
-                noResultsTerm.textContent = `"${searchInput.value.trim()}"`;
-                resultCount.textContent = visible === 0
-                    ? 'No results'
-                    : `${visible} of ${total} patient${total === 1 ? '' : 's'}`;
-            }
-            if (footerCount) {
-                const shown = hasQuery ? visible : total;
-                footerCount.innerHTML = `Showing <strong>${shown}</strong> patient${shown === 1 ? '' : 's'}`;
-            }
-        }
-
-        searchInput.addEventListener('input', filterTable);
-        searchClear.addEventListener('click', () => { searchInput.value = ''; filterTable(); searchInput.focus(); });
-
         // ── Delete modal ──────────────────────────────────────────────────────
         let pendingDeleteId = null;
         const deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));

@@ -61,7 +61,19 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
 
     // ── Invoices ─────────────────────────────────────────────────────────────
 
-    public async Task<IReadOnlyList<InvoiceResponse>> GetAllInvoicesAsync(Guid? patientId = null, string? status = null, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<InvoiceResponse>> GetAllInvoicesAsync(
+        Guid? patientId = null, string? status = null, CancellationToken cancellationToken = default)
+    {
+        var items = await FilteredInvoices(patientId, status).ToListAsync(cancellationToken);
+        return items.Select(ToInvoiceResponse).ToArray();
+    }
+
+    public Task<PagedResult<InvoiceResponse>> GetInvoicesPageAsync(
+        Guid? patientId, string? status, PageRequest page, CancellationToken cancellationToken = default) =>
+        FilteredInvoices(patientId, status).ToPagedResultAsync(page, ToInvoiceResponse, cancellationToken);
+
+    /// <summary>Filtered and ordered newest first, with Id as a tie-breaker so pages are stable.</summary>
+    private IQueryable<Invoice> FilteredInvoices(Guid? patientId, string? status)
     {
         var query = dbContext.Invoices
             .AsNoTracking()
@@ -74,8 +86,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         if (patientId.HasValue) query = query.Where(i => i.PatientId == patientId.Value);
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(i => i.Status == status);
 
-        var invoices = await query.OrderByDescending(i => i.CreatedAtUtc).ToListAsync(cancellationToken);
-        return invoices.Select(ToInvoiceResponse).ToArray();
+        return query.OrderByDescending(i => i.CreatedAtUtc).ThenByDescending(i => i.Id);
     }
 
     public async Task<InvoiceResponse?> GetInvoiceByIdAsync(Guid id, CancellationToken cancellationToken = default)

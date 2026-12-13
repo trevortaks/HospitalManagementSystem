@@ -49,6 +49,9 @@ public static class SecurityHeadersExtensions
 
         var allowedOrigins = configuration.GetSection($"{SecurityHeadersOptions.SectionName}:AllowedOrigins").Get<string[]>() ?? [];
 
+        // List endpoints put their paging details in these headers; browsers only let scripts on
+        // another origin read them if they are exposed.
+        string[] pagingHeaderNames = ["X-Total-Count", "X-Page", "X-Page-Size", "X-Total-Pages", "Link"];
         services.AddCors(options =>
         {
             options.AddPolicy(
@@ -59,13 +62,15 @@ public static class SecurityHeadersExtensions
                     {
                         policy.WithOrigins(allowedOrigins)
                             .AllowAnyHeader()
-                            .AllowAnyMethod();
+                            .AllowAnyMethod()
+                            .WithExposedHeaders(pagingHeaderNames);
                     }
                     else
                     {
                         policy.AllowAnyOrigin()
                             .AllowAnyHeader()
-                            .AllowAnyMethod();
+                            .AllowAnyMethod()
+                            .WithExposedHeaders(pagingHeaderNames);
                     }
                 });
         });

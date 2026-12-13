@@ -2,6 +2,7 @@ using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
+using HospitalMS.Web.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 
@@ -12,15 +13,15 @@ namespace HospitalMS.Web.Controllers.Api;
 [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse)]
 public sealed class EncountersApiController(IEncounterService encounterService) : ControllerBase
 {
+    /// <summary>One page (default 50, max 200); totals and links are in the X-Total-Count and Link headers.</summary>
     [HttpGet]
     public async Task<IActionResult> GetAll(
         [FromQuery] Guid? patientId,
         [FromQuery] bool? isClosed,
         [FromQuery] Guid? attendingDoctorId,
-        CancellationToken cancellationToken)
+        [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken cancellationToken)
     {
-        var encounters = await encounterService.GetAllAsync(patientId, isClosed, attendingDoctorId, cancellationToken);
-        return Ok(encounters);
+        return this.OkPaged(await encounterService.GetPageAsync(patientId, isClosed, attendingDoctorId, PagingHeaders.ApiPage(page, pageSize), cancellationToken));
     }
 
     [HttpGet("{id:guid}")]
