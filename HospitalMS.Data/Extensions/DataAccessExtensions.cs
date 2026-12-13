@@ -980,6 +980,14 @@ public static class DataAccessExtensions
         INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
         VALUES ('20260611100000_AddAppointmentVitals', '10.0.8')
         ON CONFLICT ("MigrationId") DO NOTHING
-        """
+        """,
+        // Patients are archived, never deleted (see Patient.IsArchived).
+        """ALTER TABLE "Patients" ADD COLUMN IF NOT EXISTS "IsArchived" boolean NOT NULL DEFAULT false""",
+        """ALTER TABLE "Patients" ADD COLUMN IF NOT EXISTS "ArchivedAtUtc" timestamp with time zone""",
+        """ALTER TABLE "Patients" ADD COLUMN IF NOT EXISTS "ArchivedByUserId" uuid""",
+        """CREATE INDEX IF NOT EXISTS "IX_Patients_IsArchived" ON "Patients" ("IsArchived")""",
+        // Account lockout after repeated failed sign-ins (see UserService.LoginAsync).
+        """ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "FailedLoginCount" integer NOT NULL DEFAULT 0""",
+        """ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "LockoutEndUtc" timestamp with time zone""",
     ];
 }

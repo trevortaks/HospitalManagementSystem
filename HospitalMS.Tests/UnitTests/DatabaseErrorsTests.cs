@@ -66,7 +66,15 @@ public sealed class DatabaseErrorsTests
     {
         Assert.Null(DatabaseErrors.Translate(Failure(PostgresErrorCodes.DeadlockDetected)));
         Assert.Null(DatabaseErrors.Translate(new DbUpdateException("no inner")));
-        Assert.Null(DatabaseErrors.Translate(new DbUpdateConcurrencyException("stale")));
+    }
+
+    [Fact]
+    public void ConcurrencyConflict_BecomesConcurrentUpdateException()
+    {
+        var translated = DatabaseErrors.Translate(new DbUpdateConcurrencyException("stale"));
+
+        Assert.IsType<ConcurrentUpdateException>(translated);
+        Assert.IsAssignableFrom<InvalidOperationException>(translated);
     }
 
     [Theory]

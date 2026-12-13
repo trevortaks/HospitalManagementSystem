@@ -53,6 +53,10 @@ public sealed class AuthApiController(IUserService userService) : ControllerBase
             var result = await userService.LoginAsync(request, cancellationToken);
             return Ok(result);
         }
+        catch (AccountLockedException locked)
+        {
+            return Unauthorized(new { error = locked.Message });
+        }
         catch (UnauthorizedAccessException)
         {
             return Unauthorized(new { error = "Invalid username or password." });

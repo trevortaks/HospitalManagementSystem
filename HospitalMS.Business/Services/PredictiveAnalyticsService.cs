@@ -21,6 +21,7 @@ public sealed class PredictiveAnalyticsService(HospitalDbContext dbContext) : IP
 
         var patients = await dbContext.Patients
             .AsNoTracking()
+            .Where(p => !p.IsArchived)
             .ToListAsync(ct);
 
         var recentEncounters = await dbContext.ClinicalEncounters

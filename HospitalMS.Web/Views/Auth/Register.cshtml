@@ -11,6 +11,10 @@
 <div class="row justify-content-center mt-5">
     <div class="col-md-5">
         <h2 class="mb-4">@(isAdmin ? "Create a user account" : "Register")</h2>
+        @if (TempData["Error"] is string error)
+        {
+            <div class="alert alert-danger py-2 small" role="alert">@error</div>
+        }
         @if (TempData["Success"] is string success)
         {
             <div class="alert alert-success" role="status">@success</div>

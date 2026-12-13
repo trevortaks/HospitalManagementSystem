@@ -6,10 +6,13 @@ namespace HospitalMS.Business.Services;
 
 public sealed class PatientService(IRepository<Patient> repository) : IPatientService
 {
-    public async Task<IReadOnlyList<PatientResponse>> GetAllAsync(CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<PatientResponse>> GetAllAsync(CancellationToken cancellationToken = default) =>
+        GetAllAsync(archived: false, cancellationToken);
+
+    public async Task<IReadOnlyList<PatientResponse>> GetAllAsync(bool archived, CancellationToken cancellationToken = default)
     {
         var patients = await repository.GetAllAsync(cancellationToken);
-        return patients.Select(ToResponse).ToArray();
+        return patients.Where(p => p.IsArchived == archived).Select(ToResponse).ToArray();
     }
 
     public async Task<PatientResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -53,6 +56,9 @@ public sealed class PatientService(IRepository<Patient> repository) : IPatientSe
         var patient = await repository.GetByIdAsync(id, cancellationToken)
             ?? throw new KeyNotFoundException($"Patient '{id}' was not found.");
 
+        if (patient.IsArchived)
+            throw new InvalidOperationException("This patient is archived. Restore the record before editing it.");
+
         patient.FirstName = request.FirstName;
         patient.LastName = request.LastName;
         patient.DateOfBirth = request.DateOfBirth;
@@ -79,11 +85,36 @@ public sealed class PatientService(IRepository<Patient> repository) : IPatientSe
         return ToResponse(patient);
     }
 
-    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<PatientResponse> ArchiveAsync(Guid id, Guid? archivedByUserId, CancellationToken cancellationToken = default)
     {
         var patient = await repository.GetByIdAsync(id, cancellationToken)
             ?? throw new KeyNotFoundException($"Patient '{id}' was not found.");
-        await repository.DeleteAsync(patient, cancellationToken);
+
+        if (patient.IsArchived)
+            throw new InvalidOperationException("This patient is already archived.");
+
+        patient.IsArchived = true;
+        patient.ArchivedAtUtc = DateTime.UtcNow;
+        patient.ArchivedByUserId = archivedByUserId;
+        patient.UpdatedAtUtc = DateTime.UtcNow;
+        await repository.UpdateAsync(patient, cancellationToken);
+        return ToResponse(patient);
+    }
+
+    public async Task<PatientResponse> RestoreAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var patient = await repository.GetByIdAsync(id, cancellationToken)
+            ?? throw new KeyNotFoundException($"Patient '{id}' was not found.");
+
+        if (!patient.IsArchived)
+            throw new InvalidOperationException("This patient is not archived.");
+
+        patient.IsArchived = false;
+        patient.ArchivedAtUtc = null;
+        patient.ArchivedByUserId = null;
+        patient.UpdatedAtUtc = DateTime.UtcNow;
+        await repository.UpdateAsync(patient, cancellationToken);
+        return ToResponse(patient);
     }
 
     private static PatientResponse ToResponse(Patient p) => new(
@@ -110,5 +141,7 @@ public sealed class PatientService(IRepository<Patient> repository) : IPatientSe
         p.ChronicConditions,
         p.Notes,
         p.CreatedAtUtc,
-        p.UpdatedAtUtc);
+        p.UpdatedAtUtc,
+        p.IsArchived,
+        p.ArchivedAtUtc);
 }

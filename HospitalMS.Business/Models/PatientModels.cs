@@ -69,4 +69,6 @@ public sealed record PatientResponse(
     string? ChronicConditions,
     string? Notes,
     DateTime CreatedAtUtc,
-    DateTime? UpdatedAtUtc);
+    DateTime? UpdatedAtUtc,
+    bool IsArchived = false,
+    DateTime? ArchivedAtUtc = null);

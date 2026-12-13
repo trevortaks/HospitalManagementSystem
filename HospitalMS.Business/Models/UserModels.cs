@@ -16,7 +16,8 @@ public sealed record UserSummary(
     string? Country = null,
     string? Specialization = null,
     string? LicenseNumber = null,
-    string? Bio = null);
+    string? Bio = null,
+    DateTime? LockedUntilUtc = null);
 
 public sealed record UpdateUserProfileRequest(
     string? FirstName = null,

@@ -15,6 +15,13 @@ public sealed class DuplicateRecordException(string message, Exception inner)
 public sealed class RelatedRecordException(string message, Exception inner)
     : InvalidOperationException(message, inner);
 
+/// <summary>
+/// The row was changed by another request between this request's read and its save
+/// (a concurrency token no longer matched). Retrying against fresh data may succeed.
+/// </summary>
+public sealed class ConcurrentUpdateException(string message, Exception inner)
+    : InvalidOperationException(message, inner);
+
 /// <summary>A value the database refused: missing, too long, or outside its allowed range.</summary>
 public sealed class InvalidFieldValueException(string message, Exception inner)
     : ArgumentException(message, inner);
@@ -52,7 +59,11 @@ public static class DatabaseErrors
     /// <summary>Returns the user-facing exception for a constraint violation, or null for anything else.</summary>
     public static Exception? Translate(DbUpdateException exception)
     {
-        if (exception is DbUpdateConcurrencyException || exception.InnerException is not PostgresException pg)
+        if (exception is DbUpdateConcurrencyException)
+            return new ConcurrentUpdateException(
+                "This record was changed by someone else at the same time. Reload it and try again.", exception);
+
+        if (exception.InnerException is not PostgresException pg)
             return null;
 
         return pg.SqlState switch

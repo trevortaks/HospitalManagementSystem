@@ -20,10 +20,13 @@ public sealed class PatientsController(
     IImagingService imagingService,
     IBillingService billingService) : AppController
 {
+    /// <summary>Active patients; an Admin can switch to the archived ones with <c>?archived=true</c>.</summary>
     [HttpGet]
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(bool archived, CancellationToken cancellationToken)
     {
-        var patients = await patientService.GetAllAsync(cancellationToken);
+        var showArchived = archived && User.IsInRole(UserRoles.Admin);
+        ViewData["ShowArchived"] = showArchived;
+        var patients = await patientService.GetAllAsync(showArchived, cancellationToken);
         return View(patients);
     }
 
@@ -100,11 +103,25 @@ public sealed class PatientsController(
         return RedirectToAction("Index");
     }
 
-    [HttpPost("{id:guid}/delete")]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    /// <summary>
+    /// Patient records are never deleted: archiving hides the patient from lists and pickers
+    /// and keeps their history. Admin only (on top of the controller's roles).
+    /// </summary>
+    [HttpPost("{id:guid}/archive")]
+    [RoleBasedAuth(UserRoles.Admin)]
+    public async Task<IActionResult> Archive(Guid id, CancellationToken cancellationToken)
     {
-        await RunWithToastAsync(() => patientService.DeleteAsync(id, cancellationToken),
-            "Failed to delete patient.", "Patient record deleted.");
+        await RunWithToastAsync(() => patientService.ArchiveAsync(id, CurrentUserId, cancellationToken),
+            "Failed to archive patient.", "Patient archived. An Admin can restore it from the archived list.");
         return RedirectToAction("Index");
+    }
+
+    [HttpPost("{id:guid}/restore")]
+    [RoleBasedAuth(UserRoles.Admin)]
+    public async Task<IActionResult> Restore(Guid id, CancellationToken cancellationToken)
+    {
+        await RunWithToastAsync(() => patientService.RestoreAsync(id, cancellationToken),
+            "Failed to restore patient.", "Patient restored.");
+        return RedirectToAction("Details", new { id });
     }
 }

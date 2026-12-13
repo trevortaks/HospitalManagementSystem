@@ -237,8 +237,8 @@
                                         {
                                             <li><hr class="dropdown-divider my-1"></li>
                                             <li>
-                                                <button type="button" class="dropdown-item pt-dropdown-item pt-dropdown-danger"
-                                                        onclick="confirmCancel('@a.Id', '@a.PatientName')">
+                                                <button type="button" class="dropdown-item pt-dropdown-item pt-dropdown-danger js-cancel"
+                                                        data-id="@a.Id" data-name="@a.PatientName">
                                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                                         <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
                                                     </svg>
@@ -397,11 +397,12 @@
         let pendingCancelId = null;
         const cancelModal = new bootstrap.Modal(document.getElementById('cancelModal'));
 
-        function confirmCancel(id, name) {
-            pendingCancelId = id;
-            document.getElementById('cancelPatientName').textContent = name;
+        // Id and name come from data- attributes, not inline script, so quotes in a name are just text.
+        document.querySelectorAll('.js-cancel').forEach(btn => btn.addEventListener('click', () => {
+            pendingCancelId = btn.dataset.id;
+            document.getElementById('cancelPatientName').textContent = btn.dataset.name;
             cancelModal.show();
-        }
+        }));
 
         // Vitals modal
         document.getElementById('vitalsModal')?.addEventListener('show.bs.modal', function (e) {

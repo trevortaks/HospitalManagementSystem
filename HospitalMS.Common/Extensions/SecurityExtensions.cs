@@ -29,6 +29,12 @@ public static class SecurityExtensions
                 "JWT secret must be at least 32 characters long.")
             .ValidateOnStart();
 
+        services
+            .AddOptions<LoginLockoutSettings>()
+            .Bind(configuration.GetSection(LoginLockoutSettings.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
         services.AddSingleton<IJwtTokenProvider, JwtTokenProvider>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddScoped<IAuditLogger, AuditLogger>();

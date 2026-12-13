@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
@@ -11,10 +12,14 @@ namespace HospitalMS.Web.Controllers.Api;
 [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.Receptionist)]
 public sealed class PatientsApiController(IPatientService patientService) : ControllerBase
 {
+    /// <summary>Active patients; <c>?archived=true</c> lists the archived ones (Admin only).</summary>
     [HttpGet]
-    public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAll([FromQuery] bool archived, CancellationToken cancellationToken)
     {
-        var patients = await patientService.GetAllAsync(cancellationToken);
+        if (archived && !User.IsInRole(UserRoles.Admin))
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = "Only an Admin can list archived patients." });
+
+        var patients = await patientService.GetAllAsync(archived, cancellationToken);
         return Ok(patients);
     }
 
@@ -51,17 +56,24 @@ public sealed class PatientsApiController(IPatientService patientService) : Cont
         }
     }
 
+    /// <summary>
+    /// Archives the patient: records are never hard-deleted. Kept on DELETE for existing clients.
+    /// </summary>
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await patientService.DeleteAsync(id, cancellationToken);
-            return NoContent();
-        }
-        catch (KeyNotFoundException)
-        {
-            return NotFound();
-        }
-    }
+    [RoleBasedAuth(UserRoles.Admin)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken) =>
+        Ok(await patientService.ArchiveAsync(id, CurrentUserId(), cancellationToken));
+
+    [HttpPost("{id:guid}/archive")]
+    [RoleBasedAuth(UserRoles.Admin)]
+    public async Task<IActionResult> Archive(Guid id, CancellationToken cancellationToken) =>
+        Ok(await patientService.ArchiveAsync(id, CurrentUserId(), cancellationToken));
+
+    [HttpPost("{id:guid}/restore")]
+    [RoleBasedAuth(UserRoles.Admin)]
+    public async Task<IActionResult> Restore(Guid id, CancellationToken cancellationToken) =>
+        Ok(await patientService.RestoreAsync(id, cancellationToken));
+
+    private Guid? CurrentUserId() =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
 }

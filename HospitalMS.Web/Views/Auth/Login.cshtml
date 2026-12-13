@@ -86,6 +86,10 @@
             <h1 class="auth-heading">Sign In</h1>
             <p class="auth-subtitle">Please enter your credentials to access the dashboard.</p>
 
+            @if (TempData["Error"] is string error)
+            {
+                <div class="alert alert-danger py-2 small" role="alert">@error</div>
+            }
             @if (TempData["Success"] is string success)
             {
                 <div class="alert alert-success py-2 small" role="status">@success</div>

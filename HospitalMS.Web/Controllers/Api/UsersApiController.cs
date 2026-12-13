@@ -32,6 +32,14 @@ public sealed class UsersApiController(IUserService userService) : ControllerBas
         catch (KeyNotFoundException) { return NotFound(); }
     }
 
+    /// <summary>Clears a sign-in lockout caused by repeated failed attempts.</summary>
+    [HttpPost("{id:guid}/unlock")]
+    public async Task<IActionResult> Unlock(Guid id, CancellationToken cancellationToken)
+    {
+        try { return Ok(await userService.UnlockAsync(id, cancellationToken)); }
+        catch (KeyNotFoundException) { return NotFound(); }
+    }
+
     [HttpPost("{id:guid}/toggle-active")]
     public async Task<IActionResult> ToggleActive(Guid id, CancellationToken cancellationToken)
     {

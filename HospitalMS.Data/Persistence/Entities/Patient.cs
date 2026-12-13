@@ -26,4 +26,12 @@ public sealed class Patient
     public string? Notes { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAtUtc { get; set; }
+
+    /// <summary>
+    /// Archived patients are hidden from lists and pickers but never deleted: their medical,
+    /// billing and audit history must be kept. An Admin can restore them.
+    /// </summary>
+    public bool IsArchived { get; set; }
+    public DateTime? ArchivedAtUtc { get; set; }
+    public Guid? ArchivedByUserId { get; set; }
 }

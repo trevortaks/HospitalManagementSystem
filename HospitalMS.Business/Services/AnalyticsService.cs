@@ -14,9 +14,9 @@ public sealed class AnalyticsService(HospitalDbContext dbContext) : IAnalyticsSe
         var weekStart = todayStart.AddDays(-(int)now.DayOfWeek);
         var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
-        var totalPatients        = await dbContext.Patients.CountAsync(cancellationToken);
+        var totalPatients        = await dbContext.Patients.CountAsync(p => !p.IsArchived, cancellationToken);
         var newPatientsThisMonth = await dbContext.Patients
-            .CountAsync(p => p.CreatedAtUtc >= monthStart, cancellationToken);
+            .CountAsync(p => !p.IsArchived && p.CreatedAtUtc >= monthStart, cancellationToken);
 
         var appointmentsToday = await dbContext.Appointments
             .CountAsync(a => a.ScheduledAtUtc >= todayStart && a.ScheduledAtUtc < todayStart.AddDays(1), cancellationToken);
@@ -51,6 +51,7 @@ public sealed class AnalyticsService(HospitalDbContext dbContext) : IAnalyticsSe
     {
         var now = DateTime.UtcNow;
         var patients = await dbContext.Patients
+            .Where(p => !p.IsArchived)
             .Select(p => new { p.Gender, p.DateOfBirth, p.CreatedAtUtc })
             .ToListAsync(cancellationToken);
 

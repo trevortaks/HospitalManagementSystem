@@ -31,12 +31,36 @@ JWT settings live under `JwtSettings`. `appsettings.json` deliberately has no se
   (`BOOTSTRAP_ADMIN_*` in `.env` for Docker). It is created at startup only while no Admin
   exists. `appsettings.Development.json` sets `admin` / `Admin12345` for local use.
 
+## Sign-in protection
+
+- **Rate limit:** sign-in and sign-up (`/auth/login`, `/auth/register`, `/api/auth/*`) allow 10
+  attempts per minute **per client IP** (`AuthRateLimit:PermitLimit`). Pages are sent back to the
+  form with a "Too many attempts" message; the API answers 429 with `Retry-After`. Behind a reverse
+  proxy, configure forwarded headers, or every client shares the proxy's IP.
+- **Account lockout:** after 5 failed sign-ins in a row an account is locked for 15 minutes
+  (`LoginLockout:MaxFailedAttempts`, `LoginLockout:LockoutMinutes`). While locked even the right
+  password is refused. A successful sign-in resets the count. An Admin can clear a lockout with
+  `POST /api/users/{id}/unlock`; `GET /api/users` shows `lockedUntilUtc`.
+- Trade-off: anyone who knows a username can lock that account for 15 minutes by guessing wrong.
+  The per-IP rate limit slows that down; raise `MaxFailedAttempts` if it becomes a nuisance.
+- Unknown usernames take as long to refuse as wrong passwords, so timing doesn't reveal which
+  usernames exist.
+
+## Patient records
+
+Patients are never deleted. "Archive" (Admin only; `DELETE /api/patients/{id}` also archives)
+hides a patient from lists, pickers and dashboard counts and records who archived them and when.
+Their encounters, prescriptions, invoices and audit history are untouched. Archived patients can't
+be edited; an Admin can list them (`/patients?archived=true`, `GET /api/patients?archived=true`)
+and restore them.
+
 ## Concurrent updates
 
-Inventory items, invoices and purchase orders carry a concurrency token (PostgreSQL `xmin`).
+Inventory items, invoices, purchase orders and users carry a concurrency token (PostgreSQL `xmin`).
 Stock movements, payments and goods receipts re-read and retry when another request changed
 the same row first, so concurrent requests can't oversell stock or lose a payment. After
 repeated conflicts the request fails with "changed by someone else" instead of overwriting.
+A conflicting save anywhere else is refused the same way (409 from the API) rather than a 500.
 
 ## RBAC usage
 

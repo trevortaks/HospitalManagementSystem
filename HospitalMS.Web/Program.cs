@@ -84,16 +84,44 @@ builder.Services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefa
     };
 });
 
+// Sign-in and sign-up (page and API): 10 attempts a minute per client IP (AuthRateLimit:PermitLimit). Each client has
+// its own window, so one client hammering the endpoint can't lock everyone else out. Behind
+// a reverse proxy, configure forwarded headers so RemoteIpAddress is the real client.
+var authPermitLimit = builder.Configuration.GetValue("AuthRateLimit:PermitLimit", 10);
 builder.Services.AddRateLimiter(opts =>
 {
-    opts.AddFixedWindowLimiter("auth", limiter =>
-    {
-        limiter.PermitLimit = 10;
-        limiter.Window = TimeSpan.FromMinutes(1);
-        limiter.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-        limiter.QueueLimit = 0;
-    });
+    opts.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = authPermitLimit,
+            Window = TimeSpan.FromMinutes(1),
+            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+            QueueLimit = 0
+        }));
     opts.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    opts.OnRejected = async (context, cancellationToken) =>
+    {
+        var http = context.HttpContext;
+        var retryAfter = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait)
+            ? (int)Math.Ceiling(wait.TotalSeconds)
+            : 60;
+        http.Response.Headers.RetryAfter = retryAfter.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var message = $"Too many attempts. Please wait {retryAfter} seconds and try again.";
+
+        if (http.Request.Path.StartsWithSegments("/api"))
+        {
+            await http.Response.WriteAsJsonAsync(new { error = message }, cancellationToken);
+            return;
+        }
+
+        // A page form: back to the same page with the message, instead of a bare 429.
+        var tempData = http.RequestServices.GetRequiredService<ITempDataDictionaryFactory>().GetTempData(http);
+        tempData["Error"] = message;
+        tempData.Save();
+        http.Response.StatusCode = StatusCodes.Status303SeeOther;
+        http.Response.Headers.Location = $"{http.Request.PathBase}{http.Request.Path}";
+    };
 });
 
 builder.Services.AddEndpointsApiExplorer();

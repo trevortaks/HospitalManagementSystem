@@ -6,6 +6,7 @@ using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace HospitalMS.Web.Controllers;
 
@@ -16,6 +17,7 @@ public sealed class AuthController(IUserService userService) : Controller
     public IActionResult Login() => View(new LoginRequest(string.Empty, string.Empty));
 
     [HttpPost("login")]
+    [EnableRateLimiting("auth")]
     public async Task<IActionResult> Login(LoginRequest request, string? returnUrl, CancellationToken cancellationToken)
     {
         AuthResponse auth;
@@ -23,10 +25,15 @@ public sealed class AuthController(IUserService userService) : Controller
         {
             auth = await userService.LoginAsync(request, cancellationToken);
         }
+        catch (AccountLockedException locked)
+        {
+            ModelState.AddModelError(string.Empty, locked.Message);
+            return View(request with { Password = string.Empty });
+        }
         catch (UnauthorizedAccessException)
         {
             ModelState.AddModelError(string.Empty, "Invalid username or password.");
-            return View(request);
+            return View(request with { Password = string.Empty });
         }
 
         await HttpContext.SignInAsync(
@@ -49,6 +56,7 @@ public sealed class AuthController(IUserService userService) : Controller
     /// sees a role picker here and can create staff accounts.
     /// </summary>
     [HttpPost("register")]
+    [EnableRateLimiting("auth")]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken cancellationToken)
     {
         var isAdmin = User.IsInRole(UserRoles.Admin);

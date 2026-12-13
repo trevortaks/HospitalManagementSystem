@@ -1,10 +1,11 @@
+using HospitalMS.Data.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace HospitalMS.Business.Services;
 
 /// <summary>
 /// Runs a read-check-write operation and, if another request changed the same row in between
-/// (a <see cref="DbUpdateConcurrencyException"/> from a concurrency token), re-runs it against
+/// (a <see cref="ConcurrentUpdateException"/>, which HospitalDbContext raises when a concurrency token no longer matches), re-runs it against
 /// fresh data. The operation must load everything it changes itself, so a retry re-reads it.
 /// </summary>
 internal static class ConcurrencyRetry
@@ -22,17 +23,16 @@ internal static class ConcurrencyRetry
             {
                 return await operation(cancellationToken);
             }
-            catch (DbUpdateConcurrencyException) when (attempt < MaxAttempts)
+            catch (ConcurrentUpdateException) when (attempt < MaxAttempts)
             {
                 // Forget the stale entities (and the rows this attempt added) and start over.
                 dbContext.ChangeTracker.Clear();
                 await Task.Delay(Random.Shared.Next(5, 25 * attempt), cancellationToken);
             }
-            catch (DbUpdateConcurrencyException)
+            catch (ConcurrentUpdateException)
             {
                 dbContext.ChangeTracker.Clear();
-                throw new InvalidOperationException(
-                    "The record was changed by someone else at the same time. Please try again.");
+                throw;
             }
         }
     }

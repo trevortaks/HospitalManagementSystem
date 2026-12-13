@@ -10,6 +10,15 @@ public sealed class User
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
+    /// <summary>Failed sign-ins since the last success or lockout; see UserService.LoginAsync.</summary>
+    public int FailedLoginCount { get; set; }
+
+    /// <summary>Sign-in is refused until this time, after too many failed attempts.</summary>
+    public DateTime? LockoutEndUtc { get; set; }
+
+    /// <summary>Concurrency token (PostgreSQL <c>xmin</c>), so parallel failed sign-ins all count.</summary>
+    public uint Version { get; set; }
+
     public string? FirstName { get; set; }
     public string? LastName { get; set; }
     public string? PhoneNumber { get; set; }

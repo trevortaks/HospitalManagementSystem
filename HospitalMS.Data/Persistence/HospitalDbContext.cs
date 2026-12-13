@@ -123,6 +123,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
 
         modelBuilder.Entity<User>(entity =>
         {
+            entity.Property(u => u.Version).IsRowVersion();
             entity.HasKey(u => u.Id);
             entity.Property(u => u.Username).HasMaxLength(100).IsRequired();
             entity.Property(u => u.Email).HasMaxLength(256).IsRequired();
