@@ -14,15 +14,16 @@ public sealed class PagingTests : IntegrationTestBase
     protected override async Task SeedAsync(HospitalDbContext context)
     {
         // 30 active patients named Patient01..Patient30 "Test", plus two named ones and one archived.
+        // Fixed MRNs: the default ones are random hex, which can contain a search term such as "ada".
         for (var i = 1; i <= 30; i++)
-            context.Patients.Add(TestFixtures.CreatePatient(firstName: $"Patient{i:00}", lastName: "Test"));
+            context.Patients.Add(TestFixtures.CreatePatient(firstName: $"Patient{i:00}", lastName: "Test", medicalRecordNumber: $"MRN-P{i:00}"));
 
         var ada = TestFixtures.CreatePatient(firstName: "Ada", lastName: "Lovelace", medicalRecordNumber: "MRN-ADA-1");
         ada.PhoneNumber = "+1-555-0100";
         context.Patients.Add(ada);
-        context.Patients.Add(TestFixtures.CreatePatient(firstName: "Alan", lastName: "Turing"));
+        context.Patients.Add(TestFixtures.CreatePatient(firstName: "Alan", lastName: "Turing", medicalRecordNumber: "MRN-ALAN-1"));
 
-        var archived = TestFixtures.CreatePatient(firstName: "Ada", lastName: "Byron");
+        var archived = TestFixtures.CreatePatient(firstName: "Ada", lastName: "Byron", medicalRecordNumber: "MRN-BYRON-1");
         archived.IsArchived = true;
         context.Patients.Add(archived);
 
