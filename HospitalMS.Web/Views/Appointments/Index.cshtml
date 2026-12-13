@@ -16,7 +16,7 @@
     var statusFilter = ViewBag.StatusFilter as string;
 
     // Mirrors the API: only admins and doctors may change appointment status.
-    var sessionRole = Context.Session.GetString("role") ?? "";
+    var sessionRole = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
     var canSetStatus = sessionRole is "Admin" or "Doctor";
     var returnUrl = Context.Request.Path + Context.Request.QueryString;
 

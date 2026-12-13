@@ -22,6 +22,9 @@ public sealed class AuditInterceptor(IAuditLogger auditLogger) : SaveChangesInte
         return await base.SavingChangesAsync(eventData, result, cancellationToken);
     }
 
+    private const string DataProtectionKeyType =
+        "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey";
+
     private async Task LogAuditEntriesAsync(DbContext? context, CancellationToken cancellationToken)
     {
         if (context is null)
@@ -32,6 +35,8 @@ public sealed class AuditInterceptor(IAuditLogger auditLogger) : SaveChangesInte
         var auditEntries = context.ChangeTracker
             .Entries()
             .Where(static entry => entry.Entity is not AuditLog and not INoAuditLog)
+            // Data Protection key rows hold secret key material: never copy them into the audit log.
+            .Where(static entry => entry.Metadata.ClrType.FullName != DataProtectionKeyType)
             .Where(static entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .Select(CreateAuditLog)
             .ToArray();

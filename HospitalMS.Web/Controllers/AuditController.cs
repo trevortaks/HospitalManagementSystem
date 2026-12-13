@@ -2,13 +2,13 @@ using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
-using HospitalMS.Web.Filters;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers;
 
 [Route("audit")]
-[RequireSession]
+[Authorize]
 [RoleBasedAuth(UserRoles.Admin)]
 public sealed class AuditController(IAuditService auditService) : AppController
 {

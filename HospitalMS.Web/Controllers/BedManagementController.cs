@@ -2,13 +2,13 @@ using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
-using HospitalMS.Web.Filters;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers;
 
 [Route("beds")]
-[RequireSession]
+[Authorize]
 [RoleBasedAuth(UserRoles.Admin, UserRoles.Nurse, UserRoles.Doctor, UserRoles.Receptionist)]
 public sealed class BedManagementController(IBedManagementService bedService, IUserService userService) : AppController
 {

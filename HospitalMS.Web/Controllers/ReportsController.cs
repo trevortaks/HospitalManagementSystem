@@ -1,13 +1,13 @@
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
-using HospitalMS.Web.Filters;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers;
 
 [Route("reports")]
-[RequireSession]
+[Authorize]
 [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.AccountsManager)]
 public sealed class ReportsController(IAnalyticsService analyticsService) : AppController
 {

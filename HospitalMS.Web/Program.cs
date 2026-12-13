@@ -1,14 +1,17 @@
 using System;
 using System.Linq;
+using System.Security.Cryptography.X509Certificates;
 using System.Threading.RateLimiting;
 using HospitalMS.Business;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Extensions;
 using HospitalMS.Data.Extensions;
+using HospitalMS.Data.Persistence;
 using HospitalMS.ServiceDefaults.Extensions;
 using HospitalMS.Web.Infrastructure;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.RateLimiting;
@@ -51,14 +54,22 @@ builder.Services.AddAntiforgery(options =>
     options.Cookie.SameSite = SameSiteMode.Strict;
 });
 builder.Services.AddHospitalDataAccess(builder.Configuration);
+
+// Keys that protect the sign-in cookie, antiforgery tokens and TempData live in the database,
+// so a restart doesn't sign everyone out and every instance can read the others' cookies.
+// Optionally encrypt them at rest with a certificate (DataProtection:CertificatePath/Password).
+var dataProtection = builder.Services.AddDataProtection()
+    .SetApplicationName("HospitalMS")
+    .PersistKeysToDbContext<HospitalDbContext>();
+var keyCertificatePath = builder.Configuration["DataProtection:CertificatePath"];
+if (!string.IsNullOrWhiteSpace(keyCertificatePath))
+{
+    dataProtection.ProtectKeysWithCertificate(X509CertificateLoader.LoadPkcs12FromFile(
+        keyCertificatePath, builder.Configuration["DataProtection:CertificatePassword"]));
+}
+
 builder.Services.AddHospitalSecurity(builder.Configuration);
 builder.Services.AddHospitalBusinessServices();
-builder.Services.AddSession(options =>
-{
-    options.IdleTimeout = TimeSpan.FromMinutes(60);
-    options.Cookie.HttpOnly = true;
-    options.Cookie.IsEssential = true;
-});
 
 // A page the user's role may not use: show the same toast the API's 403 used to
 // produce, on the page they came from, instead of a bare access-denied page.
@@ -197,7 +208,6 @@ if (HasHttpsEndpoint(builder.Configuration))
 
 app.UseRouting();
 app.UseRateLimiter();
-app.UseSession();
 app.UseHospitalSecurity();
 app.MapStaticAssets();
 app.MapControllers();

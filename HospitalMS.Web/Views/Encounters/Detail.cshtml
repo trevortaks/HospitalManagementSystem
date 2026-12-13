@@ -4,7 +4,7 @@
     ViewData["ActivePage"] = "Encounters";
 
     // Mirror the API's role rules so we only offer actions that will succeed.
-    var sessionRole      = Context.Session.GetString("role") ?? "";
+    var sessionRole      = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
     var canEditDiagnoses = !Model.IsClosed && (sessionRole is "Admin" or "Doctor");
     var canRecordVitals  = !Model.IsClosed && (sessionRole is "Admin" or "Doctor" or "Nurse");
 }

@@ -2,8 +2,8 @@ using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
-using HospitalMS.Web.Filters;
 using HospitalMS.Web.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers;
@@ -13,7 +13,7 @@ namespace HospitalMS.Web.Controllers;
 /// id from the request, so a patient can only see and book for their own record.
 /// </summary>
 [Route("portal")]
-[RequireSession]
+[Authorize]
 [RoleBasedAuth(UserRoles.Patient, UserRoles.Admin)]
 public sealed class PortalController(
     IPortalService portalService,

@@ -1,7 +1,8 @@
 @{
     var activePage = ViewData["ActivePage"]?.ToString() ?? "";
-    var username = Context.Session.GetString("username") ?? "User";
-    var role = Context.Session.GetString("role") ?? "";
+    // Straight from the sign-in cookie's claims: no server-side session to lose or share.
+    var username = User.Identity?.Name is { Length: > 0 } name ? name : "User";
+    var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
     var initials = username.Length >= 2 ? username[..2].ToUpper() : username.ToUpper();
 
     // Mirrors the RoleBasedAuth rules on the API controllers

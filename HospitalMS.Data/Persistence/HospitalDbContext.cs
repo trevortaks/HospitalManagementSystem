@@ -1,10 +1,15 @@
 using HospitalMS.Data.Persistence.Entities;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace HospitalMS.Data.Persistence;
 
-public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : DbContext(options)
+/// <remarks>
+/// Also stores ASP.NET Core Data Protection keys (<see cref="DataProtectionKeys"/>), so sign-in
+/// cookies, antiforgery tokens and TempData survive restarts and work across instances.
+/// </remarks>
+public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : DbContext(options), IDataProtectionKeyContext
 {
     // Npgsql requires Kind=Utc for timestamp with time zone. These converters normalize any
     // DateTime (including Kind=Unspecified from JSON deserialization) to UTC before writing.
@@ -90,6 +95,8 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             throw translated;
         }
     }
+
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

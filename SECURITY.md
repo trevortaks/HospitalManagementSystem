@@ -31,6 +31,20 @@ JWT settings live under `JwtSettings`. `appsettings.json` deliberately has no se
   (`BOOTSTRAP_ADMIN_*` in `.env` for Docker). It is created at startup only while no Admin
   exists. `appsettings.Development.json` sets `admin` / `Admin12345` for local use.
 
+## Cookies, keys and scale-out
+
+- Pages keep no server-side session. The layout and views read the user's name and role from the
+  sign-in cookie's claims, so any instance can serve any request and a restart loses nothing.
+- The sign-in cookie, antiforgery tokens and TempData are protected with ASP.NET Core Data
+  Protection keys stored in the database (`DataProtectionKeys` table, application name
+  `HospitalMS`). All instances pointed at the same database share them, and keys survive restarts.
+- The keys are stored unencrypted unless you set `DataProtection:CertificatePath` (a PFX file) and
+  `DataProtection:CertificatePassword`; then they are encrypted with that certificate. Anyone who
+  can read the `DataProtectionKeys` table could otherwise forge sign-in cookies, so restrict
+  database access, or configure the certificate.
+- Key rows are excluded from the audit log.
+- With no connection string (in-memory database) keys live only as long as the process.
+
 ## Sign-in protection
 
 - **Rate limit:** sign-in and sign-up (`/auth/login`, `/auth/register`, `/api/auth/*`) allow 10

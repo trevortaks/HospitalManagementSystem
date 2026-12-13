@@ -2,7 +2,6 @@ using System.Security.Claims;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Constants;
-using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -40,10 +39,6 @@ public sealed class AuthController(IUserService userService) : Controller
             CookieAuthenticationDefaults.AuthenticationScheme,
             CreatePrincipal(auth),
             new AuthenticationProperties { IsPersistent = false });
-
-        HttpContext.Session.SetString(SessionKeys.Username, auth.Username);
-        HttpContext.Session.SetString(SessionKeys.Role, auth.Role);
-        HttpContext.Session.SetString(SessionKeys.UserId, auth.UserId.ToString());
 
         return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl) : RedirectToAction("Index", "Dashboard");
     }
@@ -95,7 +90,6 @@ public sealed class AuthController(IUserService userService) : Controller
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-        HttpContext.Session.Clear();
         return RedirectToAction("Login");
     }
 

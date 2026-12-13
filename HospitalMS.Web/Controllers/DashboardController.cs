@@ -2,14 +2,14 @@ using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Constants;
 using HospitalMS.Data.Persistence.Entities;
-using HospitalMS.Web.Filters;
 using HospitalMS.Web.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers;
 
 [Route("dashboard")]
-[RequireSession]
+[Authorize]
 public sealed class DashboardController(
     IPatientService patientService,
     IUserService userService,
