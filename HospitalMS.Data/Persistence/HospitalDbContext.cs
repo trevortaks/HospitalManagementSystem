@@ -126,6 +126,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.Property(p => p.ChronicConditions).HasMaxLength(2000);
             entity.Property(p => p.Notes).HasMaxLength(4000);
             entity.HasIndex(p => p.MedicalRecordNumber).IsUnique();
+            entity.HasIndex(p => p.IsArchived);
         });
 
         modelBuilder.Entity<User>(entity =>
@@ -152,6 +153,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .WithMany()
                 .HasForeignKey(u => u.LinkedPatientId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(u => u.LinkedPatientId).HasFilter("\"LinkedPatientId\" IS NOT NULL");
         });
 
         modelBuilder.Entity<Appointment>(entity =>
@@ -738,6 +740,12 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
 
         modelBuilder.Entity<BedAllocation>(entity =>
         {
+            // At most one open allocation per bed: the database refuses a double booking even when
+            // two admissions race past the service's "is the bed free?" check.
+            entity.HasIndex(a => a.BedId, "IX_BedAllocations_BedId_Active")
+                .IsUnique()
+                .HasFilter("\"DischargedAtUtc\" IS NULL");
+            entity.HasIndex(a => a.BedId, "IX_BedAllocations_BedId"); // a bed's full history
             entity.HasKey(a => a.Id);
             entity.Property(a => a.DischargeReason).HasMaxLength(500);
 
@@ -786,7 +794,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
 
             entity.HasIndex(a => a.EntityType);
             entity.HasIndex(a => a.PerformedByUserId);
-            entity.HasIndex(a => a.PerformedAtUtc);
+            entity.HasIndex(a => a.PerformedAtUtc).IsDescending(); // lists show newest first
         });
 
         modelBuilder.Entity<Room>(entity =>
@@ -850,7 +858,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(m => m.Status);
-            entity.HasIndex(m => m.RequestedAtUtc);
+            entity.HasIndex(m => m.RequestedAtUtc).IsDescending(); // lists show newest first
         });
 
         modelBuilder.Entity<QualityIncident>(entity =>
@@ -881,7 +889,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .OnDelete(DeleteBehavior.SetNull);
 
             entity.HasIndex(q => q.Status);
-            entity.HasIndex(q => q.OccurredAtUtc);
+            entity.HasIndex(q => q.OccurredAtUtc).IsDescending(); // lists show newest first
         });
 
         modelBuilder.Entity<PatientFeedback>(entity =>
@@ -900,7 +908,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .OnDelete(DeleteBehavior.SetNull);
 
             entity.HasIndex(f => f.PatientId);
-            entity.HasIndex(f => f.SubmittedAtUtc);
+            entity.HasIndex(f => f.SubmittedAtUtc).IsDescending(); // lists show newest first
         });
 
         modelBuilder.Entity<Department>(entity =>

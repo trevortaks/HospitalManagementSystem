@@ -19,6 +19,21 @@ Authentication uses one default scheme that picks per request: API calls (`/api/
 
 Sign-up only creates Patient accounts; staff accounts are created by an Admin. In Development a bootstrap Admin (`admin` / `Admin12345`) is created on first start — see [SECURITY.md](SECURITY.md#accounts).
 
+## Database schema
+
+EF Core migrations in `HospitalMS.Data/Persistence/Migrations` are the only source of the schema.
+The app applies pending migrations at startup (`InitializeHospitalDatabaseAsync`). To change the
+schema, edit the entities / `HospitalDbContext`, then add a migration:
+
+```bash
+dotnet ef migrations add <Name> --project HospitalMS.Data --startup-project HospitalMS.Data --output-dir Persistence/Migrations
+```
+
+`SchemaTests` fails if the model has changes that no migration contains. The first migration,
+`ConsolidatedSchema`, is the baseline. A database created before it (by the old hand-written
+SQL) is upgraded once at startup and marked as at the baseline; see `Persistence/LegacySchema.cs`,
+which is frozen and must not be edited.
+
 ## Validation and errors
 
 - **Forms:** page POSTs go through `AppController.RunAsync`, which refuses a form that failed model
