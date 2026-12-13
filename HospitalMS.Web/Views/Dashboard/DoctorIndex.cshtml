@@ -35,8 +35,7 @@
         <h1 class="page-header-title">Good @(DateTime.UtcNow.Hour < 12 ? "Morning" : DateTime.UtcNow.Hour < 17 ? "Afternoon" : "Evening"), @displayName</h1>
         <div class="page-header-subtitle">@DateTime.UtcNow.ToString("dddd, MMMM d, yyyy")</div>
     </div>
-    <a asp-controller="Appointments" asp-action="Create" class="btn btn-sm"
-       style="background:linear-gradient(135deg,#2e37a4,#0e9fd4);color:white;border:none;border-radius:8px;padding:.5rem 1rem;font-weight:600;font-size:.85rem">
+    <a asp-controller="Appointments" asp-action="Create" class="btn btn-sm u-bg-linear-gradient-135deg-2e37a4-0e9fd4 u-c-white u-b-none u-br-8px u-p-0_5rem-1rem u-fw-600 u-fs-0_85rem">
         + New Appointment
     </a>
 </div>
@@ -132,15 +131,15 @@
                             @foreach (var a in Model.TodayAppointments)
                             {
                                 <tr>
-                                    <td class="fw-semibold" style="white-space:nowrap">@a.ScheduledAtUtc.ToString("HH:mm")</td>
+                                    <td class="fw-semibold u-ws-nowrap">@a.ScheduledAtUtc.ToString("HH:mm")</td>
                                     <td>
                                         <a asp-controller="Patients" asp-action="Details" asp-route-id="@a.PatientId"
                                            class="fw-semibold text-decoration-none">@a.PatientName</a>
-                                        <div class="text-muted" style="font-size:.78rem">@a.PatientMrn</div>
+                                        <div class="text-muted u-fs-0_78rem">@a.PatientMrn</div>
                                     </td>
                                     <td class="text-muted small">@a.Type</td>
                                     <td>@Html.Raw(VitalsIndicator(a.PreConsultVitals))</td>
-                                    <td><span class="badge @ApptStatusColor(a.Status)" style="font-size:.72rem">@a.Status</span></td>
+                                    <td><span class="badge @ApptStatusColor(a.Status) u-fs-0_72rem">@a.Status</span></td>
                                 </tr>
                             }
                         </tbody>
@@ -172,13 +171,13 @@
                     @foreach (var e in Model.OpenEncounters.Take(6))
                     {
                         <div class="d-flex align-items-center gap-2 py-2 border-bottom">
-                            <div style="width:8px;height:8px;border-radius:50%;background:#22c55e;flex-shrink:0"></div>
+                            <div class="u-w-8px u-h-8px u-br-50pct u-bg-22c55e u-fsh-0"></div>
                             <div class="flex-grow-1 overflow-hidden">
                                 <div class="fw-semibold small text-truncate">@e.PatientName</div>
-                                <div class="text-muted" style="font-size:.75rem">@e.EncounterType · @e.StartedAtUtc.ToString("HH:mm")</div>
+                                <div class="text-muted u-fs-0_75rem">@e.EncounterType · @e.StartedAtUtc.ToString("HH:mm")</div>
                             </div>
                             <a asp-controller="Encounters" asp-action="Details" asp-route-id="@e.Id"
-                               class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:.72rem">Open</a>
+                               class="btn btn-sm btn-outline-primary py-0 px-2 u-fs-0_72rem">Open</a>
                         </div>
                     }
                     @if (Model.OpenEncounters.Count > 6)

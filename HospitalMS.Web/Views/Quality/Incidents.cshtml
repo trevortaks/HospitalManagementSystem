@@ -76,15 +76,13 @@
                                     @if (inc.Status == QualityIncidentStatus.Open)
                                     {
                                         <form asp-action="Resolve" asp-route-id="@inc.Id" method="post">
-                                            <button type="submit" class="btn btn-xs btn-outline-success"
-                                                    style="font-size:11px; padding:2px 6px;">Resolve</button>
+                                            <button type="submit" class="btn btn-xs btn-outline-success u-fs-11px u-p-2px-6px">Resolve</button>
                                         </form>
                                     }
                                     @if (inc.Status != QualityIncidentStatus.Closed)
                                     {
                                         <form asp-action="Close" asp-route-id="@inc.Id" method="post">
-                                            <button type="submit" class="btn btn-xs btn-outline-secondary"
-                                                    style="font-size:11px; padding:2px 6px;">Close</button>
+                                            <button type="submit" class="btn btn-xs btn-outline-secondary u-fs-11px u-p-2px-6px">Close</button>
                                         </form>
                                     }
                                 </div>

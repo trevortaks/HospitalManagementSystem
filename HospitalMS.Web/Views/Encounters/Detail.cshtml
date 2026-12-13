@@ -25,8 +25,8 @@
             <a asp-action="Edit" asp-route-id="@Model.Id" class="pf-back-btn">Edit</a>
             <form asp-action="Close" asp-route-id="@Model.Id" method="post" class="d-inline">
                 @Html.AntiForgeryToken()
-                <button type="submit" class="btn-primary-dash" style="background:linear-gradient(135deg,#16a34a,#0891b2)"
-                        onclick="return confirm('Close this encounter? This cannot be undone.')">
+                <button type="submit" class="btn-primary-dash u-bg-linear-gradient-135deg-16a34a-0891b2"
+                        data-confirm="Close this encounter? This cannot be undone.">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="20 6 9 17 4 12"/>
                     </svg>
@@ -36,7 +36,7 @@
         }
         else
         {
-            <span class="appt-status-badge appt-badge--completed" style="font-size:.9rem;padding:.4rem .9rem">Closed</span>
+            <span class="appt-status-badge appt-badge--completed u-fs-0_9rem u-p-0_4rem-0_9rem">Closed</span>
         }
     </div>
 </div>
@@ -44,27 +44,27 @@
 <!-- Summary bar -->
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-lg-3">
-        <div class="dash-card" style="padding:1rem 1.25rem">
+        <div class="dash-card u-p-1rem-1_25rem">
             <div class="stat-label">Type</div>
-            <div class="stat-value" style="font-size:1.1rem">@Model.EncounterType</div>
+            <div class="stat-value u-fs-1_1rem">@Model.EncounterType</div>
         </div>
     </div>
     <div class="col-sm-6 col-lg-3">
-        <div class="dash-card" style="padding:1rem 1.25rem">
+        <div class="dash-card u-p-1rem-1_25rem">
             <div class="stat-label">Doctor</div>
-            <div class="stat-value" style="font-size:1.1rem">@Model.AttendingDoctorName</div>
+            <div class="stat-value u-fs-1_1rem">@Model.AttendingDoctorName</div>
         </div>
     </div>
     <div class="col-sm-6 col-lg-3">
-        <div class="dash-card" style="padding:1rem 1.25rem">
+        <div class="dash-card u-p-1rem-1_25rem">
             <div class="stat-label">Started</div>
-            <div class="stat-value" style="font-size:1.1rem">@Model.StartedAtUtc.ToString("MMM d, yyyy h:mm tt")</div>
+            <div class="stat-value u-fs-1_1rem">@Model.StartedAtUtc.ToString("MMM d, yyyy h:mm tt")</div>
         </div>
     </div>
     <div class="col-sm-6 col-lg-3">
-        <div class="dash-card" style="padding:1rem 1.25rem">
+        <div class="dash-card u-p-1rem-1_25rem">
             <div class="stat-label">Diagnoses</div>
-            <div class="stat-value" style="font-size:1.1rem">@Model.Diagnoses.Count</div>
+            <div class="stat-value u-fs-1_1rem">@Model.Diagnoses.Count</div>
         </div>
     </div>
 </div>
@@ -90,8 +90,8 @@
                 @{
                     void SoapSection(string label, string? content) {
                         <div class="mb-4">
-                            <div style="font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#64748b;margin-bottom:.35rem">@label</div>
-                            <div style="color:#1e293b;font-size:.9rem;line-height:1.65;white-space:pre-wrap">@(string.IsNullOrWhiteSpace(content) ? "—" : content)</div>
+                            <div class="u-fs-0_78rem u-fw-700 u-tt-uppercase u-ls-0_05em u-c-64748b u-mb-0_35rem">@label</div>
+                            <div class="u-c-1e293b u-fs-0_9rem u-lh-1_65 u-ws-pre-wrap">@(string.IsNullOrWhiteSpace(content) ? "—" : content)</div>
                         </div>
                     }
                     SoapSection("Chief Complaint", Model.ChiefComplaint);
@@ -110,7 +110,7 @@
         <!-- Vital Signs -->
         <div class="dash-card">
             <div class="pf-section-header">
-                <div class="pf-section-icon" style="background:#fef9c3;color:#ca8a04">
+                <div class="pf-section-icon u-bg-fef9c3 u-c-ca8a04">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
                     </svg>
@@ -138,9 +138,9 @@
                 {
                     foreach (var v in Model.VitalSigns)
                     {
-                        <div class="mb-3 p-3" style="background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0">
+                        <div class="mb-3 p-3 u-bg-f8fafc u-br-10px u-b-1px-solid-e2e8f0">
                             <div class="d-flex justify-content-between align-items-center mb-2">
-                                <span style="font-size:.8rem;font-weight:600;color:#64748b">
+                                <span class="u-fs-0_8rem u-fw-600 u-c-64748b">
                                     @v.RecordedAtUtc.ToString("MMM d, yyyy h:mm tt") — @v.RecordedByName
                                 </span>
                             </div>
@@ -149,8 +149,8 @@
                                     void Vital(string label, string? value) {
                                         if (value is not null) {
                                             <div class="col-6 col-sm-4">
-                                                <div style="font-size:.75rem;color:#94a3b8">@label</div>
-                                                <div style="font-weight:600;font-size:.9rem;color:#1e293b">@value</div>
+                                                <div class="u-fs-0_75rem u-c-94a3b8">@label</div>
+                                                <div class="u-fw-600 u-fs-0_9rem u-c-1e293b">@value</div>
                                             </div>
                                         }
                                     }
@@ -165,7 +165,7 @@
                             </div>
                             @if (!string.IsNullOrWhiteSpace(v.Notes))
                             {
-                                <div class="mt-2" style="font-size:.8rem;color:#64748b">@v.Notes</div>
+                                <div class="mt-2 u-fs-0_8rem u-c-64748b">@v.Notes</div>
                             }
                         </div>
                     }
@@ -178,7 +178,7 @@
     <div class="col-lg-4">
         <div class="dash-card">
             <div class="pf-section-header">
-                <div class="pf-section-icon" style="background:#fee2e2;color:#dc2626">
+                <div class="pf-section-icon u-bg-fee2e2 u-c-dc2626">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                     </svg>
@@ -196,14 +196,14 @@
                 {
                     foreach (var d in Model.Diagnoses)
                     {
-                        <div class="mb-3 p-3" style="background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0">
+                        <div class="mb-3 p-3 u-bg-f8fafc u-br-10px u-b-1px-solid-e2e8f0">
                             <div class="d-flex justify-content-between align-items-start gap-2">
                                 <div>
-                                    <div style="font-weight:700;font-size:.9rem;color:#1e293b">@d.IcdCode</div>
-                                    <div style="font-size:.85rem;color:#475569">@d.Description</div>
+                                    <div class="u-fw-700 u-fs-0_9rem u-c-1e293b">@d.IcdCode</div>
+                                    <div class="u-fs-0_85rem u-c-475569">@d.Description</div>
                                 </div>
                                 <div class="d-flex align-items-center gap-1">
-                                    <span class="pt-mrn-badge" style="white-space:nowrap">@d.DiagnosisType</span>
+                                    <span class="pt-mrn-badge u-ws-nowrap">@d.DiagnosisType</span>
                                     @if (canEditDiagnoses)
                                     {
                                         <form asp-action="RemoveDiagnosis" asp-route-id="@Model.Id" asp-route-diagnosisId="@d.Id" method="post" class="m-0">
@@ -224,8 +224,8 @@
 
                 @if (canEditDiagnoses)
                 {
-                    <form asp-action="AddDiagnosis" asp-route-id="@Model.Id" method="post" class="mt-3 pt-3" style="border-top:1px solid #e2e8f0">
-                        <div style="font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#64748b;margin-bottom:.5rem">Add Diagnosis</div>
+                    <form asp-action="AddDiagnosis" asp-route-id="@Model.Id" method="post" class="mt-3 pt-3 u-bt-1px-solid-e2e8f0">
+                        <div class="u-fs-0_78rem u-fw-700 u-tt-uppercase u-ls-0_05em u-c-64748b u-mb-0_5rem">Add Diagnosis</div>
                         <div class="row g-2">
                             <div class="col-5">
                                 <label class="form-label small fw-semibold mb-1" for="dxIcd">ICD-10 code</label>

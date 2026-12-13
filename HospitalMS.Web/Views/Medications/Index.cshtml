@@ -23,7 +23,7 @@
         <svg class="patients-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
-        <input type="text" id="medSearch" class="patients-search-input" placeholder="Search by name, brand or form…" autocomplete="off" />
+        <input type="text" id="medSearch" class="patients-search-input" data-row-filter=".med-row" data-filter-fields="name,brand,form" data-filter-noun="medication" placeholder="Search by name, brand or form…" autocomplete="off" />
         <button type="button" class="patients-search-clear d-none" id="searchClear">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -85,11 +85,11 @@
                             <td>
                                 @if (m.IsControlled)
                                 {
-                                    <span class="appt-status-badge" style="background:#fef3c7;color:#b45309">Controlled</span>
+                                    <span class="appt-status-badge u-bg-fef3c7 u-c-b45309">Controlled</span>
                                 }
                                 else
                                 {
-                                    <span style="color:#94a3b8;font-size:.8rem">No</span>
+                                    <span class="u-c-94a3b8 u-fs-0_8rem">No</span>
                                 }
                             </td>
                             <td>
@@ -156,31 +156,3 @@
         </div>
     }
 </div>
-
-@section Scripts {
-    <script>
-        const rows = document.querySelectorAll('.med-row');
-        const searchInput = document.getElementById('medSearch');
-        const searchClear = document.getElementById('searchClear');
-        const noResults = document.getElementById('noResults');
-        const noResultsTerm = document.getElementById('noResultsTerm');
-        const footerCount = document.getElementById('footerCount');
-
-        function filter() {
-            const q = searchInput.value.trim().toLowerCase();
-            searchClear.classList.toggle('d-none', q === '');
-            let visible = 0;
-            rows.forEach(row => {
-                const match = !q || row.dataset.name.includes(q) || row.dataset.brand.includes(q) || row.dataset.form.includes(q);
-                row.style.display = match ? '' : 'none';
-                if (match) visible++;
-            });
-            noResults.classList.toggle('d-none', visible > 0);
-            if (noResultsTerm) noResultsTerm.textContent = `"${searchInput.value.trim()}"`;
-            if (footerCount) footerCount.innerHTML = `Showing <strong>${visible}</strong> medication${visible === 1 ? '' : 's'}`;
-        }
-
-        searchInput.addEventListener('input', filter);
-        searchClear.addEventListener('click', () => { searchInput.value = ''; filter(); searchInput.focus(); });
-    </script>
-}

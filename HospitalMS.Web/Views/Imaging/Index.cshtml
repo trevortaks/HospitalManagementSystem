@@ -86,7 +86,7 @@
                                 }
                                 else
                                 {
-                                    <span style="color:#94a3b8;font-size:.8rem">—</span>
+                                    <span class="u-c-94a3b8 u-fs-0_8rem">—</span>
                                 }
                             </td>
                             <td><span class="appt-status-badge @StatusClass(r.Status)">@r.Status</span></td>
@@ -108,7 +108,7 @@
                                                     @Html.AntiForgeryToken()
                                                     <input type="hidden" name="patientId" value="@patientId" />
                                                     <button type="submit" class="dropdown-item pt-dropdown-item pt-dropdown-danger"
-                                                            onclick="return confirm('Cancel this imaging request?')">Cancel</button>
+                                                            data-confirm="Cancel this imaging request?">Cancel</button>
                                                 </form>
                                             </li>
                                         }

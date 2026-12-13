@@ -65,7 +65,7 @@
                                     @rx.MedicationGenericName
                                     @if (rx.IsControlled)
                                     {
-                                        <span class="appt-status-badge" style="background:#fef3c7;color:#b45309;font-size:.68rem;margin-left:.3rem">Ctrl</span>
+                                        <span class="appt-status-badge u-bg-fef3c7 u-c-b45309 u-fs-0_68rem u-ml-0_3rem">Ctrl</span>
                                     }
                                 </div>
                                 @if (!string.IsNullOrEmpty(rx.MedicationBrandName))
@@ -106,20 +106,20 @@
 </div>
 
 <!-- Dispense modal -->
-<div class="modal fade" id="dispenseModal" tabindex="-1" aria-labelledby="dispenseModalLabel" aria-hidden="true">
+<div class="modal fade" id="dispenseModal" data-fill-from-trigger tabindex="-1" aria-labelledby="dispenseModalLabel" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="dispenseModalLabel">Dispense Prescription</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form id="dispenseForm" asp-action="Dispense" method="post">
+            <form id="dispenseForm" asp-action="Dispense" method="post" data-action-template="/Prescriptions/Dispense/{rxId}">
                 @Html.AntiForgeryToken()
-                <input type="hidden" id="modalRxId" name="id" value="" />
+                <input type="hidden" id="modalRxId" name="id" value="" data-fill-value="rxId" />
                 <div class="modal-body">
                     <p class="small text-muted mb-3">
-                        Patient: <strong id="modalPatient"></strong><br />
-                        Medication: <strong id="modalMedLabel"></strong>
+                        Patient: <strong id="modalPatient" data-fill-text="patient"></strong><br />
+                        Medication: <strong id="modalMedLabel" data-fill-text="rxLabel"></strong>
                     </p>
                     <div class="pf-field">
                         <label for="QuantityDispensed" class="pf-label">Quantity Dispensed <span class="pf-required">*</span></label>
@@ -138,17 +138,3 @@
         </div>
     </div>
 </div>
-
-@section Scripts {
-    <script>
-        const dispenseModal = document.getElementById('dispenseModal');
-        dispenseModal?.addEventListener('show.bs.modal', e => {
-            const btn = e.relatedTarget;
-            document.getElementById('modalRxId').value      = btn.dataset.rxId;
-            document.getElementById('modalMedLabel').textContent = btn.dataset.rxLabel;
-            document.getElementById('modalPatient').textContent  = btn.dataset.patient;
-            document.getElementById('dispenseForm').action  =
-                '/Prescriptions/Dispense/' + btn.dataset.rxId;
-        });
-    </script>
-}

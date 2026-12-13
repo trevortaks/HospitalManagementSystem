@@ -38,8 +38,7 @@
                 </div>
                 <div class="card-footer bg-transparent border-0">
                     <form asp-action="ToggleDepartment" asp-route-id="@dept.Id" method="post">
-                        <button type="submit" class="btn btn-xs btn-outline-secondary"
-                                style="font-size:11px; padding:2px 8px;">
+                        <button type="submit" class="btn btn-xs btn-outline-secondary u-fs-11px u-p-2px-8px">
                             @(dept.IsActive ? "Deactivate" : "Activate")
                         </button>
                     </form>

@@ -43,11 +43,12 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/HospitalMS.Web.styles.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
 </head>
 <body class="dash-body" id="dashBody">
 
     <!-- Mobile overlay -->
-    <div class="dash-overlay" id="dashOverlay" onclick="closeSidebar()"></div>
+    <div class="dash-overlay" id="dashOverlay" data-action="close-sidebar"></div>
 
     <!-- ── Sidebar ── -->
     <aside class="dash-sidebar" id="sidebar">
@@ -443,7 +444,7 @@
         <!-- Topbar -->
         <header class="dash-topbar">
             <button class="topbar-toggle" id="sidebarToggle" aria-label="Toggle sidebar"
-                    onclick="toggleSidebar()">
+                    data-action="toggle-sidebar">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
                 </svg>
@@ -476,17 +477,17 @@
                             <div class="topbar-user-name">@username</div>
                             <div class="topbar-user-role">@role</div>
                         </div>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:#94a3b8;margin-left:.25rem">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="u-c-94a3b8 u-ml-0_25rem">
                             <polyline points="6 9 12 15 18 9"/>
                         </svg>
                     </div>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 py-1 mt-1" style="min-width:180px;border-radius:10px">
-                        <li><h6 class="dropdown-header" style="font-size:.72rem">Signed in as <strong>@username</strong></h6></li>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 py-1 mt-1 u-minw-180px u-br-10px">
+                        <li><h6 class="dropdown-header u-fs-0_72rem">Signed in as <strong>@username</strong></h6></li>
                         <li><hr class="dropdown-divider my-1"></li>
                         <li>
                             <form asp-controller="Auth" asp-action="Logout" method="post" class="d-inline w-100">
-                                <button type="submit" class="dropdown-item text-danger" style="font-size:.875rem">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:.4rem;vertical-align:-2px">
+                                <button type="submit" class="dropdown-item text-danger u-fs-0_875rem">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="u-mr-0_4rem u-va-2px">
                                         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
                                         <polyline points="16 17 21 12 16 7"/>
                                         <line x1="21" y1="12" x2="9" y2="12"/>
@@ -506,39 +507,13 @@
         </main>
     </div>
 
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
-    <script>
-        function toggleSidebar() {
-            const body = document.getElementById('dashBody');
-            const isMobile = window.innerWidth < 768;
-            if (isMobile) {
-                body.classList.toggle('sidebar-open');
-            } else {
-                body.classList.toggle('sidebar-collapsed');
-                localStorage.setItem('sidebarCollapsed', body.classList.contains('sidebar-collapsed'));
-            }
-        }
-
-        function closeSidebar() {
-            document.getElementById('dashBody').classList.remove('sidebar-open');
-        }
-
-        // Restore desktop collapse state
-        if (window.innerWidth >= 768 && localStorage.getItem('sidebarCollapsed') === 'true') {
-            document.getElementById('dashBody').classList.add('sidebar-collapsed');
-        }
-    </script>
-    @await RenderSectionAsync("Scripts", required: false)
-
     @{
         var toastSuccess = TempData["SuccessMessage"] as string;
         var toastError   = TempData["Error"] as string;
     }
     @if (toastSuccess is not null || toastError is not null)
     {
-        <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index:1100" aria-live="polite">
+        <div class="toast-container position-fixed bottom-0 end-0 p-3 u-z-1100" aria-live="polite">
             @if (toastSuccess is not null)
             {
                 <div class="toast align-items-center text-bg-success border-0" role="alert" data-bs-autohide="true" data-bs-delay="4000">
@@ -558,11 +533,12 @@
                 </div>
             }
         </div>
-        <script>
-            document.querySelectorAll('.toast').forEach(function(el) {
-                bootstrap.Toast.getOrCreateInstance(el).show();
-            });
-        </script>
     }
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+
 </body>
 </html>

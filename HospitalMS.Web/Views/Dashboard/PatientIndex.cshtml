@@ -40,12 +40,12 @@
         <div><h1 class="page-header-title">My Dashboard</h1></div>
     </div>
     <div class="dash-card text-center py-5">
-        <div style="width:64px;height:64px;border-radius:50%;background:#f1f5f9;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem">
+        <div class="u-w-64px u-h-64px u-br-50pct u-bg-f1f5f9 u-d-flex u-ai-center u-jc-center u-m-0-auto-1rem">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.5">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
             </svg>
         </div>
-        <h3 style="font-size:1.1rem;font-weight:600;margin-bottom:.5rem">No patient record linked</h3>
+        <h3 class="u-fs-1_1rem u-fw-600 u-mb-0_5rem">No patient record linked</h3>
         <p class="text-muted small">Your account is not yet linked to a patient record.<br>Contact your care team to get this set up.</p>
     </div>
     return;
@@ -55,7 +55,7 @@
     var p    = Model.Dashboard.Profile;
     var next = Model.NextAppointment;
 
-    var avatarColor = ViewHelpers.AvatarColor($"{p.FirstName}{p.LastName}");
+    var avatarClass = ViewHelpers.AvatarClass($"{p.FirstName}{p.LastName}");
     var initials    = new[] { p.FirstName, p.LastName }
         .Where(x => !string.IsNullOrWhiteSpace(x))
         .Select(x => x![0].ToString().ToUpper())
@@ -73,7 +73,7 @@
         <div class="page-header-subtitle">@DateTime.UtcNow.ToString("dddd, MMMM d, yyyy")</div>
     </div>
     <a asp-controller="Portal" asp-action="Profile" class="btn btn-sm btn-outline-primary px-3">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1" style="vertical-align:-2px">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1 u-va-2px">
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
         </svg>
         My Profile
@@ -89,7 +89,7 @@
             <!-- Identity card -->
             <div class="dash-card">
                 <div class="p-4 text-center border-bottom">
-                    <div style="width:72px;height:72px;border-radius:50%;background:@avatarColor;display:flex;align-items:center;justify-content:center;font-size:1.6rem;font-weight:700;color:#fff;margin:0 auto 1rem">
+                    <div class="profile-avatar-lg @avatarClass">
                         @initials
                     </div>
                     <h5 class="fw-bold mb-1">@p.FirstName @p.LastName</h5>
@@ -97,13 +97,13 @@
                     <div class="d-flex justify-content-center gap-2 flex-wrap">
                         @if (!string.IsNullOrWhiteSpace(p.BloodGroup))
                         {
-                            <span class="badge @BloodGroupColor(p.BloodGroup) px-2 py-1" style="font-size:.8rem">@p.BloodGroup</span>
+                            <span class="badge @BloodGroupColor(p.BloodGroup) px-2 py-1 u-fs-0_8rem">@p.BloodGroup</span>
                         }
                         @if (!string.IsNullOrWhiteSpace(p.Gender))
                         {
-                            <span class="badge bg-secondary bg-opacity-15 text-secondary px-2 py-1" style="font-size:.8rem">@p.Gender</span>
+                            <span class="badge bg-secondary bg-opacity-15 text-secondary px-2 py-1 u-fs-0_8rem">@p.Gender</span>
                         }
-                        <span class="badge bg-info bg-opacity-15 text-info px-2 py-1" style="font-size:.8rem">Age @Age(p.DateOfBirth)</span>
+                        <span class="badge bg-info bg-opacity-15 text-info px-2 py-1 u-fs-0_8rem">Age @Age(p.DateOfBirth)</span>
                     </div>
                 </div>
                 <div class="p-4">
@@ -116,7 +116,7 @@
                         {
                             <div class="d-flex justify-content-between">
                                 <span class="text-muted small">Email</span>
-                                <a href="mailto:@p.Email" class="small text-truncate" style="max-width:180px">@p.Email</a>
+                                <a href="mailto:@p.Email" class="small text-truncate u-maxw-180px">@p.Email</a>
                             </div>
                         }
                         @if (!string.IsNullOrWhiteSpace(p.PhoneNumber))
@@ -141,26 +141,26 @@
             @if (next is not null)
             {
                 var daysUntil   = (int)(next.ScheduledAtUtc.Date - DateTime.UtcNow.Date).TotalDays;
-                var urgencyColor = daysUntil == 0 ? "#dc2626" : daysUntil <= 3 ? "#ea5c0a" : "#2e37a4";
-                <div class="dash-card p-4" style="border-left:4px solid @urgencyColor">
+                var urgencyClass = daysUntil == 0 ? "urgency--today" : daysUntil <= 3 ? "urgency--soon" : "urgency--later";
+                <div class="dash-card p-4 urgency-border @urgencyClass">
                     <div class="d-flex align-items-center gap-2 mb-3">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="@urgencyColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" class="urgency-text" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="3" y="4" width="18" height="18" rx="2"/>
                             <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
                         </svg>
-                        <span class="fw-semibold small text-uppercase text-muted" style="letter-spacing:.05em">Next Appointment</span>
+                        <span class="fw-semibold small text-uppercase text-muted u-ls-0_05em">Next Appointment</span>
                     </div>
-                    <div class="fw-bold" style="font-size:1.1rem;color:@urgencyColor">
+                    <div class="fw-bold urgency-text u-fs-1_1rem">
                         @(daysUntil == 0 ? "Today" : daysUntil == 1 ? "Tomorrow" : $"In {daysUntil} days")
                     </div>
                     <div class="fw-semibold mt-1">@next.ScheduledAtUtc.ToString("dddd, MMM d")</div>
                     <div class="text-muted small">@next.ScheduledAtUtc.ToString("HH:mm") · @next.DurationMinutes min</div>
                     <div class="text-muted small mt-1">Dr. @next.DoctorName</div>
                     <div class="mt-2">
-                        <span class="badge bg-primary bg-opacity-15 text-primary" style="font-size:.75rem">@next.Type</span>
+                        <span class="badge bg-primary bg-opacity-15 text-primary u-fs-0_75rem">@next.Type</span>
                         @if (!string.IsNullOrWhiteSpace(next.Reason))
                         {
-                            <div class="text-muted mt-1" style="font-size:.78rem">@next.Reason</div>
+                            <div class="text-muted mt-1 u-fs-0_78rem">@next.Reason</div>
                         }
                     </div>
                 </div>
@@ -168,12 +168,11 @@
 
             <!-- Quick links -->
             <div class="dash-card p-4">
-                <div class="fw-semibold small text-uppercase text-muted mb-3" style="letter-spacing:.05em">Quick Access</div>
+                <div class="fw-semibold small text-uppercase text-muted mb-3 u-ls-0_05em">Quick Access</div>
                 <div class="d-flex flex-column gap-2">
                     <a asp-controller="Portal" asp-action="Appointments"
-                       class="d-flex align-items-center gap-3 p-2 rounded text-decoration-none"
-                       style="transition:.15s;color:inherit" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background=''">
-                        <div style="width:34px;height:34px;border-radius:8px;background:#eff6ff;display:flex;align-items:center;justify-content:center">
+                       class="d-flex align-items-center gap-3 p-2 rounded text-decoration-none u-tr-0_15s u-c-inherit hover-row">
+                        <div class="u-w-34px u-h-34px u-br-8px u-bg-eff6ff u-d-flex u-ai-center u-jc-center">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2">
                                 <rect x="3" y="4" width="18" height="18" rx="2"/>
                                 <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
@@ -181,14 +180,13 @@
                         </div>
                         <div>
                             <div class="fw-semibold small">My Appointments</div>
-                            <div class="text-muted" style="font-size:.75rem">@Model.Dashboard.UpcomingAppointments.Count upcoming</div>
+                            <div class="text-muted u-fs-0_75rem">@Model.Dashboard.UpcomingAppointments.Count upcoming</div>
                         </div>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ms-auto text-muted"><polyline points="9 18 15 12 9 6"/></svg>
                     </a>
                     <a asp-controller="Portal" asp-action="Prescriptions"
-                       class="d-flex align-items-center gap-3 p-2 rounded text-decoration-none"
-                       style="transition:.15s;color:inherit" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background=''">
-                        <div style="width:34px;height:34px;border-radius:8px;background:#f0fdf4;display:flex;align-items:center;justify-content:center">
+                       class="d-flex align-items-center gap-3 p-2 rounded text-decoration-none u-tr-0_15s u-c-inherit hover-row">
+                        <div class="u-w-34px u-h-34px u-br-8px u-bg-f0fdf4 u-d-flex u-ai-center u-jc-center">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2">
                                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
                                 <polyline points="14 2 14 8 20 8"/>
@@ -197,21 +195,20 @@
                         </div>
                         <div>
                             <div class="fw-semibold small">My Prescriptions</div>
-                            <div class="text-muted" style="font-size:.75rem">@Model.Dashboard.ActivePrescriptions.Count active</div>
+                            <div class="text-muted u-fs-0_75rem">@Model.Dashboard.ActivePrescriptions.Count active</div>
                         </div>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ms-auto text-muted"><polyline points="9 18 15 12 9 6"/></svg>
                     </a>
                     <a asp-controller="Portal" asp-action="Profile"
-                       class="d-flex align-items-center gap-3 p-2 rounded text-decoration-none"
-                       style="transition:.15s;color:inherit" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background=''">
-                        <div style="width:34px;height:34px;border-radius:8px;background:#fdf4ff;display:flex;align-items:center;justify-content:center">
+                       class="d-flex align-items-center gap-3 p-2 rounded text-decoration-none u-tr-0_15s u-c-inherit hover-row">
+                        <div class="u-w-34px u-h-34px u-br-8px u-bg-fdf4ff u-d-flex u-ai-center u-jc-center">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2">
                                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
                             </svg>
                         </div>
                         <div>
                             <div class="fw-semibold small">My Profile</div>
-                            <div class="text-muted" style="font-size:.75rem">Update personal details</div>
+                            <div class="text-muted u-fs-0_75rem">Update personal details</div>
                         </div>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ms-auto text-muted"><polyline points="9 18 15 12 9 6"/></svg>
                     </a>
@@ -358,7 +355,7 @@
                                                 @rx.MedicationGenericName
                                                 @if (rx.IsControlled)
                                                 {
-                                                    <span class="badge ms-1" style="background:#fef3c7;color:#b45309;font-size:.65rem">Ctrl</span>
+                                                    <span class="badge ms-1 u-bg-fef3c7 u-c-b45309 u-fs-0_65rem">Ctrl</span>
                                                 }
                                             </div>
                                             @if (!string.IsNullOrWhiteSpace(rx.MedicationBrandName))

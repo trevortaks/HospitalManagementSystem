@@ -154,17 +154,17 @@ else
 }
 
 <!-- Discharge Modal -->
-<div class="modal fade" id="dischargeModal" tabindex="-1">
+<div class="modal fade" id="dischargeModal" data-fill-from-trigger tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">Discharge Patient</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form asp-controller="BedManagement" asp-action="Discharge" asp-route-allocationId="placeholder" method="post" id="dischargeForm">
+            <form asp-controller="BedManagement" asp-action="Discharge" asp-route-allocationId="placeholder" method="post" id="dischargeForm" data-action-template="/beds/discharge/{allocationId}">
                 <div class="modal-body">
-                    <p>Discharging: <strong id="dischargePatientName"></strong></p>
-                    <input type="hidden" name="AllocationId" id="dischargeAllocationId" />
+                    <p>Discharging: <strong id="dischargePatientName" data-fill-text="patient"></strong></p>
+                    <input type="hidden" name="AllocationId" id="dischargeAllocationId" data-fill-value="allocationId" />
                     <input type="hidden" name="DischargedByUserId" value="@Context.Session.GetString("user_id")" />
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Discharge Reason</label>
@@ -180,11 +180,3 @@ else
     </div>
 </div>
 
-<script>
-    document.getElementById('dischargeModal')?.addEventListener('show.bs.modal', function (e) {
-        const btn = e.relatedTarget;
-        document.getElementById('dischargeAllocationId').value = btn.dataset.allocationId;
-        document.getElementById('dischargePatientName').textContent = btn.dataset.patient;
-        document.getElementById('dischargeForm').action = '/beds/discharge/' + btn.dataset.allocationId;
-    });
-</script>

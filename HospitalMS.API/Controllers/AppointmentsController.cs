@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
@@ -116,7 +117,8 @@ public sealed class AppointmentsController(IAppointmentService appointmentServic
     [RoleBasedAuth(UserRoles.Admin, UserRoles.Nurse, UserRoles.Doctor)]
     public async Task<IActionResult> RecordVitals(Guid id, [FromBody] RecordAppointmentVitalsRequest request, CancellationToken cancellationToken)
     {
-        var userId = User.FindFirst("sub")?.Value;
+        // JwtBearer maps "sub" to ClaimTypes.NameIdentifier on inbound tokens.
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         if (!Guid.TryParse(userId, out var recordedByUserId))
             return Unauthorized();
 

@@ -52,15 +52,19 @@
         <svg class="patients-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
-        <input type="text" id="apptSearch" class="patients-search-input" placeholder="Search by patient or doctor…" autocomplete="off" />
+        <input type="text" id="apptSearch" class="patients-search-input" data-row-filter=".appt-row" data-filter-fields="patient,doctor" data-filter-noun="appointment" placeholder="Search by patient or doctor…" autocomplete="off" />
         <button type="button" class="patients-search-clear d-none" id="searchClear" aria-label="Clear search">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
             </svg>
         </button>
     </div>
-    <div class="d-flex gap-2 align-items-center">
-        <select id="statusFilter" class="form-select form-select-sm" style="width:auto;border-radius:8px;font-size:.85rem">
+    <form method="get" class="d-flex gap-2 align-items-center">
+        @if (ViewBag.PatientId is Guid filterPatientId)
+        {
+            <input type="hidden" name="patientId" value="@filterPatientId" />
+        }
+        <select id="statusFilter" name="status" data-autosubmit aria-label="Filter by status" class="form-select form-select-sm u-w-auto u-br-8px u-fs-0_85rem">
             <option value="">All Statuses</option>
             @foreach (var s in AppointmentStatus.All)
             {
@@ -74,7 +78,7 @@
                 }
             }
         </select>
-    </div>
+    </form>
 </div>
 
 <div class="dash-card">
@@ -119,14 +123,14 @@
                         var initials = a.PatientName.Split(' ') is { Length: >= 2 } p
                             ? $"{p[0][0]}{p[1][0]}".ToUpper()
                             : a.PatientName[..Math.Min(2, a.PatientName.Length)].ToUpper();
-                        var color = ViewHelpers.AvatarColor(a.PatientName);
+                        var color = ViewHelpers.AvatarClass(a.PatientName);
                         <tr class="patient-row appt-row"
                             data-patient="@a.PatientName.ToLower()"
                             data-doctor="@a.DoctorName.ToLower()"
                             data-status="@a.Status.ToLower()">
                             <td>
                                 <div class="pt-name-cell">
-                                    <div class="pt-avatar" style="background:@color">@initials</div>
+                                    <div class="pt-avatar @color">@initials</div>
                                     <div>
                                         <div class="pt-fullname">@a.PatientName</div>
                                         <div class="pt-mrn-sub">@a.PatientMrn</div>
@@ -149,19 +153,19 @@
                                     <div class="d-flex flex-wrap gap-1">
                                         @if (v.BloodPressureSystolic.HasValue)
                                         {
-                                            <span class="badge bg-danger bg-opacity-15 text-danger" style="font-size:.68rem">@v.BloodPressureSystolic/@v.BloodPressureDiastolic</span>
+                                            <span class="badge bg-danger bg-opacity-15 text-danger u-fs-0_68rem">@v.BloodPressureSystolic/@v.BloodPressureDiastolic</span>
                                         }
                                         @if (v.TemperatureCelsius.HasValue)
                                         {
-                                            <span class="badge bg-warning text-dark bg-opacity-20" style="font-size:.68rem">@v.TemperatureCelsius.Value.ToString("0.0")°C</span>
+                                            <span class="badge bg-warning text-dark bg-opacity-20 u-fs-0_68rem">@v.TemperatureCelsius.Value.ToString("0.0")°C</span>
                                         }
                                         @if (v.HeartRateBpm.HasValue)
                                         {
-                                            <span class="badge bg-primary bg-opacity-15 text-primary" style="font-size:.68rem">@v.HeartRateBpm bpm</span>
+                                            <span class="badge bg-primary bg-opacity-15 text-primary u-fs-0_68rem">@v.HeartRateBpm bpm</span>
                                         }
                                         @if (v.WeightKg.HasValue)
                                         {
-                                            <span class="badge bg-info bg-opacity-15 text-info" style="font-size:.68rem">@v.WeightKg.Value.ToString("0.0") kg</span>
+                                            <span class="badge bg-info bg-opacity-15 text-info u-fs-0_68rem">@v.WeightKg.Value.ToString("0.0") kg</span>
                                         }
                                     </div>
                                 }
@@ -238,7 +242,7 @@
                                             <li><hr class="dropdown-divider my-1"></li>
                                             <li>
                                                 <button type="button" class="dropdown-item pt-dropdown-item pt-dropdown-danger"
-                                                        onclick="confirmCancel('@a.Id', '@a.PatientName')">
+                                                        data-modal-post="#cancelModal" data-post-url="/appointments/@a.Id/cancel" data-name="@a.PatientName">
                                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                                         <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
                                                     </svg>
@@ -275,7 +279,7 @@
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title fw-semibold">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2" style="vertical-align:-3px">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2 u-va-3px">
                             <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
                         </svg>
                         Pre-Consultation Vitals — <span id="vitalsPatientName"></span>
@@ -333,105 +337,30 @@
 </div>
 
 <!-- Cancel confirmation modal -->
-<form id="cancelForm" method="post" style="display:none">@Html.AntiForgeryToken()</form>
+<form id="cancelForm" method="post" class="u-d-none">@Html.AntiForgeryToken()</form>
 
-<div class="modal fade" id="cancelModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width:400px">
-        <div class="modal-content" style="border:none;border-radius:16px;overflow:hidden">
+<div class="modal fade" id="cancelModal" tabindex="-1" aria-hidden="true" data-form="#cancelForm">
+    <div class="modal-dialog modal-dialog-centered u-maxw-400px">
+        <div class="modal-content u-b-none u-br-16px u-of-hidden">
             <div class="modal-body p-4 text-center">
-                <div class="delete-modal-icon" style="background:#fff3cd;color:#d97706">
+                <div class="delete-modal-icon u-bg-fff3cd u-c-d97706">
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
                     </svg>
                 </div>
-                <h5 class="mt-3 mb-1" style="font-weight:700;color:#1e293b">Cancel Appointment</h5>
-                <p class="text-muted mb-3" style="font-size:.875rem">
-                    Cancel appointment for <strong id="cancelPatientName"></strong>?
+                <h5 class="mt-3 mb-1 u-fw-700 u-c-1e293b">Cancel Appointment</h5>
+                <p class="text-muted mb-3 u-fs-0_875rem">
+                    Cancel appointment for <strong id="cancelPatientName" data-modal-name></strong>?
                 </p>
                 <div class="mb-3 text-start">
                     <label class="pf-label">Reason (optional)</label>
-                    <textarea id="cancelReason" class="pf-input" rows="2" placeholder="e.g. Patient request…"></textarea>
+                    <textarea id="cancelReason" class="pf-input" data-modal-field="reason" rows="2" placeholder="e.g. Patient request…"></textarea>
                 </div>
                 <div class="d-flex gap-2 justify-content-center">
-                    <button type="button" class="btn btn-light px-4" style="border-radius:8px;font-weight:600" data-bs-dismiss="modal">Keep</button>
-                    <button type="button" id="confirmCancelBtn" class="btn btn-warning px-4" style="border-radius:8px;font-weight:600;color:#fff">Cancel Appt.</button>
+                    <button type="button" class="btn btn-light px-4 u-br-8px u-fw-600" data-bs-dismiss="modal">Keep</button>
+                    <button type="button" id="confirmCancelBtn" data-modal-confirm class="btn btn-warning px-4 u-br-8px u-fw-600 u-c-fff">Cancel Appt.</button>
                 </div>
             </div>
         </div>
     </div>
 </div>
-
-@section Scripts {
-    <script>
-        const rows  = document.querySelectorAll('.appt-row');
-        const total = rows.length;
-        const searchInput = document.getElementById('apptSearch');
-        const searchClear = document.getElementById('searchClear');
-        const noResults   = document.getElementById('noResults');
-        const noResultsTerm = document.getElementById('noResultsTerm');
-        const footerCount = document.getElementById('footerCount');
-        const statusSel   = document.getElementById('statusFilter');
-
-        function filterTable() {
-            const q = (searchInput?.value ?? '').trim().toLowerCase();
-            const s = statusSel?.value.toLowerCase() ?? '';
-            if (searchClear) searchClear.classList.toggle('d-none', q === '');
-            let visible = 0;
-            rows.forEach(row => {
-                const matchQ = !q || row.dataset.patient.includes(q) || row.dataset.doctor.includes(q);
-                const matchS = !s || row.dataset.status === s;
-                const show = matchQ && matchS;
-                row.style.display = show ? '' : 'none';
-                if (show) visible++;
-            });
-            if (noResults) noResults.classList.toggle('d-none', visible > 0);
-            if (noResultsTerm) noResultsTerm.textContent = `"${searchInput?.value.trim()}"`;
-            if (footerCount) footerCount.innerHTML = `Showing <strong>${visible}</strong> appointment${visible === 1 ? '' : 's'}`;
-        }
-
-        searchInput?.addEventListener('input', filterTable);
-        searchClear?.addEventListener('click', () => { if (searchInput) { searchInput.value = ''; filterTable(); searchInput.focus(); } });
-        statusSel?.addEventListener('change', filterTable);
-
-        // Cancel modal
-        let pendingCancelId = null;
-        const cancelModal = new bootstrap.Modal(document.getElementById('cancelModal'));
-
-        function confirmCancel(id, name) {
-            pendingCancelId = id;
-            document.getElementById('cancelPatientName').textContent = name;
-            cancelModal.show();
-        }
-
-        // Vitals modal
-        document.getElementById('vitalsModal')?.addEventListener('show.bs.modal', function (e) {
-            var btn = e.relatedTarget;
-            document.getElementById('vitalsPatientName').textContent = btn.dataset.patientName;
-            document.getElementById('vitalsForm').action = '/appointments/' + btn.dataset.apptId + '/vitals';
-            document.querySelector('#vitalsForm input[name="returnUrl"]').value = btn.dataset.returnUrl || '/appointments';
-            document.getElementById('fHeight').value = btn.dataset.existingHeight || '';
-            document.getElementById('fWeight').value = btn.dataset.existingWeight || '';
-            document.getElementById('fTemp').value   = btn.dataset.existingTemp   || '';
-            document.getElementById('fSbp').value    = btn.dataset.existingSbp    || '';
-            document.getElementById('fDbp').value    = btn.dataset.existingDbp    || '';
-            document.getElementById('fHr').value     = btn.dataset.existingHr     || '';
-            document.getElementById('fRr').value     = btn.dataset.existingRr     || '';
-            document.getElementById('fSpo2').value   = btn.dataset.existingSpo2   || '';
-            document.getElementById('fNotes').value  = btn.dataset.existingNotes  || '';
-        });
-
-        document.getElementById('confirmCancelBtn')?.addEventListener('click', () => {
-            if (!pendingCancelId) return;
-            const form = document.getElementById('cancelForm');
-            const reason = document.getElementById('cancelReason').value;
-            form.action = `/appointments/${pendingCancelId}/cancel`;
-
-            const input = document.createElement('input');
-            input.type = 'hidden'; input.name = 'reason'; input.value = reason;
-            form.appendChild(input);
-
-            cancelModal.hide();
-            form.submit();
-        });
-    </script>
-}

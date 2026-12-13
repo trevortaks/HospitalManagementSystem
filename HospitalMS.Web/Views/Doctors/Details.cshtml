@@ -10,7 +10,7 @@
         ? $"{s.FirstName} {s.LastName}".Trim()
         : s.Username;
 
-    var avatarColor = ViewHelpers.AvatarColor(displayName);
+    var avatarClass = ViewHelpers.AvatarClass(displayName);
     var initials = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries)
         .Take(2).Select(w => w[0].ToString().ToUpper())
         .Aggregate("", (a, b) => a + b);
@@ -80,21 +80,21 @@
             <!-- Identity card -->
             <div class="dash-card">
                 <div class="p-4 text-center border-bottom">
-                    <div style="width:72px;height:72px;border-radius:50%;background:@avatarColor;display:flex;align-items:center;justify-content:center;font-size:1.6rem;font-weight:700;color:#fff;margin:0 auto 1rem;">
+                    <div class="profile-avatar-lg @avatarClass">
                         @initials
                     </div>
                     <h5 class="fw-bold mb-1">@displayName</h5>
                     <div class="text-muted small mb-2">@@@s.Username</div>
                     <div class="d-flex justify-content-center gap-2 flex-wrap">
-                        <span class="badge @RoleColor(s.Role) px-2 py-1" style="font-size:.8rem">@s.Role</span>
-                        <span class="badge @(s.IsActive ? "bg-success" : "bg-secondary") px-2 py-1" style="font-size:.8rem">
+                        <span class="badge @RoleColor(s.Role) px-2 py-1 u-fs-0_8rem">@s.Role</span>
+                        <span class="badge @(s.IsActive ? "bg-success" : "bg-secondary") px-2 py-1 u-fs-0_8rem">
                             @(s.IsActive ? "Active" : "Inactive")
                         </span>
                     </div>
                     @if (!string.IsNullOrWhiteSpace(s.Specialization))
                     {
                         <div class="mt-2">
-                            <span class="badge bg-primary bg-opacity-10 text-primary px-2 py-1" style="font-size:.8rem">
+                            <span class="badge bg-primary bg-opacity-10 text-primary px-2 py-1 u-fs-0_8rem">
                                 @s.Specialization
                             </span>
                         </div>
@@ -104,7 +104,7 @@
                     <div class="d-flex flex-column gap-3">
                         <div class="d-flex justify-content-between">
                             <span class="text-muted small">Email</span>
-                            <a href="mailto:@s.Email" class="small text-truncate" style="max-width:200px">@s.Email</a>
+                            <a href="mailto:@s.Email" class="small text-truncate u-maxw-200px">@s.Email</a>
                         </div>
                         @if (!string.IsNullOrWhiteSpace(s.PhoneNumber))
                         {
@@ -136,7 +136,7 @@
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted">
                             <path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
                         </svg>
-                        <span class="fw-semibold small text-uppercase text-muted" style="letter-spacing:.05em">Address</span>
+                        <span class="fw-semibold small text-uppercase text-muted u-ls-0_05em">Address</span>
                     </div>
                     <div class="small lh-lg text-secondary">
                         @if (!string.IsNullOrWhiteSpace(s.AddressLine1)) { <div>@s.AddressLine1</div> }
@@ -159,7 +159,7 @@
                             <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/>
                             <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
                         </svg>
-                        <span class="fw-semibold small text-uppercase text-muted" style="letter-spacing:.05em">Employment</span>
+                        <span class="fw-semibold small text-uppercase text-muted u-ls-0_05em">Employment</span>
                     </div>
                     <div class="d-flex flex-column gap-2">
                         <div class="d-flex justify-content-between">
@@ -213,9 +213,9 @@
                             <line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
                             <polyline points="10 9 9 9 8 9"/>
                         </svg>
-                        <span class="fw-semibold small text-uppercase text-muted" style="letter-spacing:.05em">Biography</span>
+                        <span class="fw-semibold small text-uppercase text-muted u-ls-0_05em">Biography</span>
                     </div>
-                    <p class="small text-secondary mb-0" style="white-space:pre-line">@s.Bio</p>
+                    <p class="small text-secondary mb-0 u-ws-pre-line">@s.Bio</p>
                 </div>
             }
 
@@ -229,7 +229,7 @@
                                 Appointments
                                 @if (Model.Appointments.Any())
                                 {
-                                    <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@Model.Appointments.Count</span>
+                                    <span class="badge bg-primary bg-opacity-15 text-primary ms-1 u-fs-0_72rem">@Model.Appointments.Count</span>
                                 }
                             </button>
                         </li>
@@ -239,7 +239,7 @@
                                 Encounters
                                 @if (Model.Encounters.Any())
                                 {
-                                    <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@Model.Encounters.Count</span>
+                                    <span class="badge bg-primary bg-opacity-15 text-primary ms-1 u-fs-0_72rem">@Model.Encounters.Count</span>
                                 }
                             </button>
                         </li>
@@ -251,7 +251,7 @@
                                     Leave Requests
                                     @if (Model.LeaveRequests.Any())
                                     {
-                                        <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@Model.LeaveRequests.Count</span>
+                                        <span class="badge bg-primary bg-opacity-15 text-primary ms-1 u-fs-0_72rem">@Model.LeaveRequests.Count</span>
                                     }
                                 </button>
                             </li>
@@ -329,7 +329,7 @@
                                                     <div class="text-muted">@e.PatientMrn</div>
                                                 </td>
                                                 <td>@e.EncounterType</td>
-                                                <td class="text-muted" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                                                <td class="text-muted u-maxw-220px u-of-hidden u-to-ellipsis u-ws-nowrap">
                                                     @(e.ChiefComplaint ?? "—")
                                                 </td>
                                                 <td>

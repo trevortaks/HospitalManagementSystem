@@ -110,9 +110,8 @@
                     <td>
                         <div class="d-flex align-items-center gap-2">
                             @line.QuantityReceived
-                            <div class="progress flex-fill" style="height:6px; min-width:60px;">
-                                <div class="progress-bar @(progress >= 100 ? "bg-success" : "bg-warning")"
-                                     style="width:@(Math.Min(progress, 100))%"></div>
+                            <div class="progress flex-fill u-h-6px u-minw-60px">
+                                <div class="progress-bar @(progress >= 100 ? "bg-success" : "bg-warning") @ViewHelpers.WidthPctClass((double)progress)"></div>
                             </div>
                         </div>
                     </td>
@@ -161,7 +160,7 @@
                                     <input type="hidden" name="LineIds" value="@line.Id" />
                                     <input name="LineQuantities" type="number" min="0"
                                            max="@(line.QuantityOrdered - line.QuantityReceived)"
-                                           class="form-control form-control-sm" style="width:90px;"
+                                           class="form-control form-control-sm u-w-90px"
                                            value="@(line.QuantityOrdered - line.QuantityReceived)" />
                                 </td>
                             </tr>

@@ -67,7 +67,7 @@ else
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <div>
                                         <div class="fw-semibold small">@r.PatientName</div>
-                                        <div class="text-muted" style="font-size:11px;">@string.Join(", ", r.RiskFactors)</div>
+                                        <div class="text-muted u-fs-11px">@string.Join(", ", r.RiskFactors)</div>
                                     </div>
                                     <span class="badge @(r.RiskLevel == "High" ? "bg-danger" : r.RiskLevel == "Medium" ? "bg-warning text-dark" : "bg-secondary")">
                                         @r.RiskScore%
@@ -107,7 +107,7 @@ else
                                             <td class="text-center small">@f.PredictedAdmissions</td>
                                             <td class="text-center small">@f.RecommendedAvailableBeds</td>
                                             <td class="text-center">
-                                                <span class="badge bg-light text-dark border" style="font-size:10px;">@f.ConfidenceLevel%</span>
+                                                <span class="badge bg-light text-dark border u-fs-10px">@f.ConfidenceLevel%</span>
                                             </td>
                                         </tr>
                                     }

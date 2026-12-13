@@ -67,9 +67,8 @@
                                 {
                                     <form asp-action="UpdateStatus" asp-route-id="@emp.Id" method="post">
                                         <input type="hidden" name="Status" value="@EmployeeStatus.Terminated" />
-                                        <button type="submit" class="btn btn-xs btn-outline-danger"
-                                                style="font-size:11px; padding:2px 6px;"
-                                                onclick="return confirm('Terminate this employee?')">
+                                        <button type="submit" class="btn btn-xs btn-outline-danger u-fs-11px u-p-2px-6px"
+                                                data-confirm="Terminate this employee?">
                                             Terminate
                                         </button>
                                     </form>

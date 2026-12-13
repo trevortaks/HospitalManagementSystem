@@ -21,12 +21,12 @@
 <div class="row g-4">
     <div class="col-lg-8">
         <div class="dash-card">
-            <div class="d-flex justify-content-between align-items-center" style="padding:1.25rem 1.5rem .75rem">
-                <h6 class="mb-0" style="color:#1e293b">Active Coverage (@Model.Count)</h6>
+            <div class="d-flex justify-content-between align-items-center u-p-1_25rem-1_5rem-0_75rem">
+                <h6 class="mb-0 u-c-1e293b">Active Coverage (@Model.Count)</h6>
             </div>
             @if (!Model.Any())
             {
-                <div style="padding:.75rem 1.5rem 1.5rem;color:#94a3b8;font-size:.875rem">No insurance coverage on file.</div>
+                <div class="u-p-0_75rem-1_5rem-1_5rem u-c-94a3b8 u-fs-0_875rem">No insurance coverage on file.</div>
             }
             else
             {
@@ -47,7 +47,7 @@
                                         }
                                         else
                                         {
-                                            <span style="color:#94a3b8;font-size:.8rem">—</span>
+                                            <span class="u-c-94a3b8 u-fs-0_8rem">—</span>
                                         }
                                     </td>
                                     <td>@(pi.ExpiresAt?.ToString("MMM d, yyyy") ?? "—")</td>
@@ -58,14 +58,14 @@
                                                 <form asp-action="SetPrimary" asp-route-id="@pi.Id" method="post" class="d-inline">
                                                     @Html.AntiForgeryToken()
                                                     <input type="hidden" name="patientId" value="@patientId" />
-                                                    <button type="submit" class="pf-back-btn" style="font-size:.75rem;padding:.2rem .5rem">Set Primary</button>
+                                                    <button type="submit" class="pf-back-btn u-fs-0_75rem u-p-0_2rem-0_5rem">Set Primary</button>
                                                 </form>
                                             }
                                             <form asp-action="DeletePatientInsurance" asp-route-id="@pi.Id" method="post" class="d-inline">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="patientId" value="@patientId" />
-                                                <button type="submit" class="dropdown-item pt-dropdown-danger pf-back-btn" style="font-size:.75rem;padding:.2rem .5rem"
-                                                        onclick="return confirm('Remove this coverage?')">Remove</button>
+                                                <button type="submit" class="dropdown-item pt-dropdown-danger pf-back-btn u-fs-0_75rem u-p-0_2rem-0_5rem"
+                                                        data-confirm="Remove this coverage?">Remove</button>
                                             </form>
                                         </div>
                                     </td>

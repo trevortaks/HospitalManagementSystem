@@ -88,7 +88,7 @@
                                     @rx.MedicationGenericName
                                     @if (rx.IsControlled)
                                     {
-                                        <span class="appt-status-badge" style="background:#fef3c7;color:#b45309;font-size:.68rem;margin-left:.3rem">Ctrl</span>
+                                        <span class="appt-status-badge u-bg-fef3c7 u-c-b45309 u-fs-0_68rem u-ml-0_3rem">Ctrl</span>
                                     }
                                 </div>
                                 @if (!string.IsNullOrEmpty(rx.MedicationBrandName))
@@ -120,7 +120,7 @@
                                                     @Html.AntiForgeryToken()
                                                     <input type="hidden" name="patientId" value="@patientId" />
                                                     <button type="submit" class="dropdown-item pt-dropdown-item pt-dropdown-danger"
-                                                            onclick="return confirm('Cancel this prescription?')">
+                                                            data-confirm="Cancel this prescription?">
                                                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                                             <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
                                                         </svg>

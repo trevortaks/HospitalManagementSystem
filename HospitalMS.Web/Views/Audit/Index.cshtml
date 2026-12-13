@@ -111,7 +111,7 @@ else
                         <td class="font-monospace small text-muted">@(entry.EntityId?.ToString("D")[..8] ?? "—")…</td>
                         <td class="small">@(entry.PerformedByUsername ?? "—")</td>
                         <td class="small text-muted">@(entry.IpAddress ?? "—")</td>
-                        <td class="small text-truncate" style="max-width:260px;"
+                        <td class="small text-truncate u-maxw-260px"
                             title="@entry.Details">@(entry.Details ?? "—")</td>
                     </tr>
                 }

@@ -20,8 +20,8 @@
         <h1 class="page-header-title">Invoices</h1>
         <div class="page-header-subtitle">Total: <strong>@Model.Count</strong></div>
     </div>
-    <div class="d-flex gap-2">
-        <select onchange="location='?status='+this.value" class="pf-input" style="width:auto;font-size:.85rem">
+    <form method="get" class="d-flex gap-2">
+        <select name="status" data-autosubmit class="pf-input u-w-auto u-fs-0_85rem" aria-label="Filter by status">
             <option value="">All statuses</option>
             @foreach (var s in InvoiceStatus.All)
             {
@@ -33,7 +33,7 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             New Invoice
         </a>
-    </div>
+    </form>
 </div>
 
 @if (TempData["Error"] is string err)
@@ -80,18 +80,18 @@
                             <td>
                                 @if (inv.BalanceDue > 0)
                                 {
-                                    <span style="color:#dc2626;font-weight:600">@inv.BalanceDue.ToString("N2")</span>
+                                    <span class="u-c-dc2626 u-fw-600">@inv.BalanceDue.ToString("N2")</span>
                                 }
                                 else
                                 {
-                                    <span style="color:#16a34a">0.00</span>
+                                    <span class="u-c-16a34a">0.00</span>
                                 }
                             </td>
                             <td>@(inv.DueDate?.ToString("MMM d, yyyy") ?? "—")</td>
                             <td><span class="appt-status-badge @StatusClass(inv.Status)">@inv.Status</span></td>
                             <td>@inv.CreatedAtUtc.ToString("MMM d, yyyy")</td>
                             <td class="col-actions">
-                                <a asp-action="InvoiceDetail" asp-route-id="@inv.Id" class="pf-back-btn" style="font-size:.8rem;padding:.3rem .7rem">View</a>
+                                <a asp-action="InvoiceDetail" asp-route-id="@inv.Id" class="pf-back-btn u-fs-0_8rem u-p-0_3rem-0_7rem">View</a>
                             </td>
                         </tr>
                     }

@@ -102,11 +102,11 @@
                     {
                         var hasVitals = a.PreConsultVitals is not null;
                         <tr class="@(hasVitals ? "" : "table-warning bg-opacity-10")">
-                            <td class="fw-semibold" style="white-space:nowrap">@a.ScheduledAtUtc.ToString("HH:mm")</td>
+                            <td class="fw-semibold u-ws-nowrap">@a.ScheduledAtUtc.ToString("HH:mm")</td>
                             <td>
                                 <a asp-controller="Patients" asp-action="Details" asp-route-id="@a.PatientId"
                                    class="fw-semibold text-decoration-none">@a.PatientName</a>
-                                <div class="text-muted" style="font-size:.78rem">@a.PatientMrn</div>
+                                <div class="text-muted u-fs-0_78rem">@a.PatientMrn</div>
                             </td>
                             <td class="text-muted small">@a.DoctorName</td>
                             <td class="text-muted small">@a.Type</td>
@@ -117,36 +117,36 @@
                                     <div class="d-flex flex-wrap gap-1">
                                         @if (v.BloodPressureSystolic.HasValue)
                                         {
-                                            <span class="badge bg-danger bg-opacity-15 text-danger" style="font-size:.7rem">
+                                            <span class="badge bg-danger bg-opacity-15 text-danger u-fs-0_7rem">
                                                 BP @v.BloodPressureSystolic/@v.BloodPressureDiastolic
                                             </span>
                                         }
                                         @if (v.TemperatureCelsius.HasValue)
                                         {
-                                            <span class="badge bg-warning text-dark bg-opacity-20" style="font-size:.7rem">
+                                            <span class="badge bg-warning text-dark bg-opacity-20 u-fs-0_7rem">
                                                 @v.TemperatureCelsius.Value.ToString("0.0")°C
                                             </span>
                                         }
                                         @if (v.WeightKg.HasValue)
                                         {
-                                            <span class="badge bg-info bg-opacity-15 text-info" style="font-size:.7rem">
+                                            <span class="badge bg-info bg-opacity-15 text-info u-fs-0_7rem">
                                                 @v.WeightKg.Value.ToString("0.0") kg
                                             </span>
                                         }
                                         @if (v.HeartRateBpm.HasValue)
                                         {
-                                            <span class="badge bg-primary bg-opacity-15 text-primary" style="font-size:.7rem">
+                                            <span class="badge bg-primary bg-opacity-15 text-primary u-fs-0_7rem">
                                                 @v.HeartRateBpm bpm
                                             </span>
                                         }
                                         @if (v.OxygenSaturationPct.HasValue)
                                         {
-                                            <span class="badge bg-success bg-opacity-15 text-success" style="font-size:.7rem">
+                                            <span class="badge bg-success bg-opacity-15 text-success u-fs-0_7rem">
                                                 SpO₂ @v.OxygenSaturationPct.Value.ToString("0")%
                                             </span>
                                         }
                                     </div>
-                                    <div class="text-muted mt-1" style="font-size:.72rem">
+                                    <div class="text-muted mt-1 u-fs-0_72rem">
                                         by @v.RecordedByName at @v.RecordedAtUtc.ToString("HH:mm")
                                     </div>
                                 }
@@ -155,7 +155,7 @@
                                     <span class="text-warning small fw-semibold">Not recorded</span>
                                 }
                             </td>
-                            <td><span class="badge @ApptStatusColor(a.Status)" style="font-size:.72rem">@a.Status</span></td>
+                            <td><span class="badge @ApptStatusColor(a.Status) u-fs-0_72rem">@a.Status</span></td>
                             <td class="text-end">
                                 <button class="btn btn-sm @(hasVitals ? "btn-outline-secondary" : "btn-primary")"
                                         data-bs-toggle="modal"
@@ -192,7 +192,7 @@
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title fw-semibold">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2" style="vertical-align:-3px">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2 u-va-3px">
                             <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
                         </svg>
                         Pre-Consultation Vitals — <span id="vitalsPatientName"></span>
@@ -261,28 +261,3 @@
         </form>
     </div>
 </div>
-
-@section Scripts {
-<script>
-    document.getElementById('vitalsModal').addEventListener('show.bs.modal', function (e) {
-        var btn = e.relatedTarget;
-        var apptId   = btn.dataset.apptId;
-        var name     = btn.dataset.patientName;
-        var returnUrl = btn.dataset.returnUrl || '/dashboard';
-
-        document.getElementById('vitalsPatientName').textContent = name;
-        document.getElementById('vitalsForm').action = '/appointments/' + apptId + '/vitals';
-        document.querySelector('#vitalsForm input[name="returnUrl"]').value = returnUrl;
-
-        document.getElementById('fHeight').value  = btn.dataset.existingHeight  || '';
-        document.getElementById('fWeight').value  = btn.dataset.existingWeight  || '';
-        document.getElementById('fTemp').value    = btn.dataset.existingTemp    || '';
-        document.getElementById('fSbp').value     = btn.dataset.existingSbp     || '';
-        document.getElementById('fDbp').value     = btn.dataset.existingDbp     || '';
-        document.getElementById('fHr').value      = btn.dataset.existingHr      || '';
-        document.getElementById('fRr').value      = btn.dataset.existingRr      || '';
-        document.getElementById('fSpo2').value    = btn.dataset.existingSpo2    || '';
-        document.getElementById('fNotes').value   = btn.dataset.existingNotes   || '';
-    });
-</script>
-}

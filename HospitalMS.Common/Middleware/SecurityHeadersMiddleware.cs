@@ -13,7 +13,7 @@ public sealed class SecurityHeadersOptions
     public string[] AllowedOrigins { get; init; } = [];
 
     public string ContentSecurityPolicy { get; init; } =
-        "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none';";
+        "default-src 'self'; img-src 'self' data:; base-uri 'self'; frame-ancestors 'none'; object-src 'none';";
 }
 
 public sealed class SecurityHeadersMiddleware(RequestDelegate next, IOptions<SecurityHeadersOptions> options)

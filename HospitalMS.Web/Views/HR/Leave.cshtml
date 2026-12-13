@@ -68,17 +68,14 @@
                                     <div class="d-flex gap-1">
                                         <form asp-action="ReviewLeave" asp-route-id="@l.Id" method="post">
                                             <input type="hidden" name="Approved" value="True" />
-                                            <button type="submit" class="btn btn-xs btn-outline-success"
-                                                    style="font-size:11px; padding:2px 6px;">Approve</button>
+                                            <button type="submit" class="btn btn-xs btn-outline-success u-fs-11px u-p-2px-6px">Approve</button>
                                         </form>
                                         <form asp-action="ReviewLeave" asp-route-id="@l.Id" method="post">
                                             <input type="hidden" name="Approved" value="False" />
-                                            <button type="submit" class="btn btn-xs btn-outline-danger"
-                                                    style="font-size:11px; padding:2px 6px;">Reject</button>
+                                            <button type="submit" class="btn btn-xs btn-outline-danger u-fs-11px u-p-2px-6px">Reject</button>
                                         </form>
                                         <form asp-action="CancelLeave" asp-route-id="@l.Id" method="post">
-                                            <button type="submit" class="btn btn-xs btn-outline-secondary"
-                                                    style="font-size:11px; padding:2px 6px;">Cancel</button>
+                                            <button type="submit" class="btn btn-xs btn-outline-secondary u-fs-11px u-p-2px-6px">Cancel</button>
                                         </form>
                                     </div>
                                 }

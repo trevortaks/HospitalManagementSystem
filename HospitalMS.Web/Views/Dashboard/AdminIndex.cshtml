@@ -12,13 +12,13 @@
         _           => "badge-default"
     };
 
-    string StaffAvatarColor(string role) => role switch
+    string StaffAvatarClass(string role) => role switch
     {
-        "Doctor"    => "linear-gradient(135deg,#0891b2,#06b6d4)",
-        "Nurse"     => "linear-gradient(135deg,#16a34a,#22c55e)",
-        "Admin"     => "linear-gradient(135deg,#2e37a4,#0e9fd4)",
-        "HRManager" => "linear-gradient(135deg,#ea5c0a,#f97316)",
-        _           => "linear-gradient(135deg,#7c3aed,#a78bfa)"
+        "Doctor"    => "staff-avatar--doctor",
+        "Nurse"     => "staff-avatar--nurse",
+        "Admin"     => "staff-avatar--admin",
+        "HRManager" => "staff-avatar--hrmanager",
+        _           => "staff-avatar--other"
     };
 }
 
@@ -27,9 +27,8 @@
         <h1 class="page-header-title">Dashboard</h1>
         <div class="page-header-subtitle">@DateTime.UtcNow.ToString("dddd, MMMM d, yyyy") — Admin Overview</div>
     </div>
-    <a asp-controller="Patients" asp-action="Create" class="btn btn-sm"
-       style="background:linear-gradient(135deg,#2e37a4,#0e9fd4);color:white;border:none;border-radius:8px;padding:.5rem 1rem;font-weight:600;font-size:.85rem">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align:-2px;margin-right:.35rem">
+    <a asp-controller="Patients" asp-action="Create" class="btn btn-sm u-bg-linear-gradient-135deg-2e37a4-0e9fd4 u-c-white u-b-none u-br-8px u-p-0_5rem-1rem u-fw-600 u-fs-0_85rem">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="u-va-2px u-mr-0_35rem">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
         </svg>
         New Patient
@@ -83,7 +82,7 @@
                 </svg>
             </div>
             <div class="stat-body">
-                <div class="stat-value">@(Model.Summary?.OccupiedBeds ?? 0)<span style="font-size:1rem;color:var(--text-muted)">/@(Model.Summary?.TotalBeds ?? 0)</span></div>
+                <div class="stat-value">@(Model.Summary?.OccupiedBeds ?? 0)<span class="u-fs-1rem u-c-var-text-muted">/@(Model.Summary?.TotalBeds ?? 0)</span></div>
                 <div class="stat-label">Beds Occupied</div>
                 @if (Model.Summary is not null && Model.Summary.TotalBeds > 0)
                 {
@@ -101,7 +100,7 @@
                 </svg>
             </div>
             <div class="stat-body">
-                <div class="stat-value" style="font-size:1.4rem">@(Model.Summary?.OutstandingInvoiceBalance.ToString("C0") ?? "$0")</div>
+                <div class="stat-value u-fs-1_4rem">@(Model.Summary?.OutstandingInvoiceBalance.ToString("C0") ?? "$0")</div>
                 <div class="stat-label">Outstanding Balance</div>
                 @if (Model.Summary is not null && Model.Summary.LowStockItemCount > 0)
                 {
@@ -202,7 +201,7 @@
                                         }
                                         else { <span class="text-muted">—</span> }
                                     </td>
-                                    <td style="color:var(--text-muted);font-size:.8rem">@p.CreatedAtUtc.ToString("MMM d")</td>
+                                    <td class="u-c-var-text-muted u-fs-0_8rem">@p.CreatedAtUtc.ToString("MMM d")</td>
                                 </tr>
                             }
                         </tbody>
@@ -216,7 +215,7 @@
         <div class="dash-card h-100">
             <div class="dash-card-header">
                 <h2 class="dash-card-title">Staff</h2>
-                <span style="font-size:.78rem;color:var(--text-muted)">@Model.TotalStaff total</span>
+                <span class="u-fs-0_78rem u-c-var-text-muted">@Model.TotalStaff total</span>
             </div>
             @if (!Model.RecentStaff.Any())
             {
@@ -232,7 +231,7 @@
                 @foreach (var u in Model.RecentStaff)
                 {
                     <div class="staff-item">
-                        <div class="staff-avatar" style="background:@StaffAvatarColor(u.Role)">
+                        <div class="staff-avatar @StaffAvatarClass(u.Role)">
                             @(u.Username.Length >= 2 ? u.Username[..2].ToUpper() : u.Username.ToUpper())
                         </div>
                         <div class="staff-info">

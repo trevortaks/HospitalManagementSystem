@@ -45,9 +45,8 @@ else
                     <div class="text-muted small mb-1">Bed Occupancy</div>
                     <div class="fs-2 fw-bold">@Model.OccupancyRate%</div>
                     <div class="text-muted small">@Model.OccupiedBeds / @Model.TotalBeds beds occupied</div>
-                    <div class="progress mt-2" style="height:6px;">
-                        <div class="progress-bar @(Model.OccupancyRate > 90 ? "bg-danger" : Model.OccupancyRate > 70 ? "bg-warning" : "bg-success")"
-                             style="width:@Model.OccupancyRate%"></div>
+                    <div class="progress mt-2 u-h-6px">
+                        <div class="progress-bar @(Model.OccupancyRate > 90 ? "bg-danger" : Model.OccupancyRate > 70 ? "bg-warning" : "bg-success") @ViewHelpers.WidthPctClass((double)Model.OccupancyRate)"></div>
                     </div>
                 </div>
             </div>

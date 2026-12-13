@@ -58,7 +58,7 @@
                             <td class="col-actions">
                                 <form asp-action="ToggleProvider" asp-route-id="@p.Id" method="post" class="d-inline">
                                     @Html.AntiForgeryToken()
-                                    <button type="submit" class="pf-back-btn" style="font-size:.78rem;padding:.25rem .6rem">
+                                    <button type="submit" class="pf-back-btn u-fs-0_78rem u-p-0_25rem-0_6rem">
                                         @(p.IsActive ? "Deactivate" : "Activate")
                                     </button>
                                 </form>

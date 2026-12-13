@@ -42,9 +42,8 @@ else
                 <div class="card-body">
                     <div class="text-muted small mb-1">Occupancy Rate</div>
                     <div class="fs-2 fw-bold">@Model.OccupancyRate%</div>
-                    <div class="progress mt-2" style="height:6px;">
-                        <div class="progress-bar @(Model.OccupancyRate > 90 ? "bg-danger" : Model.OccupancyRate > 70 ? "bg-warning" : "bg-success")"
-                             style="width:@Model.OccupancyRate%"></div>
+                    <div class="progress mt-2 u-h-6px">
+                        <div class="progress-bar @(Model.OccupancyRate > 90 ? "bg-danger" : Model.OccupancyRate > 70 ? "bg-warning" : "bg-success") @ViewHelpers.WidthPctClass((double)Model.OccupancyRate)"></div>
                     </div>
                 </div>
             </div>
@@ -67,7 +66,7 @@ else
                             <th class="text-center">Total Beds</th>
                             <th class="text-center">Occupied</th>
                             <th class="text-center">Available</th>
-                            <th style="width:30%">Occupancy</th>
+                            <th class="u-w-30pct">Occupancy</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -81,11 +80,10 @@ else
                                 <td class="text-center @(available == 0 ? "text-danger" : "text-success")">@available</td>
                                 <td>
                                     <div class="d-flex align-items-center gap-2">
-                                        <div class="progress flex-fill" style="height:8px;">
-                                            <div class="progress-bar @(ward.OccupancyRate > 90 ? "bg-danger" : ward.OccupancyRate > 70 ? "bg-warning" : "bg-success")"
-                                                 style="width:@ward.OccupancyRate%"></div>
+                                        <div class="progress flex-fill u-h-8px">
+                                            <div class="progress-bar @(ward.OccupancyRate > 90 ? "bg-danger" : ward.OccupancyRate > 70 ? "bg-warning" : "bg-success") @ViewHelpers.WidthPctClass((double)ward.OccupancyRate)"></div>
                                         </div>
-                                        <span class="small fw-semibold" style="min-width:40px;">@ward.OccupancyRate%</span>
+                                        <span class="small fw-semibold u-minw-40px">@ward.OccupancyRate%</span>
                                     </div>
                                 </td>
                             </tr>

@@ -29,7 +29,7 @@
 
 @if (appointment is not null)
 {
-    <div class="alert alert-light border mb-4" style="border-radius:10px;font-size:.875rem">
+    <div class="alert alert-light border mb-4 u-br-10px u-fs-0_875rem">
         <strong>@appointment.PatientName</strong> (@appointment.PatientMrn) &mdash; Dr. @appointment.DoctorName &mdash;
         <span class="appt-status-badge appt-badge--@appointment.Status.ToLower()">@appointment.Status</span>
     </div>
@@ -114,8 +114,7 @@
                         <li>
                             <a asp-controller="Encounters" asp-action="Create"
                                asp-route-patientId="@appointment.PatientId"
-                               asp-route-appointmentId="@apptId"
-                               style="color:#2e37a4;font-weight:600">
+                               asp-route-appointmentId="@apptId" class="u-c-2e37a4 u-fw-600">
                                 Open Clinical Encounter
                             </a> for this appointment.
                         </li>

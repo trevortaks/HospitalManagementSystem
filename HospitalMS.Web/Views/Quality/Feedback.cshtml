@@ -89,7 +89,7 @@
                             </td>
                             <td class="text-center text-muted small">@(f.StaffRating.HasValue ? $"{f.StaffRating}/5" : "—")</td>
                             <td class="text-center text-muted small">@(f.FacilityRating.HasValue ? $"{f.FacilityRating}/5" : "—")</td>
-                            <td class="small text-muted" style="max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                            <td class="small text-muted u-maxw-300px u-of-hidden u-to-ellipsis u-ws-nowrap">
                                 @(string.IsNullOrEmpty(f.Comments) ? "—" : f.Comments)
                             </td>
                             <td class="small text-muted">@f.SubmittedAtUtc.ToString("dd MMM yyyy")</td>

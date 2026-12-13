@@ -37,7 +37,7 @@
              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
-        <input type="text" id="patientSearch" class="patients-search-input"
+        <input type="text" id="patientSearch" class="patients-search-input" data-row-filter=".patient-row" data-filter-fields="name,mrn,email" data-filter-noun="patient"
                placeholder="Search by name, MRN or email…" autocomplete="off" />
         <button type="button" class="patients-search-clear d-none" id="searchClear" aria-label="Clear search">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
@@ -93,7 +93,7 @@
                     @foreach (var p in Model)
                     {
                         var initials = $"{p.FirstName[0]}{p.LastName[0]}".ToUpper();
-                        var color    = ViewHelpers.AvatarColor(p.FirstName + p.LastName);
+                        var color    = ViewHelpers.AvatarClass(p.FirstName + p.LastName);
                         var age      = Age(p.DateOfBirth);
                         <tr class="patient-row"
                             data-name="@($"{p.FirstName} {p.LastName}".ToLower())"
@@ -101,7 +101,7 @@
                             data-email="@p.Email.ToLower()">
                             <td>
                                 <div class="pt-name-cell">
-                                    <div class="pt-avatar" style="background:@color">@initials</div>
+                                    <div class="pt-avatar @color">@initials</div>
                                     <div>
                                         <a asp-action="Details" asp-route-id="@p.Id" class="pt-fullname text-decoration-none text-reset">
                                             @p.FirstName @p.LastName
@@ -154,7 +154,7 @@
                                         <li><hr class="dropdown-divider my-1"></li>
                                         <li>
                                             <button type="button" class="dropdown-item pt-dropdown-item pt-dropdown-danger"
-                                                    onclick="confirmDelete('@p.Id', '@p.FirstName @p.LastName')">
+                                                    data-modal-post="#deleteModal" data-post-url="/patients/@p.Id/delete" data-name="@p.FirstName @p.LastName">
                                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
                                                      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                                     <polyline points="3 6 5 6 21 6"/>
@@ -190,14 +190,14 @@
 </div>
 
 <!-- Hidden delete form (submitted programmatically) -->
-<form id="deleteForm" method="post" style="display:none">
+<form id="deleteForm" method="post" class="u-d-none">
     @Html.AntiForgeryToken()
 </form>
 
 <!-- Delete confirmation modal -->
-<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width:400px">
-        <div class="modal-content" style="border:none;border-radius:16px;overflow:hidden">
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true" data-form="#deleteForm">
+    <div class="modal-dialog modal-dialog-centered u-maxw-400px">
+        <div class="modal-content u-b-none u-br-16px u-of-hidden">
             <div class="modal-body p-4 text-center">
                 <div class="delete-modal-icon">
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -206,82 +206,17 @@
                         <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
                     </svg>
                 </div>
-                <h5 class="mt-3 mb-1" style="font-weight:700;color:#1e293b">Delete Patient</h5>
-                <p class="text-muted mb-4" style="font-size:.875rem">
-                    Are you sure you want to delete <strong id="deletePatientName"></strong>?
+                <h5 class="mt-3 mb-1 u-fw-700 u-c-1e293b">Delete Patient</h5>
+                <p class="text-muted mb-4 u-fs-0_875rem">
+                    Are you sure you want to delete <strong id="deletePatientName" data-modal-name></strong>?
                     This action cannot be undone.
                 </p>
                 <div class="d-flex gap-2 justify-content-center">
-                    <button type="button" class="btn btn-light px-4" style="border-radius:8px;font-weight:600"
+                    <button type="button" class="btn btn-light px-4 u-br-8px u-fw-600"
                             data-bs-dismiss="modal">Cancel</button>
-                    <button type="button" id="confirmDeleteBtn" class="btn btn-danger px-4"
-                            style="border-radius:8px;font-weight:600">Delete</button>
+                    <button type="button" id="confirmDeleteBtn" data-modal-confirm class="btn btn-danger px-4 u-br-8px u-fw-600">Delete</button>
                 </div>
             </div>
         </div>
     </div>
 </div>
-
-@section Scripts {
-    <script>
-        // ── Search filtering ──────────────────────────────────────────────────
-        const searchInput   = document.getElementById('patientSearch');
-        const searchClear   = document.getElementById('searchClear');
-        const resultCount   = document.getElementById('searchResultCount');
-        const noResults     = document.getElementById('noResults');
-        const noResultsTerm = document.getElementById('noResultsTerm');
-        const footerCount   = document.getElementById('footerCount');
-        const rows          = document.querySelectorAll('.patient-row');
-        const total         = rows.length;
-
-        function filterTable() {
-            const q = searchInput.value.trim().toLowerCase();
-            searchClear.classList.toggle('d-none', q === '');
-
-            let visible = 0;
-            rows.forEach(row => {
-                const match = !q
-                    || row.dataset.name.includes(q)
-                    || row.dataset.mrn.includes(q)
-                    || row.dataset.email.includes(q);
-                row.style.display = match ? '' : 'none';
-                if (match) visible++;
-            });
-
-            const hasQuery = q !== '';
-            noResults.classList.toggle('d-none', !hasQuery || visible > 0);
-            resultCount.classList.toggle('d-none', !hasQuery);
-            if (hasQuery) {
-                noResultsTerm.textContent = `"${searchInput.value.trim()}"`;
-                resultCount.textContent = visible === 0
-                    ? 'No results'
-                    : `${visible} of ${total} patient${total === 1 ? '' : 's'}`;
-            }
-            if (footerCount) {
-                const shown = hasQuery ? visible : total;
-                footerCount.innerHTML = `Showing <strong>${shown}</strong> patient${shown === 1 ? '' : 's'}`;
-            }
-        }
-
-        searchInput.addEventListener('input', filterTable);
-        searchClear.addEventListener('click', () => { searchInput.value = ''; filterTable(); searchInput.focus(); });
-
-        // ── Delete modal ──────────────────────────────────────────────────────
-        let pendingDeleteId = null;
-        const deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
-
-        function confirmDelete(id, name) {
-            pendingDeleteId = id;
-            document.getElementById('deletePatientName').textContent = name;
-            deleteModal.show();
-        }
-
-        document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
-            if (!pendingDeleteId) return;
-            const form = document.getElementById('deleteForm');
-            form.action = `/patients/${pendingDeleteId}/delete`;
-            deleteModal.hide();
-            form.submit();
-        });
-    </script>
-}

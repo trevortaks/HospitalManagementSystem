@@ -62,11 +62,11 @@
                         var initials = e.PatientName.Split(' ') is { Length: >= 2 } p2
                             ? $"{p2[0][0]}{p2[1][0]}".ToUpper()
                             : e.PatientName[..Math.Min(2, e.PatientName.Length)].ToUpper();
-                        var color = ViewHelpers.AvatarColor(e.PatientName);
+                        var color = ViewHelpers.AvatarClass(e.PatientName);
                         <tr>
                             <td>
                                 <div class="pt-name-cell">
-                                    <div class="pt-avatar" style="background:@color">@initials</div>
+                                    <div class="pt-avatar @color">@initials</div>
                                     <div>
                                         <div class="pt-fullname">@e.PatientName</div>
                                         <div class="pt-mrn-sub">@e.PatientMrn</div>
@@ -79,7 +79,7 @@
                                 <div class="pt-fullname">@e.StartedAtUtc.ToString("MMM d, yyyy")</div>
                                 <div class="pt-mrn-sub">@e.StartedAtUtc.ToString("h:mm tt") UTC</div>
                             </td>
-                            <td class="text-truncate" style="max-width:200px">
+                            <td class="text-truncate u-maxw-200px">
                                 @(string.IsNullOrEmpty(e.ChiefComplaint) ? "—" : e.ChiefComplaint)
                             </td>
                             <td>
@@ -94,7 +94,7 @@
                             </td>
                             <td class="col-actions">
                                 <a asp-action="Detail" asp-route-id="@e.Id"
-                                   class="btn btn-sm" style="border-radius:7px;font-size:.8rem;font-weight:600;color:#2e37a4;background:#eff1fc;border:none;padding:.3rem .75rem">
+                                   class="btn btn-sm u-br-7px u-fs-0_8rem u-fw-600 u-c-2e37a4 u-bg-eff1fc u-b-none u-p-0_3rem-0_75rem">
                                     View
                                 </a>
                             </td>

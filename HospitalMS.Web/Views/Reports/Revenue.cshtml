@@ -51,8 +51,8 @@ else
                                 <span>@m.Label</span>
                                 <span class="fw-semibold">$@m.Amount.ToString("N2")</span>
                             </div>
-                            <div class="progress mb-2" style="height:6px;">
-                                <div class="progress-bar bg-success" style="width:@pct%"></div>
+                            <div class="progress mb-2 u-h-6px">
+                                <div class="progress-bar bg-success @ViewHelpers.WidthPctClass((double)pct)"></div>
                             </div>
                         }
                     }
@@ -70,20 +70,20 @@ else
                     else
                     {
                         var maxRev = Model.RevenuePerMonth.Max(m => m.Revenue);
-                        <div class="d-flex align-items-end gap-1" style="height:120px;">
+                        <div class="d-flex align-items-end gap-1 u-h-120px">
                             @foreach (var m in Model.RevenuePerMonth)
                             {
                                 var barHeight = maxRev > 0 ? (double)(m.Revenue / maxRev) * 100 : 0;
                                 <div class="d-flex flex-column align-items-center flex-fill"
                                      title="@m.MonthLabel: $@m.Revenue.ToString("N0")">
-                                    <div class="bg-success rounded-top w-100" style="height:@(barHeight)px; min-height:2px;"></div>
+                                    <div class="bg-success rounded-top w-100 chart-bar @ViewHelpers.BarHeightClass(barHeight)"></div>
                                 </div>
                             }
                         </div>
                         <div class="d-flex gap-1 mt-1">
                             @foreach (var m in Model.RevenuePerMonth)
                             {
-                                <div class="flex-fill text-center text-muted" style="font-size:9px;">@m.MonthLabel[5..]</div>
+                                <div class="flex-fill text-center text-muted u-fs-9px">@m.MonthLabel[5..]</div>
                             }
                         </div>
                     }

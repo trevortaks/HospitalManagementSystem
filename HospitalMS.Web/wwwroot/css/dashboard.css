@@ -1248,3 +1248,430 @@ textarea.pf-input {
 select.pf-input {
     appearance: auto;
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Content-Security-Policy support
+   The CSP (Security:ContentSecurityPolicy) allows no inline styles, so values
+   that used to be written into style="" attributes are expressed as classes.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Avatar colours: ViewHelpers.AvatarClass(name) picks one of these */
+.avatar-bg-0 { background: #6366f1 !important; }
+.avatar-bg-1 { background: #0ea5e9 !important; }
+.avatar-bg-2 { background: #10b981 !important; }
+.avatar-bg-3 { background: #f59e0b !important; }
+.avatar-bg-4 { background: #ef4444 !important; }
+.avatar-bg-5 { background: #8b5cf6 !important; }
+
+/* Large round avatar on profile/detail cards */
+.profile-avatar-lg {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: #fff;
+    margin: 0 auto 1rem;
+}
+
+/* Staff avatars on the admin dashboard, by role */
+.staff-avatar--doctor    { background: linear-gradient(135deg,#0891b2,#06b6d4) !important; }
+.staff-avatar--nurse     { background: linear-gradient(135deg,#16a34a,#22c55e) !important; }
+.staff-avatar--admin     { background: linear-gradient(135deg,#2e37a4,#0e9fd4) !important; }
+.staff-avatar--hrmanager { background: linear-gradient(135deg,#ea5c0a,#f97316) !important; }
+.staff-avatar--other     { background: linear-gradient(135deg,#7c3aed,#a78bfa) !important; }
+
+/* Next-appointment urgency on the patient dashboard */
+.urgency--today { --urgency-color: #dc2626; }
+.urgency--soon  { --urgency-color: #ea5c0a; }
+.urgency--later { --urgency-color: #2e37a4; }
+.urgency-border { border-left: 4px solid var(--urgency-color) !important; }
+.urgency-text   { color: var(--urgency-color) !important; }
+
+/* Hoverable rows on the patient dashboard (formerly onmouseover/onmouseout) */
+.hover-row:hover { background: #f1f5f9 !important; }
+
+/* Bootstrap ships bg-opacity-10/25/50/75 only; the views also use 15 and 20 */
+.bg-opacity-15 { --bs-bg-opacity: .15; }
+.bg-opacity-20 { --bs-bg-opacity: .2; }
+
+/* Bar-chart bars never collapse completely */
+.chart-bar { min-height: 2px; }
+
+/* ── Data-driven sizes (progress bars, bar charts): see ViewHelpers ── */
+.pct-w-0 { width: 0%; }
+.pct-w-1 { width: 1%; }
+.pct-w-2 { width: 2%; }
+.pct-w-3 { width: 3%; }
+.pct-w-4 { width: 4%; }
+.pct-w-5 { width: 5%; }
+.pct-w-6 { width: 6%; }
+.pct-w-7 { width: 7%; }
+.pct-w-8 { width: 8%; }
+.pct-w-9 { width: 9%; }
+.pct-w-10 { width: 10%; }
+.pct-w-11 { width: 11%; }
+.pct-w-12 { width: 12%; }
+.pct-w-13 { width: 13%; }
+.pct-w-14 { width: 14%; }
+.pct-w-15 { width: 15%; }
+.pct-w-16 { width: 16%; }
+.pct-w-17 { width: 17%; }
+.pct-w-18 { width: 18%; }
+.pct-w-19 { width: 19%; }
+.pct-w-20 { width: 20%; }
+.pct-w-21 { width: 21%; }
+.pct-w-22 { width: 22%; }
+.pct-w-23 { width: 23%; }
+.pct-w-24 { width: 24%; }
+.pct-w-25 { width: 25%; }
+.pct-w-26 { width: 26%; }
+.pct-w-27 { width: 27%; }
+.pct-w-28 { width: 28%; }
+.pct-w-29 { width: 29%; }
+.pct-w-30 { width: 30%; }
+.pct-w-31 { width: 31%; }
+.pct-w-32 { width: 32%; }
+.pct-w-33 { width: 33%; }
+.pct-w-34 { width: 34%; }
+.pct-w-35 { width: 35%; }
+.pct-w-36 { width: 36%; }
+.pct-w-37 { width: 37%; }
+.pct-w-38 { width: 38%; }
+.pct-w-39 { width: 39%; }
+.pct-w-40 { width: 40%; }
+.pct-w-41 { width: 41%; }
+.pct-w-42 { width: 42%; }
+.pct-w-43 { width: 43%; }
+.pct-w-44 { width: 44%; }
+.pct-w-45 { width: 45%; }
+.pct-w-46 { width: 46%; }
+.pct-w-47 { width: 47%; }
+.pct-w-48 { width: 48%; }
+.pct-w-49 { width: 49%; }
+.pct-w-50 { width: 50%; }
+.pct-w-51 { width: 51%; }
+.pct-w-52 { width: 52%; }
+.pct-w-53 { width: 53%; }
+.pct-w-54 { width: 54%; }
+.pct-w-55 { width: 55%; }
+.pct-w-56 { width: 56%; }
+.pct-w-57 { width: 57%; }
+.pct-w-58 { width: 58%; }
+.pct-w-59 { width: 59%; }
+.pct-w-60 { width: 60%; }
+.pct-w-61 { width: 61%; }
+.pct-w-62 { width: 62%; }
+.pct-w-63 { width: 63%; }
+.pct-w-64 { width: 64%; }
+.pct-w-65 { width: 65%; }
+.pct-w-66 { width: 66%; }
+.pct-w-67 { width: 67%; }
+.pct-w-68 { width: 68%; }
+.pct-w-69 { width: 69%; }
+.pct-w-70 { width: 70%; }
+.pct-w-71 { width: 71%; }
+.pct-w-72 { width: 72%; }
+.pct-w-73 { width: 73%; }
+.pct-w-74 { width: 74%; }
+.pct-w-75 { width: 75%; }
+.pct-w-76 { width: 76%; }
+.pct-w-77 { width: 77%; }
+.pct-w-78 { width: 78%; }
+.pct-w-79 { width: 79%; }
+.pct-w-80 { width: 80%; }
+.pct-w-81 { width: 81%; }
+.pct-w-82 { width: 82%; }
+.pct-w-83 { width: 83%; }
+.pct-w-84 { width: 84%; }
+.pct-w-85 { width: 85%; }
+.pct-w-86 { width: 86%; }
+.pct-w-87 { width: 87%; }
+.pct-w-88 { width: 88%; }
+.pct-w-89 { width: 89%; }
+.pct-w-90 { width: 90%; }
+.pct-w-91 { width: 91%; }
+.pct-w-92 { width: 92%; }
+.pct-w-93 { width: 93%; }
+.pct-w-94 { width: 94%; }
+.pct-w-95 { width: 95%; }
+.pct-w-96 { width: 96%; }
+.pct-w-97 { width: 97%; }
+.pct-w-98 { width: 98%; }
+.pct-w-99 { width: 99%; }
+.pct-w-100 { width: 100%; }
+.bar-h-0 { height: 0px; }
+.bar-h-1 { height: 1px; }
+.bar-h-2 { height: 2px; }
+.bar-h-3 { height: 3px; }
+.bar-h-4 { height: 4px; }
+.bar-h-5 { height: 5px; }
+.bar-h-6 { height: 6px; }
+.bar-h-7 { height: 7px; }
+.bar-h-8 { height: 8px; }
+.bar-h-9 { height: 9px; }
+.bar-h-10 { height: 10px; }
+.bar-h-11 { height: 11px; }
+.bar-h-12 { height: 12px; }
+.bar-h-13 { height: 13px; }
+.bar-h-14 { height: 14px; }
+.bar-h-15 { height: 15px; }
+.bar-h-16 { height: 16px; }
+.bar-h-17 { height: 17px; }
+.bar-h-18 { height: 18px; }
+.bar-h-19 { height: 19px; }
+.bar-h-20 { height: 20px; }
+.bar-h-21 { height: 21px; }
+.bar-h-22 { height: 22px; }
+.bar-h-23 { height: 23px; }
+.bar-h-24 { height: 24px; }
+.bar-h-25 { height: 25px; }
+.bar-h-26 { height: 26px; }
+.bar-h-27 { height: 27px; }
+.bar-h-28 { height: 28px; }
+.bar-h-29 { height: 29px; }
+.bar-h-30 { height: 30px; }
+.bar-h-31 { height: 31px; }
+.bar-h-32 { height: 32px; }
+.bar-h-33 { height: 33px; }
+.bar-h-34 { height: 34px; }
+.bar-h-35 { height: 35px; }
+.bar-h-36 { height: 36px; }
+.bar-h-37 { height: 37px; }
+.bar-h-38 { height: 38px; }
+.bar-h-39 { height: 39px; }
+.bar-h-40 { height: 40px; }
+.bar-h-41 { height: 41px; }
+.bar-h-42 { height: 42px; }
+.bar-h-43 { height: 43px; }
+.bar-h-44 { height: 44px; }
+.bar-h-45 { height: 45px; }
+.bar-h-46 { height: 46px; }
+.bar-h-47 { height: 47px; }
+.bar-h-48 { height: 48px; }
+.bar-h-49 { height: 49px; }
+.bar-h-50 { height: 50px; }
+.bar-h-51 { height: 51px; }
+.bar-h-52 { height: 52px; }
+.bar-h-53 { height: 53px; }
+.bar-h-54 { height: 54px; }
+.bar-h-55 { height: 55px; }
+.bar-h-56 { height: 56px; }
+.bar-h-57 { height: 57px; }
+.bar-h-58 { height: 58px; }
+.bar-h-59 { height: 59px; }
+.bar-h-60 { height: 60px; }
+.bar-h-61 { height: 61px; }
+.bar-h-62 { height: 62px; }
+.bar-h-63 { height: 63px; }
+.bar-h-64 { height: 64px; }
+.bar-h-65 { height: 65px; }
+.bar-h-66 { height: 66px; }
+.bar-h-67 { height: 67px; }
+.bar-h-68 { height: 68px; }
+.bar-h-69 { height: 69px; }
+.bar-h-70 { height: 70px; }
+.bar-h-71 { height: 71px; }
+.bar-h-72 { height: 72px; }
+.bar-h-73 { height: 73px; }
+.bar-h-74 { height: 74px; }
+.bar-h-75 { height: 75px; }
+.bar-h-76 { height: 76px; }
+.bar-h-77 { height: 77px; }
+.bar-h-78 { height: 78px; }
+.bar-h-79 { height: 79px; }
+.bar-h-80 { height: 80px; }
+.bar-h-81 { height: 81px; }
+.bar-h-82 { height: 82px; }
+.bar-h-83 { height: 83px; }
+.bar-h-84 { height: 84px; }
+.bar-h-85 { height: 85px; }
+.bar-h-86 { height: 86px; }
+.bar-h-87 { height: 87px; }
+.bar-h-88 { height: 88px; }
+.bar-h-89 { height: 89px; }
+.bar-h-90 { height: 90px; }
+.bar-h-91 { height: 91px; }
+.bar-h-92 { height: 92px; }
+.bar-h-93 { height: 93px; }
+.bar-h-94 { height: 94px; }
+.bar-h-95 { height: 95px; }
+.bar-h-96 { height: 96px; }
+.bar-h-97 { height: 97px; }
+.bar-h-98 { height: 98px; }
+.bar-h-99 { height: 99px; }
+.bar-h-100 { height: 100px; }
+.bar-h-101 { height: 101px; }
+.bar-h-102 { height: 102px; }
+.bar-h-103 { height: 103px; }
+.bar-h-104 { height: 104px; }
+.bar-h-105 { height: 105px; }
+.bar-h-106 { height: 106px; }
+.bar-h-107 { height: 107px; }
+.bar-h-108 { height: 108px; }
+.bar-h-109 { height: 109px; }
+.bar-h-110 { height: 110px; }
+.bar-h-111 { height: 111px; }
+.bar-h-112 { height: 112px; }
+.bar-h-113 { height: 113px; }
+.bar-h-114 { height: 114px; }
+.bar-h-115 { height: 115px; }
+.bar-h-116 { height: 116px; }
+.bar-h-117 { height: 117px; }
+.bar-h-118 { height: 118px; }
+.bar-h-119 { height: 119px; }
+.bar-h-120 { height: 120px; }
+
+/* ── Utility classes (generated from former inline style="" attributes) ──────────
+   The Content-Security-Policy forbids inline styles, so one-off presentational tweaks
+   live here. !important keeps the precedence an inline style had over component rules. */
+.u-fs-0_65rem { font-size: .65rem !important; }
+.u-fs-0_68rem { font-size: .68rem !important; }
+.u-fs-0_72rem { font-size: .72rem !important; }
+.u-fs-0_75rem { font-size: .75rem !important; }
+.u-fs-0_78rem { font-size: .78rem !important; }
+.u-fs-0_7rem { font-size: .7rem !important; }
+.u-fs-0_85rem { font-size: .85rem !important; }
+.u-fs-0_875rem { font-size: .875rem !important; }
+.u-fs-0_8rem { font-size: .8rem !important; }
+.u-fs-0_9rem { font-size: .9rem !important; }
+.u-fs-10px { font-size: 10px !important; }
+.u-fs-11px { font-size: 11px !important; }
+.u-fs-1_1rem { font-size: 1.1rem !important; }
+.u-fs-1_4rem { font-size: 1.4rem !important; }
+.u-fs-1rem { font-size: 1rem !important; }
+.u-fs-9px { font-size: 9px !important; }
+.u-c-16a34a { color: #16a34a !important; }
+.u-c-1e293b { color: #1e293b !important; }
+.u-c-2563eb { color: #2563eb !important; }
+.u-c-2e37a4 { color: #2e37a4 !important; }
+.u-c-334155 { color: #334155 !important; }
+.u-c-3b82f6 { color: #3b82f6 !important; }
+.u-c-475569 { color: #475569 !important; }
+.u-c-64748b { color: #64748b !important; }
+.u-c-6b7280 { color: #6b7280 !important; }
+.u-c-94a3b8 { color: #94a3b8 !important; }
+.u-c-a855f7 { color: #a855f7 !important; }
+.u-c-b45309 { color: #b45309 !important; }
+.u-c-ca8a04 { color: #ca8a04 !important; }
+.u-c-d97706 { color: #d97706 !important; }
+.u-c-dc2626 { color: #dc2626 !important; }
+.u-c-fff { color: #fff !important; }
+.u-c-inherit { color: inherit !important; }
+.u-c-var-text-muted { color: var(--text-muted) !important; }
+.u-c-white { color: white !important; }
+.u-p-0_25rem-0_6rem { padding: .25rem .6rem !important; }
+.u-p-0_2rem-0_5rem { padding: .2rem .5rem !important; }
+.u-p-0_3rem-0_75rem { padding: .3rem .75rem !important; }
+.u-p-0_3rem-0_7rem { padding: .3rem .7rem !important; }
+.u-p-0_4rem-0_9rem { padding: .4rem .9rem !important; }
+.u-p-0_5rem-1rem { padding: .5rem 1rem !important; }
+.u-p-0_6rem-1_5rem { padding: .6rem 1.5rem !important; }
+.u-p-0_75rem-1_5rem-1_5rem { padding: .75rem 1.5rem 1.5rem !important; }
+.u-p-0_75rem-1_5rem-1rem { padding: .75rem 1.5rem 1rem !important; }
+.u-p-0_75rem-1rem { padding: .75rem 1rem !important; }
+.u-p-1_25rem-1_5rem-0_75rem { padding: 1.25rem 1.5rem .75rem !important; }
+.u-p-1rem-1_25rem { padding: 1rem 1.25rem !important; }
+.u-p-1rem-1_5rem-1_25rem { padding: 1rem 1.5rem 1.25rem !important; }
+.u-p-2px-6px { padding: 2px 6px !important; }
+.u-p-2px-8px { padding: 2px 8px !important; }
+.u-p-3rem-2rem { padding: 3rem 2rem !important; }
+.u-bg-16a34a { background: #16a34a !important; }
+.u-bg-22c55e { background: #22c55e !important; }
+.u-bg-eff1fc { background: #eff1fc !important; }
+.u-bg-eff6ff { background: #eff6ff !important; }
+.u-bg-f0fdf4 { background: #f0fdf4 !important; }
+.u-bg-f1f5f9 { background: #f1f5f9 !important; }
+.u-bg-f8fafc { background: #f8fafc !important; }
+.u-bg-fdf4ff { background: #fdf4ff !important; }
+.u-bg-fee2e2 { background: #fee2e2 !important; }
+.u-bg-fef3c7 { background: #fef3c7 !important; }
+.u-bg-fef9c3 { background: #fef9c3 !important; }
+.u-bg-fefce8 { background: #fefce8 !important; }
+.u-bg-fff3cd { background: #fff3cd !important; }
+.u-bg-linear-gradient-135deg-16a34a-0891b2 { background: linear-gradient(135deg,#16a34a,#0891b2) !important; }
+.u-bg-linear-gradient-135deg-2e37a4-0e9fd4 { background: linear-gradient(135deg,#2e37a4,#0e9fd4) !important; }
+.u-fw-600 { font-weight: 600 !important; }
+.u-fw-700 { font-weight: 700 !important; }
+.u-br-10px { border-radius: 10px !important; }
+.u-br-16px { border-radius: 16px !important; }
+.u-br-50pct { border-radius: 50% !important; }
+.u-br-7px { border-radius: 7px !important; }
+.u-br-8px { border-radius: 8px !important; }
+.u-maxw-180px { max-width: 180px !important; }
+.u-maxw-200px { max-width: 200px !important; }
+.u-maxw-220px { max-width: 220px !important; }
+.u-maxw-260px { max-width: 260px !important; }
+.u-maxw-300px { max-width: 300px !important; }
+.u-maxw-400px { max-width: 400px !important; }
+.u-maxw-480px { max-width: 480px !important; }
+.u-maxw-520px { max-width: 520px !important; }
+.u-maxw-560px { max-width: 560px !important; }
+.u-maxw-640px { max-width: 640px !important; }
+.u-maxw-80px { max-width: 80px !important; }
+.u-h-100px { height: 100px !important; }
+.u-h-120px { height: 120px !important; }
+.u-h-34px { height: 34px !important; }
+.u-h-5px { height: 5px !important; }
+.u-h-64px { height: 64px !important; }
+.u-h-6px { height: 6px !important; }
+.u-h-8px { height: 8px !important; }
+.u-w-120px { width: 120px !important; }
+.u-w-140px { width: 140px !important; }
+.u-w-160px { width: 160px !important; }
+.u-w-30pct { width: 30% !important; }
+.u-w-34px { width: 34px !important; }
+.u-w-64px { width: 64px !important; }
+.u-w-80px { width: 80px !important; }
+.u-w-8px { width: 8px !important; }
+.u-w-90px { width: 90px !important; }
+.u-w-auto { width: auto !important; }
+.u-ws-nowrap { white-space: nowrap !important; }
+.u-ws-pre-line { white-space: pre-line !important; }
+.u-ws-pre-wrap { white-space: pre-wrap !important; }
+.u-ls-0_05em { letter-spacing: .05em !important; }
+.u-b-1px-solid-e2e8f0 { border: 1px solid #e2e8f0 !important; }
+.u-b-1px-solid-fef08a { border: 1px solid #fef08a !important; }
+.u-b-none { border: none !important; }
+.u-d-flex { display: flex !important; }
+.u-d-none { display: none !important; }
+.u-of-hidden { overflow: hidden !important; }
+.u-mb-0_1rem { margin-bottom: .1rem !important; }
+.u-mb-0_35rem { margin-bottom: .35rem !important; }
+.u-mb-0_5rem { margin-bottom: .5rem !important; }
+.u-va-2px { vertical-align: -2px !important; }
+.u-va-3px { vertical-align: -3px !important; }
+.u-minw-160px { min-width: 160px !important; }
+.u-minw-180px { min-width: 180px !important; }
+.u-minw-200px { min-width: 200px !important; }
+.u-minw-40px { min-width: 40px !important; }
+.u-minw-60px { min-width: 60px !important; }
+.u-ml-0_25rem { margin-left: .25rem !important; }
+.u-ml-0_3rem { margin-left: .3rem !important; }
+.u-jc-center { justify-content: center !important; }
+.u-jc-space-between { justify-content: space-between !important; }
+.u-ai-center { align-items: center !important; }
+.u-ai-flex-start { align-items: flex-start !important; }
+.u-bt-1px-solid-e2e8f0 { border-top: 1px solid #e2e8f0 !important; }
+.u-bt-1px-solid-f1f5f9 { border-top: 1px solid #f1f5f9 !important; }
+.u-tr-0_15s { transition: .15s !important; }
+.u-tt-uppercase { text-transform: uppercase !important; }
+.u-to-ellipsis { text-overflow: ellipsis !important; }
+.u-ta-center { text-align: center !important; }
+.u-ta-right { text-align: right !important; }
+.u-mt-0_5rem { margin-top: .5rem !important; }
+.u-mr-0_35rem { margin-right: .35rem !important; }
+.u-mr-0_4rem { margin-right: .4rem !important; }
+.u-m-0-auto-1rem { margin: 0 auto 1rem !important; }
+.u-flex-1 { flex: 1 !important; }
+.u-bb-1px-solid-f1f5f9 { border-bottom: 1px solid #f1f5f9 !important; }
+.u-bb-2px-solid-111 { border-bottom: 2px solid #111 !important; }
+.u-z-1100 { z-index: 1100 !important; }
+.u-pt-2rem { padding-top: 2rem !important; }
+.u-lh-1_65 { line-height: 1.65 !important; }
+.u-fst-italic { font-style: italic !important; }
+.u-fsh-0 { flex-shrink: 0 !important; }
+.u-cur-pointer { cursor: pointer !important; }
