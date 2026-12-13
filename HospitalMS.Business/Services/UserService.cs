@@ -23,6 +23,18 @@ public sealed class UserService(
         if (!UserRoles.IsValid(request.Role))
             throw new ArgumentException($"'{request.Role}' is not a valid role.", nameof(request));
 
+        if (string.IsNullOrWhiteSpace(request.Username))
+            throw new ArgumentException("Username is required.");
+
+        if (string.IsNullOrWhiteSpace(request.Email))
+            throw new ArgumentException("Email is required.");
+
+        if (!PasswordPolicy.IsSatisfiedBy(request.Password))
+            throw new ArgumentException(PasswordPolicy.Description);
+
+        // Store the canonical spelling: role checks ("Admin") are case-sensitive.
+        var role = UserRoles.All.First(r => string.Equals(r, request.Role, StringComparison.OrdinalIgnoreCase));
+
         var existing = await dbContext.Users
             .AsNoTracking()
             .SingleOrDefaultAsync(u => u.Username == request.Username, cancellationToken);
@@ -34,13 +46,22 @@ public sealed class UserService(
         {
             Username = request.Username,
             Email = request.Email,
-            Role = request.Role,
+            Role = role,
             PasswordHash = passwordHasher.HashPassword(request.Password),
             IsActive = true
         };
 
         await repository.AddAsync(user, cancellationToken);
         return BuildAuthResponse(user);
+    }
+
+    public async Task<bool> EnsureAdminExistsAsync(string username, string email, string password, CancellationToken cancellationToken = default)
+    {
+        if (await dbContext.Users.AnyAsync(u => u.Role == UserRoles.Admin, cancellationToken))
+            return false;
+
+        await RegisterAsync(new RegisterRequest(username, email, password, UserRoles.Admin), cancellationToken);
+        return true;
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)

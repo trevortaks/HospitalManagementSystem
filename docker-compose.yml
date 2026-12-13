@@ -38,6 +38,9 @@ services:
       CONNECTION_STRING: ${CONNECTION_STRING}
       ConnectionStrings__postgres: ${CONNECTION_STRING}
       JwtSettings__Secret: ${JWT_SECRET}
+      BootstrapAdmin__Username: ${BOOTSTRAP_ADMIN_USERNAME:-admin}
+      BootstrapAdmin__Email: ${BOOTSTRAP_ADMIN_EMAIL:-admin@hospitalms.local}
+      BootstrapAdmin__Password: ${BOOTSTRAP_ADMIN_PASSWORD:-}
     ports:
       - "5001:5001"
     healthcheck:

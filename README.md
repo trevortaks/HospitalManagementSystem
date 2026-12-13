@@ -17,6 +17,8 @@ One deployable, layered internally by class library:
 
 Authentication uses one default scheme that picks per request: API calls (`/api/*` or an `Authorization: Bearer` header) are authenticated with the JWT from `POST /api/auth/login`; pages use a sign-in cookie issued at `/auth/login`. Both carry the same role and permission claims, so `[RoleBasedAuth]` rules apply identically to pages and API endpoints.
 
+Sign-up only creates Patient accounts; staff accounts are created by an Admin. In Development a bootstrap Admin (`admin` / `Admin12345`) is created on first start — see [SECURITY.md](SECURITY.md#accounts).
+
 ## Local development
 
 ### Aspire dashboard

@@ -44,7 +44,7 @@ public sealed class UserServiceTests : IntegrationTestBase
         var service = CreateService(ctx);
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
-            service.RegisterAsync(new RegisterRequest("user", "u@test.com", "Pass1!", "InvalidRole")));
+            service.RegisterAsync(new RegisterRequest("user", "u@test.com", "Passw0rd!", "InvalidRole")));
     }
 
     [Fact]
@@ -58,7 +58,46 @@ public sealed class UserServiceTests : IntegrationTestBase
         var service = CreateService(ctx);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.RegisterAsync(new RegisterRequest("taken", "new@test.com", "Pass1!", UserRoles.Nurse)));
+            service.RegisterAsync(new RegisterRequest("taken", "new@test.com", "Passw0rd!", UserRoles.Nurse)));
+    }
+
+    [Theory]
+    [InlineData("short1")]               // too short
+    [InlineData("onlyletters")]          // no digit
+    [InlineData("1234567890")]           // no letter
+    [InlineData("")]
+    public async Task RegisterAsync_ThrowsArgumentException_WhenPasswordIsWeak(string password)
+    {
+        await using var ctx = CreateContext();
+        var service = CreateService(ctx);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.RegisterAsync(new RegisterRequest("weak.user", "w@test.com", password, UserRoles.Patient)));
+    }
+
+    [Fact]
+    public async Task RegisterAsync_StoresCanonicalRoleSpelling()
+    {
+        await using var ctx = CreateContext();
+        var service = CreateService(ctx);
+
+        var result = await service.RegisterAsync(
+            new RegisterRequest("case.user", "c@test.com", "Passw0rd!", "nurse"));
+
+        Assert.Equal(UserRoles.Nurse, result.Role);
+    }
+
+    [Fact]
+    public async Task EnsureAdminExistsAsync_CreatesAdminOnlyWhenNoneExists()
+    {
+        await using var ctx = CreateContext();
+        var service = CreateService(ctx);
+
+        Assert.True(await service.EnsureAdminExistsAsync("root", "root@test.com", "Passw0rd!"));
+        Assert.False(await service.EnsureAdminExistsAsync("root2", "root2@test.com", "Passw0rd!"));
+
+        var admins = ctx.Users.Where(u => u.Role == UserRoles.Admin).Select(u => u.Username).ToList();
+        Assert.Equal(["root"], admins);
     }
 
     [Fact]

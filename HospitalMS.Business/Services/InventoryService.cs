@@ -124,72 +124,84 @@ public sealed class InventoryService(HospitalDbContext dbContext) : IInventorySe
     public async Task<StockTransactionResponse> StockInAsync(StockInRequest request, CancellationToken cancellationToken = default)
     {
         if (request.Quantity <= 0) throw new ArgumentException("Quantity must be greater than zero.");
-        var item = await dbContext.InventoryItems.FindAsync([request.ItemId], cancellationToken)
-            ?? throw new KeyNotFoundException($"Item '{request.ItemId}' not found.");
-
-        item.CurrentStock += request.Quantity;
-        var tx = new StockTransaction
+        var txId = await dbContext.SaveWithRetryAsync(async ct =>
         {
-            ItemId = request.ItemId,
-            Type = StockTransactionType.In,
-            Quantity = request.Quantity,
-            StockAfter = item.CurrentStock,
-            ReferenceType = request.ReferenceType,
-            ReferenceId = request.ReferenceId,
-            Notes = request.Notes,
-            PerformedByUserId = request.PerformedByUserId
-        };
-        dbContext.StockTransactions.Add(tx);
-        await dbContext.SaveChangesAsync(cancellationToken);
-        return ToTransactionResponse(await LoadTransactionAsync(tx.Id, cancellationToken)!);
+            var item = await dbContext.InventoryItems.FindAsync([request.ItemId], ct)
+                ?? throw new KeyNotFoundException($"Item '{request.ItemId}' not found.");
+
+            item.CurrentStock += request.Quantity;
+            var tx = new StockTransaction
+            {
+                ItemId = request.ItemId,
+                Type = StockTransactionType.In,
+                Quantity = request.Quantity,
+                StockAfter = item.CurrentStock,
+                ReferenceType = request.ReferenceType,
+                ReferenceId = request.ReferenceId,
+                Notes = request.Notes,
+                PerformedByUserId = request.PerformedByUserId
+            };
+            dbContext.StockTransactions.Add(tx);
+            await dbContext.SaveChangesAsync(ct);
+            return tx.Id;
+        }, cancellationToken);
+        return ToTransactionResponse(await LoadTransactionAsync(txId, cancellationToken)!);
     }
 
     public async Task<StockTransactionResponse> StockOutAsync(StockOutRequest request, CancellationToken cancellationToken = default)
     {
         if (request.Quantity <= 0) throw new ArgumentException("Quantity must be greater than zero.");
-        var item = await dbContext.InventoryItems.FindAsync([request.ItemId], cancellationToken)
-            ?? throw new KeyNotFoundException($"Item '{request.ItemId}' not found.");
-
-        if (item.CurrentStock < request.Quantity)
-            throw new InvalidOperationException($"Insufficient stock. Available: {item.CurrentStock}, requested: {request.Quantity}.");
-
-        item.CurrentStock -= request.Quantity;
-        var tx = new StockTransaction
+        var txId = await dbContext.SaveWithRetryAsync(async ct =>
         {
-            ItemId = request.ItemId,
-            Type = StockTransactionType.Out,
-            Quantity = request.Quantity,
-            StockAfter = item.CurrentStock,
-            ReferenceType = request.ReferenceType,
-            ReferenceId = request.ReferenceId,
-            Notes = request.Notes,
-            PerformedByUserId = request.PerformedByUserId
-        };
-        dbContext.StockTransactions.Add(tx);
-        await dbContext.SaveChangesAsync(cancellationToken);
-        return ToTransactionResponse(await LoadTransactionAsync(tx.Id, cancellationToken)!);
+            var item = await dbContext.InventoryItems.FindAsync([request.ItemId], ct)
+                ?? throw new KeyNotFoundException($"Item '{request.ItemId}' not found.");
+
+            if (item.CurrentStock < request.Quantity)
+                throw new InvalidOperationException($"Insufficient stock. Available: {item.CurrentStock}, requested: {request.Quantity}.");
+
+            item.CurrentStock -= request.Quantity;
+            var tx = new StockTransaction
+            {
+                ItemId = request.ItemId,
+                Type = StockTransactionType.Out,
+                Quantity = request.Quantity,
+                StockAfter = item.CurrentStock,
+                ReferenceType = request.ReferenceType,
+                ReferenceId = request.ReferenceId,
+                Notes = request.Notes,
+                PerformedByUserId = request.PerformedByUserId
+            };
+            dbContext.StockTransactions.Add(tx);
+            await dbContext.SaveChangesAsync(ct);
+            return tx.Id;
+        }, cancellationToken);
+        return ToTransactionResponse(await LoadTransactionAsync(txId, cancellationToken)!);
     }
 
     public async Task<StockTransactionResponse> AdjustStockAsync(AdjustStockRequest request, CancellationToken cancellationToken = default)
     {
         if (request.NewQuantity < 0) throw new ArgumentException("Stock quantity cannot be negative.");
-        var item = await dbContext.InventoryItems.FindAsync([request.ItemId], cancellationToken)
-            ?? throw new KeyNotFoundException($"Item '{request.ItemId}' not found.");
-
-        var delta = request.NewQuantity - item.CurrentStock;
-        item.CurrentStock = request.NewQuantity;
-        var tx = new StockTransaction
+        var txId = await dbContext.SaveWithRetryAsync(async ct =>
         {
-            ItemId = request.ItemId,
-            Type = StockTransactionType.Adjustment,
-            Quantity = delta,
-            StockAfter = item.CurrentStock,
-            Notes = request.Notes,
-            PerformedByUserId = request.PerformedByUserId
-        };
-        dbContext.StockTransactions.Add(tx);
-        await dbContext.SaveChangesAsync(cancellationToken);
-        return ToTransactionResponse(await LoadTransactionAsync(tx.Id, cancellationToken)!);
+            var item = await dbContext.InventoryItems.FindAsync([request.ItemId], ct)
+                ?? throw new KeyNotFoundException($"Item '{request.ItemId}' not found.");
+
+            var delta = request.NewQuantity - item.CurrentStock;
+            item.CurrentStock = request.NewQuantity;
+            var tx = new StockTransaction
+            {
+                ItemId = request.ItemId,
+                Type = StockTransactionType.Adjustment,
+                Quantity = delta,
+                StockAfter = item.CurrentStock,
+                Notes = request.Notes,
+                PerformedByUserId = request.PerformedByUserId
+            };
+            dbContext.StockTransactions.Add(tx);
+            await dbContext.SaveChangesAsync(ct);
+            return tx.Id;
+        }, cancellationToken);
+        return ToTransactionResponse(await LoadTransactionAsync(txId, cancellationToken)!);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────

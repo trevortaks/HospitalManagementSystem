@@ -2,21 +2,41 @@
 
 ## JWT configuration
 
-Configure JWT settings in `appsettings.json` or environment-specific configuration under `JwtSettings`:
+JWT settings live under `JwtSettings`. `appsettings.json` deliberately has no secret; only
+`appsettings.Development.json` carries a development value:
 
 ```json
 "JwtSettings": {
-  "Secret": "ChangeThisJwtSecretInProduction1234567890",
+  "Secret": "<at least 32 random characters>",
   "Issuer": "HospitalMS.Web",
   "Audience": "HospitalMS.Clients",
   "ExpiryMinutes": 60
 }
 ```
 
+- Outside Development the app refuses to start if the secret is missing or is one of the sample
+  values published in this repository (`HospitalMS.Common/Auth/JwtSecretGuard.cs`). Set
+  `JwtSettings__Secret` from a secret store, e.g. a value from `openssl rand -base64 48`.
 - Use a secret with at least 32 characters.
-- Keep the secret in secure configuration providers for non-development environments.
 - Register the infrastructure with `builder.Services.AddHospitalSecurity(builder.Configuration);`
 - Enable the middleware pipeline with `app.UseHospitalSecurity();`
+
+## Accounts
+
+- Anonymous sign-up (`/auth/register`, `POST /api/auth/register`) only creates **Patient** accounts.
+  Any other role needs a signed-in Admin: the register page shows a role picker to Admins, and
+  the API accepts a non-Patient role only with an Admin's bearer token (otherwise 403).
+- Passwords must be 8–72 characters with at least one letter and one digit (`PasswordPolicy`).
+- The first Admin comes from configuration: `BootstrapAdmin:Username`, `:Email` and `:Password`
+  (`BOOTSTRAP_ADMIN_*` in `.env` for Docker). It is created at startup only while no Admin
+  exists. `appsettings.Development.json` sets `admin` / `Admin12345` for local use.
+
+## Concurrent updates
+
+Inventory items, invoices and purchase orders carry a concurrency token (PostgreSQL `xmin`).
+Stock movements, payments and goods receipts re-read and retry when another request changed
+the same row first, so concurrent requests can't oversell stock or lose a payment. After
+repeated conflicts the request fails with "changed by someone else" instead of overwriting.
 
 ## RBAC usage
 

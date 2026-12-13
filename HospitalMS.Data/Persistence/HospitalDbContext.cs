@@ -452,6 +452,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
 
         modelBuilder.Entity<Invoice>(entity =>
         {
+            entity.Property(x => x.Version).IsRowVersion();
             entity.HasKey(i => i.Id);
             entity.Property(i => i.InvoiceNumber).HasMaxLength(50).IsRequired();
             entity.Property(i => i.Status).HasMaxLength(30).IsRequired();
@@ -557,6 +558,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
 
         modelBuilder.Entity<PurchaseOrder>(entity =>
         {
+            entity.Property(x => x.Version).IsRowVersion();
             entity.HasKey(p => p.Id);
             entity.Property(p => p.OrderNumber).HasMaxLength(30).IsRequired();
             entity.Property(p => p.Status).HasMaxLength(30).IsRequired();
@@ -640,6 +642,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
 
         modelBuilder.Entity<InventoryItem>(entity =>
         {
+            entity.Property(x => x.Version).IsRowVersion();
             entity.HasKey(i => i.Id);
             entity.Property(i => i.Code).HasMaxLength(50).IsRequired();
             entity.Property(i => i.Name).HasMaxLength(200).IsRequired();

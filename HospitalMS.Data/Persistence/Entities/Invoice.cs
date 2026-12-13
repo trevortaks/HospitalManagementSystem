@@ -3,6 +3,12 @@ namespace HospitalMS.Data.Persistence.Entities;
 public sealed class Invoice
 {
     public Guid Id { get; set; } = Guid.NewGuid();
+
+    /// <summary>
+    /// Concurrency token. On PostgreSQL this maps to the system column <c>xmin</c>, which changes
+    /// on every update, so a save based on a stale read fails instead of overwriting.
+    /// </summary>
+    public uint Version { get; set; }
     public string InvoiceNumber { get; set; } = string.Empty;
     public Guid PatientId { get; set; }
     public Guid? EncounterId { get; set; }

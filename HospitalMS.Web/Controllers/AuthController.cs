@@ -42,21 +42,44 @@ public sealed class AuthController(IUserService userService) : Controller
     }
 
     [HttpGet("register")]
-    public IActionResult Register() => View(new RegisterRequest(string.Empty, string.Empty, string.Empty, string.Empty));
+    public IActionResult Register() => View(new RegisterRequest(string.Empty, string.Empty, string.Empty, UserRoles.Patient));
 
+    /// <summary>
+    /// Signed out, this is patient sign-up: the account is always a Patient. A signed-in Admin
+    /// sees a role picker here and can create staff accounts.
+    /// </summary>
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken cancellationToken)
     {
+        var isAdmin = User.IsInRole(UserRoles.Admin);
+        if (!isAdmin)
+        {
+            request = request with { Role = UserRoles.Patient };
+        }
+
         try
         {
             await userService.RegisterAsync(request, cancellationToken);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        catch (InvalidOperationException ex)
         {
-            ModelState.AddModelError(string.Empty, "Registration failed. Username may already be taken.");
-            return View(request);
+            ModelState.AddModelError(string.Empty, ex.Message);
+            return View(request with { Password = string.Empty });
+        }
+        catch (ArgumentException ex)
+        {
+            // Strip the " (Parameter 'request')" suffix ArgumentException appends.
+            ModelState.AddModelError(string.Empty, ex.Message.Split(" (Parameter", 2)[0]);
+            return View(request with { Password = string.Empty });
         }
 
+        if (isAdmin)
+        {
+            TempData["Success"] = $"Created {request.Role} account '{request.Username}'.";
+            return RedirectToAction(nameof(Register));
+        }
+
+        TempData["Success"] = "Account created. You can sign in now.";
         return RedirectToAction("Login");
     }
 

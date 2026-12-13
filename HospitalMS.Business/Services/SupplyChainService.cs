@@ -146,71 +146,77 @@ public sealed class SupplyChainService(HospitalDbContext dbContext) : ISupplyCha
 
     public async Task<GoodsReceiptResponse> ReceiveGoodsAsync(ReceiveGoodsRequest request, CancellationToken cancellationToken = default)
     {
-        var po = await dbContext.PurchaseOrders
-            .Include(p => p.Lines).ThenInclude(l => l.InventoryItem)
-            .FirstOrDefaultAsync(p => p.Id == request.PurchaseOrderId, cancellationToken)
-            ?? throw new KeyNotFoundException($"Purchase order '{request.PurchaseOrderId}' not found.");
-
-        if (po.Status is PurchaseOrderStatus.Draft or PurchaseOrderStatus.Submitted
-                        or PurchaseOrderStatus.Cancelled)
-            throw new InvalidOperationException($"Cannot receive goods for a {po.Status.ToLowerInvariant()} purchase order. It must be Approved or PartiallyReceived.");
-
-        if (!request.Lines.Any())
-            throw new InvalidOperationException("At least one line must be included in a goods receipt.");
-
-        var receipt = new GoodsReceipt
+        // Two receipts against the same order (or stock movements on the same item) at once: the
+        // order's and items' concurrency tokens make the stale save fail, and the retry re-reads.
+        var receiptId = await dbContext.SaveWithRetryAsync(async ct =>
         {
-            PurchaseOrderId = request.PurchaseOrderId,
-            ReceivedByUserId = request.ReceivedByUserId,
-            Notes = request.Notes
-        };
-        dbContext.GoodsReceipts.Add(receipt);
+            var po = await dbContext.PurchaseOrders
+                .Include(p => p.Lines).ThenInclude(l => l.InventoryItem)
+                .FirstOrDefaultAsync(p => p.Id == request.PurchaseOrderId, ct)
+                ?? throw new KeyNotFoundException($"Purchase order '{request.PurchaseOrderId}' not found.");
 
-        foreach (var lineReq in request.Lines)
-        {
-            if (lineReq.QuantityReceived <= 0) continue;
+            if (po.Status is PurchaseOrderStatus.Draft or PurchaseOrderStatus.Submitted
+                            or PurchaseOrderStatus.Cancelled)
+                throw new InvalidOperationException($"Cannot receive goods for a {po.Status.ToLowerInvariant()} purchase order. It must be Approved or PartiallyReceived.");
 
-            var poLine = po.Lines.FirstOrDefault(l => l.Id == lineReq.PurchaseOrderLineId)
-                ?? throw new KeyNotFoundException($"Purchase order line '{lineReq.PurchaseOrderLineId}' not found.");
+            if (!request.Lines.Any())
+                throw new InvalidOperationException("At least one line must be included in a goods receipt.");
 
-            var remaining = poLine.QuantityOrdered - poLine.QuantityReceived;
-            var toReceive = Math.Min(lineReq.QuantityReceived, remaining);
-            if (toReceive <= 0) continue;
-
-            poLine.QuantityReceived += toReceive;
-
-            dbContext.GoodsReceiptLines.Add(new GoodsReceiptLine
+            var receipt = new GoodsReceipt
             {
-                GoodsReceiptId = receipt.Id,
-                PurchaseOrderLineId = poLine.Id,
-                QuantityReceived = toReceive
-            });
+                PurchaseOrderId = request.PurchaseOrderId,
+                ReceivedByUserId = request.ReceivedByUserId,
+                Notes = request.Notes
+            };
+            dbContext.GoodsReceipts.Add(receipt);
 
-            // Stock in the received quantity
-            var item = await dbContext.InventoryItems.FindAsync([poLine.InventoryItemId], cancellationToken)
-                ?? throw new KeyNotFoundException($"Inventory item '{poLine.InventoryItemId}' not found.");
-            item.CurrentStock += toReceive;
-
-            dbContext.StockTransactions.Add(new StockTransaction
+            foreach (var lineReq in request.Lines)
             {
-                ItemId = poLine.InventoryItemId,
-                Type = StockTransactionType.In,
-                Quantity = toReceive,
-                StockAfter = item.CurrentStock,
-                ReferenceType = "PurchaseOrder",
-                ReferenceId = po.Id,
-                Notes = $"Received via {po.OrderNumber}",
-                PerformedByUserId = request.ReceivedByUserId
-            });
-        }
+                if (lineReq.QuantityReceived <= 0) continue;
 
-        // Update PO status
-        var allFullyReceived = po.Lines.All(l => l.QuantityReceived >= l.QuantityOrdered);
-        po.Status = allFullyReceived ? PurchaseOrderStatus.Received : PurchaseOrderStatus.PartiallyReceived;
-        po.UpdatedAtUtc = DateTime.UtcNow;
+                var poLine = po.Lines.FirstOrDefault(l => l.Id == lineReq.PurchaseOrderLineId)
+                    ?? throw new KeyNotFoundException($"Purchase order line '{lineReq.PurchaseOrderLineId}' not found.");
 
-        await dbContext.SaveChangesAsync(cancellationToken);
-        return ToGoodsReceiptResponse(await LoadReceiptAsync(receipt.Id, cancellationToken)!);
+                var remaining = poLine.QuantityOrdered - poLine.QuantityReceived;
+                var toReceive = Math.Min(lineReq.QuantityReceived, remaining);
+                if (toReceive <= 0) continue;
+
+                poLine.QuantityReceived += toReceive;
+
+                dbContext.GoodsReceiptLines.Add(new GoodsReceiptLine
+                {
+                    GoodsReceiptId = receipt.Id,
+                    PurchaseOrderLineId = poLine.Id,
+                    QuantityReceived = toReceive
+                });
+
+                // Stock in the received quantity
+                var item = await dbContext.InventoryItems.FindAsync([poLine.InventoryItemId], ct)
+                    ?? throw new KeyNotFoundException($"Inventory item '{poLine.InventoryItemId}' not found.");
+                item.CurrentStock += toReceive;
+
+                dbContext.StockTransactions.Add(new StockTransaction
+                {
+                    ItemId = poLine.InventoryItemId,
+                    Type = StockTransactionType.In,
+                    Quantity = toReceive,
+                    StockAfter = item.CurrentStock,
+                    ReferenceType = "PurchaseOrder",
+                    ReferenceId = po.Id,
+                    Notes = $"Received via {po.OrderNumber}",
+                    PerformedByUserId = request.ReceivedByUserId
+                });
+            }
+
+            // Update PO status
+            var allFullyReceived = po.Lines.All(l => l.QuantityReceived >= l.QuantityOrdered);
+            po.Status = allFullyReceived ? PurchaseOrderStatus.Received : PurchaseOrderStatus.PartiallyReceived;
+            po.UpdatedAtUtc = DateTime.UtcNow;
+
+            await dbContext.SaveChangesAsync(ct);
+            return receipt.Id;
+        }, cancellationToken);
+        return ToGoodsReceiptResponse(await LoadReceiptAsync(receiptId, cancellationToken)!);
     }
 
     public async Task<IReadOnlyList<GoodsReceiptResponse>> GetReceiptsByPurchaseOrderAsync(Guid purchaseOrderId, CancellationToken cancellationToken = default)

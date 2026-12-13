@@ -2,6 +2,8 @@ using System;
 using System.Linq;
 using System.Threading.RateLimiting;
 using HospitalMS.Business;
+using HospitalMS.Business.Services;
+using HospitalMS.Common.Auth;
 using HospitalMS.Common.Extensions;
 using HospitalMS.Data.Extensions;
 using HospitalMS.ServiceDefaults.Extensions;
@@ -15,6 +17,11 @@ using Microsoft.OpenApi;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+
+// Fail fast rather than start with a signing key anyone who has read the repository knows.
+JwtSecretGuard.EnsureSafe(
+    builder.Configuration[$"{JwtSettings.SectionName}:Secret"],
+    builder.Environment.IsDevelopment());
 
 // One process serves the MVC pages and the REST API (/api/*); both call the same
 // business services in-process.
@@ -161,8 +168,33 @@ app.MapControllerRoute(
 app.MapDefaultHealthChecks();
 
 await app.Services.InitializeHospitalDatabaseAsync();
+await EnsureBootstrapAdminAsync(app);
 
 app.Run();
+
+// Sign-up only creates Patient accounts, so the first Admin comes from configuration
+// (BootstrapAdmin:Username/Email/Password). It is created once, while no Admin exists.
+static async Task EnsureBootstrapAdminAsync(WebApplication app)
+{
+    var section = app.Configuration.GetSection("BootstrapAdmin");
+    var username = section["Username"];
+    var password = section["Password"];
+    if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+    {
+        return;
+    }
+
+    await using var scope = app.Services.CreateAsyncScope();
+    var users = scope.ServiceProvider.GetRequiredService<IUserService>();
+    var created = await users.EnsureAdminExistsAsync(
+        username, section["Email"] ?? $"{username}@localhost", password);
+    if (created)
+    {
+        app.Logger.LogWarning(
+            "Created bootstrap Admin account '{Username}'. Create named Admin accounts, then " +
+            "deactivate this one and remove the BootstrapAdmin settings.", username);
+    }
+}
 
 static bool HasHttpsEndpoint(IConfiguration configuration)
 {

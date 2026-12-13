@@ -1,5 +1,6 @@
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
+using HospitalMS.Common.Constants;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -10,14 +11,26 @@ namespace HospitalMS.Web.Controllers.Api;
 [EnableRateLimiting("auth")]
 public sealed class AuthApiController(IUserService userService) : ControllerBase
 {
+    /// <summary>
+    /// Anyone may sign up as a Patient (the default when no role is given). Any other role
+    /// needs an Admin's bearer token.
+    /// </summary>
     [HttpPost("register")]
     public async Task<IActionResult> Register(
         [FromBody] RegisterRequest request,
         CancellationToken cancellationToken)
     {
+        var role = string.IsNullOrWhiteSpace(request.Role) ? UserRoles.Patient : request.Role;
+        if (!string.Equals(role, UserRoles.Patient, StringComparison.OrdinalIgnoreCase)
+            && !User.IsInRole(UserRoles.Admin))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new { error = "Only an Admin can create staff accounts. Sign-up creates Patient accounts." });
+        }
+
         try
         {
-            var result = await userService.RegisterAsync(request, cancellationToken);
+            var result = await userService.RegisterAsync(request with { Role = role }, cancellationToken);
             return Ok(result);
         }
         catch (InvalidOperationException ex)
