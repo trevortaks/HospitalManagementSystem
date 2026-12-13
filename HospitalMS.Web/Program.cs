@@ -7,6 +7,7 @@ using HospitalMS.Data.Extensions;
 using HospitalMS.ServiceDefaults.Extensions;
 using HospitalMS.Web.Infrastructure;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.OpenApi;
@@ -17,7 +18,18 @@ builder.AddServiceDefaults();
 
 // One process serves the MVC pages and the REST API (/api/*); both call the same
 // business services in-process.
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+{
+    // CSRF protection for the cookie-authenticated pages; see ExemptApiControllersFromAntiforgery.
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    options.Conventions.Add(new ExemptApiControllersFromAntiforgery());
+});
+builder.Services.AddAntiforgery(options =>
+{
+    options.Cookie.Name = ".HospitalMS.Antiforgery";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+});
 builder.Services.AddHospitalDataAccess(builder.Configuration);
 builder.Services.AddHospitalSecurity(builder.Configuration);
 builder.Services.AddHospitalBusinessServices();

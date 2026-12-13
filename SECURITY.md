@@ -25,6 +25,7 @@ Configure JWT settings in `appsettings.json` or environment-specific configurati
 - Decorate controllers or actions with `[RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]`.
 - Permission claims are emitted into JWT tokens automatically from the assigned roles.
 - Web pages sign in with a cookie (`.HospitalMS.Auth`) that carries the same claims as the JWT; the default `HospitalMS` policy scheme uses the JWT for `/api/*` (or any `Authorization: Bearer` request) and the cookie otherwise, so the API never accepts the page cookie.
+- Page form posts (POST/PUT/PATCH/DELETE) must carry an antiforgery token: `AutoValidateAntiforgeryToken` is a global MVC filter, and the form tag helper or `@Html.AntiForgeryToken()` adds the token to forms. Controllers marked `[ApiController]` are exempt (see `HospitalMS.Web/Infrastructure/AntiforgeryConventions.cs`) because they authenticate with a bearer token, which browsers never send automatically.
 - A page the signed-in role may not use redirects back with a "You don't have permission" toast; the API returns 401/403.
 - Authorization policies are registered for each permission and role.
 
