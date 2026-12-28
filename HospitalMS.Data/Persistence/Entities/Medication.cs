@@ -10,6 +10,9 @@ public sealed class Medication
     public string? RouteOfAdministration { get; set; }
     public bool IsControlled { get; set; } = false;
     public bool IsActive { get; set; } = true;
+    /// <summary>The stock it is dispensed from, counted in the same unit as the dispensed quantity. Without it, dispensing leaves stock alone.</summary>
+    public Guid? InventoryItemId { get; set; }
+    public InventoryItem? InventoryItem { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }
 

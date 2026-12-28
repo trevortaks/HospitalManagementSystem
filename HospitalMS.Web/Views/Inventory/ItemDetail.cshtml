@@ -4,7 +4,7 @@
     Layout = "_Layout";
     ViewData["ActivePage"] = "Inventory";
     var txs = (IReadOnlyList<StockTransactionResponse>)ViewBag.Transactions;
-    var staff = (IReadOnlyList<StaffMember>)ViewBag.Staff;
+    var stock = (StockLevel)ViewBag.Stock;
 }
 
 <div class="mb-3">
@@ -78,6 +78,7 @@
                             <th>Type</th>
                             <th>Qty</th>
                             <th>Stock After</th>
+                            <th>Batch</th>
                             <th>Ref</th>
                             <th>Notes</th>
                             <th>By</th>
@@ -87,6 +88,8 @@
                     <tbody>
                         @foreach (var tx in txs)
                         {
+                            // Out and Waste are stored as positive amounts.
+                            var change = tx.Type is "Out" or "Waste" ? -tx.Quantity : tx.Quantity;
                             var typeClass = tx.Type switch
                             {
                                 "In" or "Return" => "bg-success",
@@ -95,10 +98,9 @@
                             };
                             <tr>
                                 <td><span class="badge @typeClass">@tx.Type</span></td>
-                                <td class="@(tx.Quantity < 0 ? "text-danger" : "text-success")">
-                                    @(tx.Quantity >= 0 ? "+" : "")@tx.Quantity
-                                </td>
+                                <td class="@(change < 0 ? "text-danger" : "text-success")">@change.ToString("+0;-0;0")</td>
                                 <td>@tx.StockAfter</td>
+                                <td>@(tx.BatchNumber ?? "—")</td>
                                 <td class="text-muted">@(tx.ReferenceType ?? "—")</td>
                                 <td class="text-muted">@(tx.Notes ?? "—")</td>
                                 <td>@tx.PerformedByUsername</td>
@@ -112,87 +114,83 @@
     </div>
 
     <div class="col-md-4">
-        <h5 class="fw-semibold mb-3">Stock Actions</h5>
+        @if (stock.Batches.Count > 0)
+        {
+            <h2 class="h5 fw-semibold mb-3">Batches</h2>
+            <ul class="list-group mb-4">
+                @foreach (var b in stock.Batches)
+                {
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>@b.BatchNumber<span class="d-block small @(b.IsExpired ? "text-danger" : "text-muted")">@(b.ExpiryDate is { } d ? $"{(b.IsExpired ? "Expired" : "Expires")} {d:d MMM yyyy}" : "No expiry date")</span></span>
+                        <strong>@b.Quantity</strong>
+                    </li>
+                }
+                @if (stock.Loose > 0)
+                {
+                    <li class="list-group-item d-flex justify-content-between"><span>Without a batch number</span><strong>@stock.Loose</strong></li>
+                }
+            </ul>
+        }
+
+        <h2 class="h5 fw-semibold mb-3">Stock Actions</h2>
 
         @if (Model.IsActive)
         {
-            <div class="card mb-3">
+            <div class="card mb-3" asp-roles="Admin,Pharmacist">
                 <div class="card-header fw-semibold text-success">Stock In</div>
                 <div class="card-body">
-                    <form asp-controller="Inventory" asp-action="StockIn" asp-route-id="@Model.Id" method="post">
-                        <input type="hidden" name="ItemId" value="@Model.Id" />
-                        <div class="mb-2">
-                            <input name="Quantity" type="number" min="1" class="form-control form-control-sm"
-                                   placeholder="Quantity" required />
-                        </div>
-                        <div class="mb-2">
-                            <select name="PerformedByUserId" class="form-select form-select-sm" required>
-                                <option value="">Staff member...</option>
-                                @foreach (var u in staff)
-                                {
-                                    <option value="@u.Id">@u.Name</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="mb-2">
-                            <input name="Notes" class="form-control form-control-sm" placeholder="Notes (optional)" />
-                        </div>
+                    <form asp-action="StockIn" asp-route-id="@Model.Id" method="post">
+                        <input name="quantity" type="number" min="1" class="form-control form-control-sm mb-2" placeholder="Quantity" aria-label="Quantity received" required />
+                        <input name="batchNumber" maxlength="64" class="form-control form-control-sm mb-2" placeholder="Batch number (optional)" aria-label="Batch number" />
+                        <label for="expiryDate" class="form-label small mb-1">Expiry date of the batch</label>
+                        <input id="expiryDate" name="expiryDate" type="date" class="form-control form-control-sm mb-2" />
+                        <input name="notes" maxlength="500" class="form-control form-control-sm mb-2" placeholder="Notes (optional)" aria-label="Notes" />
                         <button type="submit" class="btn btn-success btn-sm w-100">Receive Stock</button>
                     </form>
                 </div>
             </div>
 
-            <div class="card mb-3">
+            <div class="card mb-3" asp-roles="Admin,Pharmacist,Nurse">
                 <div class="card-header fw-semibold text-danger">Stock Out / Issue</div>
                 <div class="card-body">
-                    <form asp-controller="Inventory" asp-action="StockOut" asp-route-id="@Model.Id" method="post">
-                        <input type="hidden" name="ItemId" value="@Model.Id" />
-                        <div class="mb-2">
-                            <input name="Quantity" type="number" min="1" class="form-control form-control-sm"
-                                   placeholder="Quantity" required />
-                        </div>
-                        <div class="mb-2">
-                            <select name="PerformedByUserId" class="form-select form-select-sm" required>
-                                <option value="">Staff member...</option>
-                                @foreach (var u in staff)
-                                {
-                                    <option value="@u.Id">@u.Name</option>
-                                }
+                    <form asp-action="StockOut" asp-route-id="@Model.Id" method="post">
+                        <input name="quantity" type="number" min="1" class="form-control form-control-sm mb-2" placeholder="Quantity" aria-label="Quantity issued" required />
+                        @if (stock.Batches.Count > 0)
+                        {
+                            <select name="batchId" class="form-select form-select-sm mb-2" aria-label="Take from">
+                                <option value="">First to expire</option>
+                                @foreach (var b in stock.Batches) { <option value="@b.Id">Batch @b.BatchNumber@(b.IsExpired ? " (expired: written off)" : "")</option> }
+                                @if (stock.Loose > 0) { <option value="@Guid.Empty">Without a batch number</option> }
                             </select>
-                        </div>
-                        <div class="mb-2">
-                            <input name="Notes" class="form-control form-control-sm" placeholder="Notes (optional)" />
-                        </div>
+                        }
+                        <input name="notes" maxlength="500" class="form-control form-control-sm mb-2" placeholder="Notes (optional)" aria-label="Notes" />
                         <button type="submit" class="btn btn-danger btn-sm w-100">Issue Stock</button>
                     </form>
                 </div>
             </div>
 
-            <div class="card">
-                <div class="card-header fw-semibold text-warning">Stock Adjustment</div>
+            <div class="card" asp-roles="Admin,Pharmacist">
+                <div class="card-header fw-semibold">Stock Count</div>
                 <div class="card-body">
-                    <form asp-controller="Inventory" asp-action="AdjustStock" asp-route-id="@Model.Id" method="post">
-                        <input type="hidden" name="ItemId" value="@Model.Id" />
-                        <div class="mb-2">
-                            <input name="NewQuantity" type="number" min="0" class="form-control form-control-sm"
-                                   placeholder="New stock count" required />
-                        </div>
-                        <div class="mb-2">
-                            <select name="PerformedByUserId" class="form-select form-select-sm" required>
-                                <option value="">Staff member...</option>
-                                @foreach (var u in staff)
-                                {
-                                    <option value="@u.Id">@u.Name</option>
-                                }
+                    <form asp-action="AdjustStock" asp-route-id="@Model.Id" method="post">
+                        <input name="newQuantity" type="number" min="0" class="form-control form-control-sm mb-2" placeholder="Counted quantity" aria-label="Counted quantity" required />
+                        @if (stock.Batches.Count > 0)
+                        {
+                            <select name="batchId" class="form-select form-select-sm mb-2" aria-label="What was counted">
+                                <option value="">All stock of this item</option>
+                                @foreach (var b in stock.Batches) { <option value="@b.Id">Only batch @b.BatchNumber</option> }
                             </select>
-                        </div>
-                        <div class="mb-2">
-                            <input name="Notes" class="form-control form-control-sm" placeholder="Reason for adjustment" />
-                        </div>
+                        }
+                        <input name="notes" maxlength="500" class="form-control form-control-sm mb-2" placeholder="Reason for adjustment" aria-label="Reason for adjustment" />
                         <button type="submit" class="btn btn-warning btn-sm w-100">Apply Adjustment</button>
                     </form>
                 </div>
             </div>
+            <p class="small text-muted mt-2">Recorded under your name.</p>
+        }
+        else
+        {
+            <p class="text-muted">This item is inactive.</p>
         }
     </div>
 </div>

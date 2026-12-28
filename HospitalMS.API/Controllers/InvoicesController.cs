@@ -1,3 +1,4 @@
+using HospitalMS.API.Infrastructure;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
@@ -29,7 +30,7 @@ public sealed class InvoicesController(IBillingService billingService) : Control
     [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager, UserRoles.Receptionist)]
     public async Task<IActionResult> Create([FromBody] CreateInvoiceRequest request, CancellationToken cancellationToken)
     {
-        var invoice = await billingService.CreateInvoiceAsync(request, cancellationToken);
+        var invoice = await billingService.CreateInvoiceAsync(request with { CreatedByUserId = User.GetUserId() }, cancellationToken);
         return CreatedAtAction(nameof(GetById), new { id = invoice.Id }, invoice);
     }
 
@@ -78,11 +79,15 @@ public sealed class InvoicesController(IBillingService billingService) : Control
         catch (InvalidOperationException ex) { return BadRequest(ex.Message); }
     }
 
+    [HttpGet("{id:guid}/payments/{paymentId:guid}/receipt")]
+    public async Task<IActionResult> GetReceipt(Guid id, Guid paymentId, CancellationToken cancellationToken) =>
+        await billingService.GetReceiptAsync(id, paymentId, cancellationToken) is { } receipt ? Ok(receipt) : NotFound();
+
     [HttpPost("{id:guid}/payments")]
     [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager)]
     public async Task<IActionResult> RecordPayment(Guid id, [FromBody] RecordPaymentRequest request, CancellationToken cancellationToken)
     {
-        try { return Ok(await billingService.RecordPaymentAsync(request with { InvoiceId = id }, cancellationToken)); }
+        try { return Ok(await billingService.RecordPaymentAsync(request with { InvoiceId = id, RecordedByUserId = User.GetUserId() }, cancellationToken)); }
         catch (KeyNotFoundException) { return NotFound(); }
         catch (InvalidOperationException ex) { return BadRequest(ex.Message); }
         catch (ArgumentException ex) { return BadRequest(ex.Message); }

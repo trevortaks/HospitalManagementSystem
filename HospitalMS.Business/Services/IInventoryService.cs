@@ -22,4 +22,11 @@ public interface IInventoryService
     Task<StockTransactionResponse> StockInAsync(StockInRequest request, CancellationToken cancellationToken = default);
     Task<StockTransactionResponse> StockOutAsync(StockOutRequest request, CancellationToken cancellationToken = default);
     Task<StockTransactionResponse> AdjustStockAsync(AdjustStockRequest request, CancellationToken cancellationToken = default);
+
+    // Batches and shortages
+    Task<StockLevel?> GetStockLevelAsync(Guid itemId, CancellationToken cancellationToken = default);
+    /// <summary>Batches with stock left that have expired or will within so many days.</summary>
+    Task<IReadOnlyList<StockBatchResponse>> GetExpiringAsync(int days, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<StockShortageResponse>> GetShortagesAsync(bool resolved, CancellationToken cancellationToken = default);
+    Task ResolveShortageAsync(Guid id, ResolveShortageRequest request, Guid userId, CancellationToken cancellationToken = default);
 }

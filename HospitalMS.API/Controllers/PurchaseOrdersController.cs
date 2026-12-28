@@ -1,3 +1,4 @@
+using HospitalMS.API.Infrastructure;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
@@ -30,7 +31,7 @@ public sealed class PurchaseOrdersController(ISupplyChainService supplyChainServ
     {
         try
         {
-            var po = await supplyChainService.CreatePurchaseOrderAsync(request, cancellationToken);
+            var po = await supplyChainService.CreatePurchaseOrderAsync(request with { OrderedByUserId = User.GetUserId() }, cancellationToken);
             return CreatedAtAction(nameof(GetById), new { id = po.Id }, po);
         }
         catch (KeyNotFoundException e) { return NotFound(e.Message); }
@@ -66,8 +67,9 @@ public sealed class PurchaseOrdersController(ISupplyChainService supplyChainServ
     [RoleBasedAuth(UserRoles.Admin, UserRoles.Pharmacist)]
     public async Task<IActionResult> ReceiveGoods(Guid id, [FromBody] ReceiveGoodsRequest request, CancellationToken cancellationToken)
     {
-        try { return Ok(await supplyChainService.ReceiveGoodsAsync(request with { PurchaseOrderId = id }, cancellationToken)); }
+        try { return Ok(await supplyChainService.ReceiveGoodsAsync(request with { PurchaseOrderId = id, ReceivedByUserId = User.GetUserId() }, cancellationToken)); }
         catch (KeyNotFoundException e) { return NotFound(e.Message); }
+        catch (ArgumentException e) { return BadRequest(e.Message); }
         catch (InvalidOperationException e) { return Conflict(e.Message); }
     }
 

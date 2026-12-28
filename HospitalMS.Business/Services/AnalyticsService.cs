@@ -34,7 +34,7 @@ public sealed class AnalyticsService(HospitalDbContext dbContext, HospitalClock 
                           || m.Status == MaintenanceRequestStatus.InProgress, cancellationToken);
 
         var invoices = await dbContext.Invoices
-            .Where(i => i.Status != InvoiceStatus.Paid && i.Status != InvoiceStatus.Voided)
+            .Where(i => i.Status != InvoiceStatus.Paid && i.Status != InvoiceStatus.Voided && i.Status != InvoiceStatus.Draft)
             .Select(i => new { Balance = i.TotalAmount - i.PaidAmount })
             .ToListAsync(cancellationToken);
         var outstanding = invoices.Sum(i => i.Balance > 0 ? i.Balance : 0);
@@ -129,7 +129,7 @@ public sealed class AnalyticsService(HospitalDbContext dbContext, HospitalClock 
             .ToListAsync(cancellationToken);
 
         var invoices = await dbContext.Invoices
-            .Where(i => i.Status != InvoiceStatus.Paid && i.Status != InvoiceStatus.Voided)
+            .Where(i => i.Status != InvoiceStatus.Paid && i.Status != InvoiceStatus.Voided && i.Status != InvoiceStatus.Draft)
             .Select(i => new { Balance = i.TotalAmount - i.PaidAmount })
             .ToListAsync(cancellationToken);
 

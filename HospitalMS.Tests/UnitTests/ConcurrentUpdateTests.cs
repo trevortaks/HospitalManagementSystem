@@ -1,6 +1,7 @@
 using HospitalMS.API.Infrastructure;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
+using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
 using Microsoft.AspNetCore.Http;
@@ -37,7 +38,7 @@ public sealed class ConcurrentUpdateTests
     {
         await using var context = Open(new OtherRequest(times: 1, TakeStock(4)));
 
-        var result = await new InventoryService(context).StockOutAsync(new StockOutRequest(_item.Id, 5, PerformedByUserId: _user.Id));
+        var result = await new InventoryService(context, new HospitalClock()).StockOutAsync(new StockOutRequest(_item.Id, 5, PerformedByUserId: _user.Id));
 
         Assert.Equal(1, result.StockAfter);
         await using var check = Open();
@@ -51,7 +52,7 @@ public sealed class ConcurrentUpdateTests
         await using var context = Open(new OtherRequest(times: 1, TakeStock(8)));
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => new InventoryService(context).StockOutAsync(new StockOutRequest(_item.Id, 5, PerformedByUserId: _user.Id)));
+            () => new InventoryService(context, new HospitalClock()).StockOutAsync(new StockOutRequest(_item.Id, 5, PerformedByUserId: _user.Id)));
 
         await using var check = Open();
         Assert.Equal(2, (await check.InventoryItems.SingleAsync()).CurrentStock);
@@ -64,7 +65,7 @@ public sealed class ConcurrentUpdateTests
         await using var context = Open(new OtherRequest(times: int.MaxValue, () => { }));
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => new InventoryService(context).StockOutAsync(new StockOutRequest(_item.Id, 5, PerformedByUserId: _user.Id)));
+            () => new InventoryService(context, new HospitalClock()).StockOutAsync(new StockOutRequest(_item.Id, 5, PerformedByUserId: _user.Id)));
 
         Assert.Contains("try again", error.Message);
     }

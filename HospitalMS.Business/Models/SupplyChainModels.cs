@@ -56,7 +56,9 @@ public record CreatePurchaseOrderRequest(
 
 public record ReceivePOLineRequest(
     Guid PurchaseOrderLineId,
-    int QuantityReceived);
+    int QuantityReceived,
+    string? BatchNumber = null,
+    DateOnly? ExpiryDate = null);
 
 public record ReceiveGoodsRequest(
     Guid PurchaseOrderId,

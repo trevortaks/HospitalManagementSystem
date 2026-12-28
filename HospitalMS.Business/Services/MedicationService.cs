@@ -9,7 +9,7 @@ public sealed class MedicationService(HospitalDbContext dbContext) : IMedication
 {
     public async Task<IReadOnlyList<MedicationResponse>> GetAllAsync(bool? activeOnly = null, CancellationToken cancellationToken = default)
     {
-        var query = dbContext.Medications.AsNoTracking().AsQueryable();
+        var query = dbContext.Medications.AsNoTracking().Include(m => m.InventoryItem).AsQueryable();
 
         if (activeOnly == true)
             query = query.Where(m => m.IsActive);
@@ -20,7 +20,7 @@ public sealed class MedicationService(HospitalDbContext dbContext) : IMedication
 
     public async Task<MedicationResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var med = await dbContext.Medications.AsNoTracking()
+        var med = await dbContext.Medications.AsNoTracking().Include(m => m.InventoryItem)
             .FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
         return med is null ? null : ToResponse(med);
     }
@@ -56,7 +56,20 @@ public sealed class MedicationService(HospitalDbContext dbContext) : IMedication
         med.IsActive = request.IsActive;
 
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToResponse(med);
+        return await LoadAsync(id, cancellationToken);
+    }
+
+    public async Task<MedicationResponse> LinkStockItemAsync(Guid id, LinkStockItemRequest request, CancellationToken cancellationToken = default)
+    {
+        var med = await dbContext.Medications.FindAsync([id], cancellationToken)
+            ?? throw new KeyNotFoundException($"Medication '{id}' was not found.");
+        if (request.InventoryItemId is { } itemId && itemId != med.InventoryItemId
+            && !await dbContext.InventoryItems.AnyAsync(i => i.Id == itemId && i.IsActive, cancellationToken))
+            throw new ArgumentException("Choose an active stock item.");
+
+        med.InventoryItemId = request.InventoryItemId;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return await LoadAsync(id, cancellationToken);
     }
 
     public async Task<MedicationResponse> ToggleActiveAsync(Guid id, CancellationToken cancellationToken = default)
@@ -66,10 +79,14 @@ public sealed class MedicationService(HospitalDbContext dbContext) : IMedication
 
         med.IsActive = !med.IsActive;
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToResponse(med);
+        return await LoadAsync(id, cancellationToken);
     }
+
+    private async Task<MedicationResponse> LoadAsync(Guid id, CancellationToken cancellationToken) =>
+        await GetByIdAsync(id, cancellationToken) ?? throw new KeyNotFoundException($"Medication '{id}' was not found.");
 
     private static MedicationResponse ToResponse(Medication m) => new(
         m.Id, m.GenericName, m.BrandName, m.Form, m.Strength,
-        m.RouteOfAdministration, m.IsControlled, m.IsActive, m.CreatedAtUtc);
+        m.RouteOfAdministration, m.IsControlled, m.IsActive, m.CreatedAtUtc,
+        m.InventoryItemId, m.InventoryItem?.Name, m.InventoryItem?.Unit);
 }

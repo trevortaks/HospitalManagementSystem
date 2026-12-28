@@ -1,0 +1,108 @@
+@model DispensePage
+@{
+    ViewData["Title"] = "Dispense";
+    ViewData["ActivePage"] = "Prescriptions";
+    var rx = Model.Info.Prescription;
+    var stock = Model.Info.Stock;
+}
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-action="Index" class="pf-breadcrumb-link">Prescriptions</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <a asp-action="Queue" class="pf-breadcrumb-link">Dispense Queue</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="pf-breadcrumb-current">Dispense</span>
+        </div>
+        <h1 class="page-header-title">Dispense @rx.MedicationGenericName</h1>
+        <div class="page-header-subtitle">@rx.PatientName · @rx.PatientMrn</div>
+    </div>
+    <a asp-action="Queue" class="pf-back-btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg> Queue</a>
+</div>
+
+<div class="row g-4 align-items-start">
+    <div class="col-lg-7">
+        @if (rx.Status != "Active")
+        {
+            <div class="dash-card"><div class="dash-card-note">This prescription is @rx.Status.ToLowerInvariant()@(rx.DispensedAtUtc is { } at ? $" ({rx.QuantityDispensed}, by {rx.DispensedByName} on {Clock.ToLocal(at):d MMM yyyy, HH:mm})" : ""). There is nothing to dispense.</div></div>
+        }
+        else
+        {
+            <form asp-action="Dispense" asp-route-id="@rx.Id" method="post" class="dash-card">
+                <div class="dash-card-header"><h2 class="dash-card-title">Dispense</h2></div>
+                <div class="pf-body">
+                    @if (Model.Error is not null)
+                    {
+                        <div class="alert alert-danger" role="alert">@Model.Error</div>
+                    }
+                    <div class="pf-field mb-4">
+                        <label for="quantityDispensed" class="pf-label">Quantity@(stock is null ? "" : $" ({stock.Unit})") <span class="pf-required">*</span></label>
+                        <input type="number" id="quantityDispensed" name="quantityDispensed" class="pf-input" min="1" required value="@Model.Quantity" autofocus="@(Model.Error is null)" />
+                    </div>
+                    @if (stock is not null)
+                    {
+                        if (stock.Batches.Count > 0)
+                        {
+                            <div class="pf-field mb-4">
+                                <label for="batchId" class="pf-label">Take from</label>
+                                <select id="batchId" name="batchId" class="pf-input" aria-describedby="batchHint">
+                                    <option value="">First to expire</option>
+                                    @foreach (var b in stock.Batches.Where(b => !b.IsExpired))
+                                    {
+                                        <option value="@b.Id" selected="@(b.Id == Model.BatchId)">Batch @b.BatchNumber · @b.Quantity left@(b.ExpiryDate is { } d ? $" · expires {d:d MMM yyyy}" : "")</option>
+                                    }
+                                    @if (stock.Loose > 0)
+                                    {
+                                        <option value="@Guid.Empty" selected="@(Model.BatchId == Guid.Empty)">Stock without a batch number · @stock.Loose left</option>
+                                    }
+                                </select>
+                                <span class="pf-hint" id="batchHint">Choose the batch that is really handed out, so that it can be traced.</span>
+                            </div>
+                        }
+                        <div class="pf-field">
+                            <label for="shortageReason" class="pf-label">Reason, if there is less in the records</label>
+                            <input id="shortageReason" name="shortageReason" class="pf-input" maxlength="500" value="@Model.ShortageReason" aria-describedby="reasonHint" autofocus="@(Model.Error is not null)" />
+                            <span class="pf-hint" id="reasonHint">Needed only for more than @stock.Available @stock.Unit. The difference is then listed under Stock to Check.</span>
+                        </div>
+                    }
+                </div>
+                <div class="pf-footer">
+                    <span class="pf-hint me-auto">Recorded as dispensed by you (@Context.Session.GetString("username")).</span>
+                    <a asp-action="Queue" class="pf-btn-cancel">Cancel</a>
+                    <button type="submit" class="btn-primary-dash">Dispense</button>
+                </div>
+            </form>
+        }
+    </div>
+    <div class="col-lg-5">
+        <div class="dash-card">
+            <div class="dash-card-header"><h2 class="dash-card-title">Prescription</h2></div>
+            <div class="pf-body">
+                <dl class="row mb-0">
+                    <dt class="col-5">Medication</dt>
+                    <dd class="col-7">@rx.MedicationGenericName @rx.Strength (@rx.MedicationForm)@if (rx.IsControlled) { <span class="appt-status-badge badge-controlled">Controlled</span> }</dd>
+                    <dt class="col-5">Dose</dt><dd class="col-7">@rx.Dose, @rx.Frequency</dd>
+                    <dt class="col-5">Duration</dt><dd class="col-7">@(rx.DurationDays is { } days ? $"{days} days" : "—")</dd>
+                    <dt class="col-5">Instructions</dt><dd class="col-7">@(rx.Instructions ?? "—")</dd>
+                    <dt class="col-5">Prescribed</dt><dd class="col-7">@rx.PrescribedByName, @Clock.ToLocal(rx.PrescribedAtUtc).ToString("d MMM yyyy, HH:mm")</dd>
+                    <dt class="col-5">Stock</dt>
+                    <dd class="col-7">
+                        @if (stock is null)
+                        {
+                            <text>Not linked to stock, so nothing is deducted. <a asp-controller="Medications" asp-action="Stock" asp-route-id="@rx.MedicationId">Choose the stock item</a></text>
+                        }
+                        else
+                        {
+                            <strong>@stock.Available @stock.Unit</strong> <text>of</text> <a asp-controller="Inventory" asp-action="ItemDetail" asp-route-id="@stock.ItemId">@stock.ItemName</a>
+                            if (stock.Batches.Where(b => b.IsExpired).Sum(b => b.Quantity) is > 0 and var expired)
+                            {
+                                <div class="text-danger">@expired more have expired and cannot be used.</div>
+                            }
+                        }
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>

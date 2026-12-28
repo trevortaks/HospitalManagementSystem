@@ -1,3 +1,4 @@
+using HospitalMS.API.Infrastructure;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
@@ -9,6 +10,7 @@ namespace HospitalMS.API.Controllers;
 [ApiController]
 [Route("api/inventory/items")]
 [RoleBasedAuth(UserRoles.Admin, UserRoles.Pharmacist, UserRoles.Nurse, UserRoles.AccountsManager)]
+[RuleErrors]
 public sealed class InventoryItemsController(IInventoryService inventoryService) : ControllerBase
 {
     [HttpGet]
@@ -60,31 +62,24 @@ public sealed class InventoryItemsController(IInventoryService inventoryService)
         return Ok(txs);
     }
 
+    [HttpGet("{id:guid}/stock")]
+    public async Task<IActionResult> GetStockLevel(Guid id, CancellationToken cancellationToken) =>
+        await inventoryService.GetStockLevelAsync(id, cancellationToken) is { } level ? Ok(level) : NotFound();
+
+    // Stock movements are signed by whoever is signed in, whatever the request says.
+
     [HttpPost("stock-in")]
     [RoleBasedAuth(UserRoles.Admin, UserRoles.Pharmacist)]
-    public async Task<IActionResult> StockIn([FromBody] StockInRequest request, CancellationToken cancellationToken)
-    {
-        try { return Ok(await inventoryService.StockInAsync(request, cancellationToken)); }
-        catch (KeyNotFoundException e) { return NotFound(e.Message); }
-        catch (ArgumentException e) { return BadRequest(e.Message); }
-    }
+    public async Task<IActionResult> StockIn([FromBody] StockInRequest request, CancellationToken cancellationToken) =>
+        Ok(await inventoryService.StockInAsync(request with { PerformedByUserId = User.GetUserId() }, cancellationToken));
 
     [HttpPost("stock-out")]
     [RoleBasedAuth(UserRoles.Admin, UserRoles.Pharmacist, UserRoles.Nurse)]
-    public async Task<IActionResult> StockOut([FromBody] StockOutRequest request, CancellationToken cancellationToken)
-    {
-        try { return Ok(await inventoryService.StockOutAsync(request, cancellationToken)); }
-        catch (KeyNotFoundException e) { return NotFound(e.Message); }
-        catch (InvalidOperationException e) { return Conflict(e.Message); }
-        catch (ArgumentException e) { return BadRequest(e.Message); }
-    }
+    public async Task<IActionResult> StockOut([FromBody] StockOutRequest request, CancellationToken cancellationToken) =>
+        Ok(await inventoryService.StockOutAsync(request with { PerformedByUserId = User.GetUserId() }, cancellationToken));
 
     [HttpPost("adjust")]
     [RoleBasedAuth(UserRoles.Admin, UserRoles.Pharmacist)]
-    public async Task<IActionResult> Adjust([FromBody] AdjustStockRequest request, CancellationToken cancellationToken)
-    {
-        try { return Ok(await inventoryService.AdjustStockAsync(request, cancellationToken)); }
-        catch (KeyNotFoundException e) { return NotFound(e.Message); }
-        catch (ArgumentException e) { return BadRequest(e.Message); }
-    }
+    public async Task<IActionResult> Adjust([FromBody] AdjustStockRequest request, CancellationToken cancellationToken) =>
+        Ok(await inventoryService.AdjustStockAsync(request with { PerformedByUserId = User.GetUserId() }, cancellationToken));
 }

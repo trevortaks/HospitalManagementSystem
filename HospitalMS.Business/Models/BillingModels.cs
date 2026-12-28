@@ -28,7 +28,8 @@ public sealed record InvoiceLineItemResponse(
     string Description,
     int Quantity,
     decimal UnitPrice,
-    decimal TotalPrice);
+    decimal TotalPrice,
+    bool IsAutomatic = false);
 
 public sealed record AddLineItemRequest(
     Guid ChargeItemId,
@@ -43,6 +44,12 @@ public sealed record PaymentResponse(
     string? Notes,
     string RecordedByName,
     DateTime PaidAtUtc);
+
+/// <summary>What a patient gets for one payment. It says what was still owed right after it, whatever was paid later.</summary>
+public sealed record PaymentReceipt(
+    string ReceiptNumber, Guid InvoiceId, string InvoiceNumber, string PatientName, string PatientMrn,
+    decimal Amount, string Method, string? ReferenceNumber, string ReceivedByName, DateTime PaidAtUtc,
+    decimal InvoiceTotal, decimal PaidBefore, decimal BalanceAfter, bool InvoiceVoided);
 
 public sealed record RecordPaymentRequest(
     Guid InvoiceId,

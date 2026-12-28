@@ -102,7 +102,7 @@
                 </svg>
             </div>
             <div class="stat-body">
-                <div class="stat-value">@(Model.Summary?.OutstandingInvoiceBalance.ToString("C0") ?? "$0")</div>
+                <div class="stat-value">@(Model.Summary?.OutstandingInvoiceBalance.ToString("N0") ?? "0")</div>
                 <div class="stat-label">Outstanding Balance</div>
                 @if (Model.Summary is not null && Model.Summary.LowStockItemCount > 0)
                 {

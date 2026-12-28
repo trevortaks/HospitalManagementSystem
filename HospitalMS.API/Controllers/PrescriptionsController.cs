@@ -10,6 +10,7 @@ namespace HospitalMS.API.Controllers;
 [ApiController]
 [Route("api/prescriptions")]
 [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Pharmacist)]
+[RuleErrors]
 public sealed class PrescriptionsController(IPrescriptionService prescriptionService) : ControllerBase
 {
     [HttpGet]
@@ -39,25 +40,15 @@ public sealed class PrescriptionsController(IPrescriptionService prescriptionSer
         return CreatedAtAction(nameof(GetById), new { id = prescription.Id }, prescription);
     }
 
+    [HttpGet("{id:guid}/dispensing")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Pharmacist)]
+    public async Task<IActionResult> GetDispensing(Guid id, CancellationToken cancellationToken) =>
+        await prescriptionService.GetDispensingAsync(id, cancellationToken) is { } info ? Ok(info) : NotFound();
+
     [HttpPatch("{id:guid}/dispense")]
     [RoleBasedAuth(UserRoles.Admin, UserRoles.Pharmacist)]
-    public async Task<IActionResult> Dispense(Guid id, [FromBody] DispensePrescriptionRequest request, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var prescription = await prescriptionService.DispenseAsync(
-                id, request with { DispensedByUserId = User.GetUserId() }, cancellationToken);
-            return Ok(prescription);
-        }
-        catch (KeyNotFoundException)
-        {
-            return NotFound();
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Conflict(new { message = ex.Message });
-        }
-    }
+    public async Task<IActionResult> Dispense(Guid id, [FromBody] DispensePrescriptionRequest request, CancellationToken cancellationToken) =>
+        Ok(await prescriptionService.DispenseAsync(id, request with { DispensedByUserId = User.GetUserId() }, cancellationToken));
 
     [HttpPatch("{id:guid}/cancel")]
     [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]

@@ -1,11 +1,12 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace HospitalMS.Business.Services;
 
-public sealed class InventoryService(HospitalDbContext dbContext) : IInventoryService
+public sealed class InventoryService(HospitalDbContext dbContext, HospitalClock clock) : IInventoryService
 {
     // ── Categories ───────────────────────────────────────────────────────────
 
@@ -114,6 +115,7 @@ public sealed class InventoryService(HospitalDbContext dbContext) : IInventorySe
     {
         var txs = await dbContext.StockTransactions.AsNoTracking()
             .Include(t => t.Item)
+            .Include(t => t.Batch)
             .Include(t => t.PerformedByUser)
             .Where(t => t.ItemId == itemId)
             .OrderByDescending(t => t.TransactedAtUtc)
@@ -124,73 +126,64 @@ public sealed class InventoryService(HospitalDbContext dbContext) : IInventorySe
     public async Task<StockTransactionResponse> StockInAsync(StockInRequest request, CancellationToken cancellationToken = default)
     {
         if (request.Quantity <= 0) throw new ArgumentException("Quantity must be greater than zero.");
-        var txId = await dbContext.SaveWithRetryAsync(async ct =>
+        return await ChangeAsync(request.ItemId, (item, ct) => dbContext.AddStockAsync(item, new StockTransaction
         {
-            var item = await dbContext.InventoryItems.FindAsync([request.ItemId], ct)
-                ?? throw new KeyNotFoundException($"Item '{request.ItemId}' not found.");
-
-            item.CurrentStock += request.Quantity;
-            var tx = new StockTransaction
-            {
-                ItemId = request.ItemId,
-                Type = StockTransactionType.In,
-                Quantity = request.Quantity,
-                StockAfter = item.CurrentStock,
-                ReferenceType = request.ReferenceType,
-                ReferenceId = request.ReferenceId,
-                Notes = request.Notes,
-                PerformedByUserId = request.PerformedByUserId
-            };
-            dbContext.StockTransactions.Add(tx);
-            await dbContext.SaveChangesAsync(ct);
-            return tx.Id;
-        }, cancellationToken);
-        return ToTransactionResponse(await LoadTransactionAsync(txId, cancellationToken)!);
+            ItemId = item.Id,
+            Type = StockTransactionType.In,
+            Quantity = request.Quantity,
+            ReferenceType = request.ReferenceType,
+            ReferenceId = request.ReferenceId,
+            Notes = request.Notes,
+            PerformedByUserId = request.PerformedByUserId
+        }, request.BatchNumber, request.ExpiryDate, ct), cancellationToken);
     }
 
     public async Task<StockTransactionResponse> StockOutAsync(StockOutRequest request, CancellationToken cancellationToken = default)
     {
         if (request.Quantity <= 0) throw new ArgumentException("Quantity must be greater than zero.");
-        var txId = await dbContext.SaveWithRetryAsync(async ct =>
+        return await ChangeAsync(request.ItemId, async (item, ct) =>
         {
-            var item = await dbContext.InventoryItems.FindAsync([request.ItemId], ct)
-                ?? throw new KeyNotFoundException($"Item '{request.ItemId}' not found.");
-
-            if (item.CurrentStock < request.Quantity)
-                throw new InvalidOperationException($"Insufficient stock. Available: {item.CurrentStock}, requested: {request.Quantity}.");
-
-            item.CurrentStock -= request.Quantity;
-            var tx = new StockTransaction
-            {
-                ItemId = request.ItemId,
-                Type = StockTransactionType.Out,
-                Quantity = request.Quantity,
-                StockAfter = item.CurrentStock,
-                ReferenceType = request.ReferenceType,
-                ReferenceId = request.ReferenceId,
-                Notes = request.Notes,
-                PerformedByUserId = request.PerformedByUserId
-            };
-            dbContext.StockTransactions.Add(tx);
-            await dbContext.SaveChangesAsync(ct);
-            return tx.Id;
+            var (transactions, _) = await dbContext.TakeStockAsync(
+                item, request.Quantity, request.BatchId, clock.Today, allowShort: false, () => new StockTransaction
+                {
+                    ItemId = item.Id,
+                    Type = StockTransactionType.Out,
+                    ReferenceType = request.ReferenceType,
+                    ReferenceId = request.ReferenceId,
+                    Notes = request.Notes,
+                    PerformedByUserId = request.PerformedByUserId
+                }, ct);
+            return transactions[^1];
         }, cancellationToken);
-        return ToTransactionResponse(await LoadTransactionAsync(txId, cancellationToken)!);
     }
 
     public async Task<StockTransactionResponse> AdjustStockAsync(AdjustStockRequest request, CancellationToken cancellationToken = default)
     {
         if (request.NewQuantity < 0) throw new ArgumentException("Stock quantity cannot be negative.");
-        var txId = await dbContext.SaveWithRetryAsync(async ct =>
+        return await ChangeAsync(request.ItemId, async (item, ct) =>
         {
-            var item = await dbContext.InventoryItems.FindAsync([request.ItemId], ct)
-                ?? throw new KeyNotFoundException($"Item '{request.ItemId}' not found.");
+            int delta;
+            if (request.BatchId is { } batchId)
+            {
+                var batch = await dbContext.StockBatches.FirstOrDefaultAsync(b => b.Id == batchId && b.ItemId == item.Id, ct)
+                    ?? throw new ArgumentException("Choose a batch of this item.");
+                delta = request.NewQuantity - batch.Quantity;
+                batch.Quantity = request.NewQuantity;
+            }
+            else
+            {
+                var inBatches = await dbContext.StockBatches.Where(b => b.ItemId == item.Id).SumAsync(b => b.Quantity, ct);
+                if (request.NewQuantity < inBatches)
+                    throw new InvalidOperationException($"The batches of this item add up to {inBatches}. Correct the batches first.");
+                delta = request.NewQuantity - item.CurrentStock;
+                await SettleShortagesAsync(item.Id, string.IsNullOrWhiteSpace(request.Notes) ? $"Stock counted: {request.NewQuantity}" : request.Notes, request.PerformedByUserId, ct);
+            }
 
-            var delta = request.NewQuantity - item.CurrentStock;
-            item.CurrentStock = request.NewQuantity;
+            item.CurrentStock += delta;
             var tx = new StockTransaction
             {
-                ItemId = request.ItemId,
+                ItemId = item.Id,
+                BatchId = request.BatchId,
                 Type = StockTransactionType.Adjustment,
                 Quantity = delta,
                 StockAfter = item.CurrentStock,
@@ -198,11 +191,91 @@ public sealed class InventoryService(HospitalDbContext dbContext) : IInventorySe
                 PerformedByUserId = request.PerformedByUserId
             };
             dbContext.StockTransactions.Add(tx);
+            return tx;
+        }, cancellationToken);
+    }
+
+    /// <summary>One change to the stock of an item. Changes to the same item take turns, and it is saved with its history or not at all.</summary>
+    private async Task<StockTransactionResponse> ChangeAsync(
+        Guid itemId, Func<InventoryItem, CancellationToken, Task<StockTransaction>> change, CancellationToken cancellationToken)
+    {
+        var id = await dbContext.SaveWithRetryAsync(async ct =>
+        {
+            await using var transaction = await dbContext.BeginLockedAsync([StockLedger.Key(itemId)], ct);
+            var item = await dbContext.InventoryItems.FindAsync([itemId], ct)
+                ?? throw new KeyNotFoundException($"Item '{itemId}' not found.");
+            var tx = await change(item, ct);
             await dbContext.SaveChangesAsync(ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
             return tx.Id;
         }, cancellationToken);
-        return ToTransactionResponse(await LoadTransactionAsync(txId, cancellationToken)!);
+        return ToTransactionResponse((await LoadTransactionAsync(id, cancellationToken))!);
     }
+
+    /// <summary>Counting an item makes its stock right again, whatever was missing before.</summary>
+    private async Task SettleShortagesAsync(Guid itemId, string resolution, Guid userId, CancellationToken cancellationToken)
+    {
+        var open = await dbContext.StockShortages.Where(s => s.ItemId == itemId && s.ResolvedAtUtc == null).ToListAsync(cancellationToken);
+        foreach (var shortage in open)
+            (shortage.ResolvedAtUtc, shortage.ResolvedByUserId, shortage.Resolution) = (clock.UtcNow, userId, resolution);
+    }
+
+    // ── Batches and shortages ────────────────────────────────────────────────
+
+    public async Task<StockLevel?> GetStockLevelAsync(Guid itemId, CancellationToken cancellationToken = default)
+    {
+        var item = await dbContext.InventoryItems.AsNoTracking().FirstOrDefaultAsync(i => i.Id == itemId, cancellationToken);
+        return item is null ? null : await dbContext.GetStockLevelAsync(item, clock.Today, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<StockBatchResponse>> GetExpiringAsync(int days, CancellationToken cancellationToken = default)
+    {
+        var today = clock.Today;
+        var until = today.AddDays(Math.Clamp(days, 0, 3650));
+        return await dbContext.StockBatches.AsNoTracking()
+            .Where(b => b.Quantity > 0 && b.ExpiryDate <= until)
+            .OrderBy(b => b.ExpiryDate).ThenBy(b => b.Item.Name)
+            .Take(MaxRows)
+            .Select(b => new StockBatchResponse(
+                b.Id, b.ItemId, b.Item.Code, b.Item.Name, b.Item.Unit, b.BatchNumber, b.ExpiryDate, b.Quantity, b.ExpiryDate < today))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<StockShortageResponse>> GetShortagesAsync(bool resolved, CancellationToken cancellationToken = default)
+    {
+        var query = dbContext.StockShortages.AsNoTracking()
+            .Include(s => s.Item).Include(s => s.CreatedByUser).Include(s => s.ResolvedByUser).AsQueryable();
+        query = resolved
+            ? query.Where(s => s.ResolvedAtUtc != null).OrderByDescending(s => s.ResolvedAtUtc)
+            : query.Where(s => s.ResolvedAtUtc == null).OrderBy(s => s.CreatedAtUtc);
+        return [.. (await query.Take(MaxRows).ToListAsync(cancellationToken)).Select(s => new StockShortageResponse(
+            s.Id, s.ItemId, s.Item.Code, s.Item.Name, s.Item.Unit, s.Item.CurrentStock, s.Quantity, s.Reason,
+            s.CreatedAtUtc, PersonName.Of(s.CreatedByUser), s.ResolvedAtUtc,
+            s.ResolvedByUser is null ? null : PersonName.Of(s.ResolvedByUser), s.Resolution))];
+    }
+
+    public async Task ResolveShortageAsync(Guid id, ResolveShortageRequest request, Guid userId, CancellationToken cancellationToken = default)
+    {
+        var resolution = request.Resolution?.Trim();
+        if (resolution?.Length > 500) throw new ArgumentException("The explanation is too long (500 characters at most).");
+        if (string.IsNullOrEmpty(resolution)) throw new ArgumentException("Explain what was wrong or what was corrected.");
+
+        var shortage = await dbContext.StockShortages.FindAsync([id], cancellationToken)
+            ?? throw new KeyNotFoundException($"Shortage '{id}' not found.");
+        if (shortage.ResolvedAtUtc is not null)
+            throw new InvalidOperationException("Someone else has already settled this shortage.");
+
+        if (request.CountedStock is { } counted)
+        {
+            // The count settles every open shortage of the item, this one included.
+            await AdjustStockAsync(new AdjustStockRequest(shortage.ItemId, counted, userId, resolution), cancellationToken);
+            return;
+        }
+        (shortage.ResolvedAtUtc, shortage.ResolvedByUserId, shortage.Resolution) = (clock.UtcNow, userId, resolution);
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private const int MaxRows = 500;
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -219,6 +292,7 @@ public sealed class InventoryService(HospitalDbContext dbContext) : IInventorySe
     private async Task<StockTransaction?> LoadTransactionAsync(Guid id, CancellationToken ct) =>
         await dbContext.StockTransactions.AsNoTracking()
             .Include(t => t.Item)
+            .Include(t => t.Batch)
             .Include(t => t.PerformedByUser)
             .FirstOrDefaultAsync(t => t.Id == id, ct);
 
@@ -232,5 +306,5 @@ public sealed class InventoryService(HospitalDbContext dbContext) : IInventorySe
 
     private static StockTransactionResponse ToTransactionResponse(StockTransaction t) =>
         new(t.Id, t.ItemId, t.Item.Code, t.Item.Name, t.Type, t.Quantity, t.StockAfter,
-            t.ReferenceType, t.ReferenceId, t.Notes, t.PerformedByUser.Username, t.TransactedAtUtc);
+            t.ReferenceType, t.ReferenceId, t.Notes, t.PerformedByUser.Username, t.TransactedAtUtc, t.Batch?.BatchNumber);
 }

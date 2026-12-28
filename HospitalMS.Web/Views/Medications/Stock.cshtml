@@ -1,0 +1,51 @@
+@model MedicationStockPage
+@{
+    ViewData["Title"] = "Stock Item";
+    ViewData["ActivePage"] = "Medications";
+    var m = Model.Medication;
+}
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-action="Index" class="pf-breadcrumb-link">Medications</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="pf-breadcrumb-current">Stock Item</span>
+        </div>
+        <h1 class="page-header-title">@m.GenericName @m.Strength</h1>
+        <div class="page-header-subtitle">@m.Form@(m.BrandName is null ? "" : $" · {m.BrandName}")</div>
+    </div>
+    <a asp-action="Index" class="pf-back-btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg> Medications</a>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <form asp-action="Stock" asp-route-id="@m.Id" method="post" class="dash-card">
+            <div class="dash-card-header"><h2 class="dash-card-title">Take from stock when dispensing</h2></div>
+            <div class="pf-body">
+                @if (Model.Items.Count == 0)
+                {
+                    <div class="dash-card-note">There are no stock items yet. <a asp-controller="Inventory" asp-action="CreateItem">Add one</a></div>
+                }
+                else
+                {
+                    <div class="pf-field">
+                        <label for="inventoryItemId" class="pf-label">Stock item</label>
+                        <select id="inventoryItemId" name="inventoryItemId" class="pf-input" aria-describedby="itemHint">
+                            <option value="">None: dispensing leaves stock alone</option>
+                            @foreach (var i in Model.Items)
+                            {
+                                <option value="@i.Id" selected="@(i.Id == m.InventoryItemId)">@i.Name (@i.Code) · counted in @i.Unit · @i.CurrentStock in stock</option>
+                            }
+                        </select>
+                        <span class="pf-hint" id="itemHint">The item must be counted in what you hand out. Dispensing 30 takes 30 off its stock, so an item counted in boxes does not fit tablets.</span>
+                    </div>
+                }
+            </div>
+            <div class="pf-footer">
+                <a asp-action="Index" class="pf-btn-cancel">Cancel</a>
+                <button type="submit" class="btn-primary-dash">Save</button>
+            </div>
+        </form>
+    </div>
+</div>

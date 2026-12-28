@@ -1,6 +1,9 @@
+using System.Net;
 using HospitalMS.Business.Models;
 using HospitalMS.Common.Constants;
+using HospitalMS.Data.Persistence.Entities;
 using HospitalMS.Web.Filters;
+using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers;
@@ -46,8 +49,6 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
         var chargeItems = await GetIfAllowedAsync<IReadOnlyList<ChargeItemResponse>>(
             client, "/api/charge-items?activeOnly=true", cancellationToken) ?? [];
 
-        var accountsStaff = await GetStaffAsync(client, cancellationToken, "AccountsManager", "Admin");
-
         var claimsResponse = await client.GetAsync($"/api/insurance/claims/{id}", cancellationToken);
         IReadOnlyList<InsuranceClaimResponse> claims = [];
         if (claimsResponse.IsSuccessStatusCode)
@@ -63,7 +64,6 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
         }
 
         ViewBag.ChargeItems = chargeItems;
-        ViewBag.AccountsStaff = accountsStaff;
         ViewBag.Claims = claims;
         ViewBag.Policies = policies;
         // Claims endpoints are restricted to these roles; a 403 on the lookups above means the same.
@@ -73,20 +73,74 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
         return View(invoice);
     }
 
-    /// <summary>Finished visits without an invoice. Making one stays a decision of the accounts staff.</summary>
+    /// <summary>Finished visits without an invoice, and automatic charges that need a decision of the accounts staff.</summary>
     [HttpGet("unbilled")]
     [RequireSession(UserRoles.Admin, UserRoles.AccountsManager)]
-    public async Task<IActionResult> Unbilled(CancellationToken cancellationToken) =>
-        View(await Api().GetFromJsonAsync<IReadOnlyList<UnbilledVisit>>("/api/visits/unbilled", cancellationToken) ?? []);
+    public async Task<IActionResult> Unbilled(CancellationToken cancellationToken)
+    {
+        var client = Api();
+        var visits = client.GetFromJsonAsync<IReadOnlyList<UnbilledVisit>>("/api/visits/unbilled", cancellationToken);
+        var charges = client.GetFromJsonAsync<IReadOnlyList<OpenChargeResponse>>("/api/automatic-charges/open", cancellationToken);
+        return View(new ToInvoicePage(await visits ?? [], await charges ?? []));
+    }
+
+    [HttpPost("charges/{id:guid}/bill")]
+    [RequireSession(UserRoles.Admin, UserRoles.AccountsManager)]
+    public Task<IActionResult> BillCharge(Guid id, CancellationToken cancellationToken) => DecideChargeAsync(id, "bill", "Added to the draft invoice of the visit.", cancellationToken);
+
+    [HttpPost("charges/{id:guid}/dismiss")]
+    [RequireSession(UserRoles.Admin, UserRoles.AccountsManager)]
+    public Task<IActionResult> DismissCharge(Guid id, CancellationToken cancellationToken) => DecideChargeAsync(id, "dismiss", "Taken off the list.", cancellationToken);
+
+    private async Task<IActionResult> DecideChargeAsync(Guid id, string action, string done, CancellationToken cancellationToken)
+    {
+        using var response = await Api().PostAsync($"/api/automatic-charges/open/{id}/{action}", null, cancellationToken);
+        if (response.IsSuccessStatusCode) TempData["SuccessMessage"] = done;
+        else TempData["Error"] = await ApiErrorAsync(response, "The charge could not be changed.", cancellationToken);
+        return RedirectToAction(nameof(Unbilled));
+    }
+
+    // ── Automatic charges ────────────────────────────────────────────────────
+
+    [HttpGet("automatic-charges")]
+    [RequireSession(UserRoles.Admin, UserRoles.AccountsManager)]
+    public async Task<IActionResult> AutomaticCharges([FromQuery] string source = ChargeSource.Consultation, [FromQuery] string? text = null, [FromQuery] int page = 1, CancellationToken cancellationToken = default)
+    {
+        if (!ChargeSource.All.Contains(source)) return NotFound();
+        var client = Api();
+        var prices = client.GetFromJsonAsync<PagedResult<AutomaticPriceRow>>(
+            $"/api/automatic-charges/prices/{source}{BuildQueryString(("text", text), ("page", page.ToString()))}", cancellationToken);
+        var items = client.GetFromJsonAsync<IReadOnlyList<ChargeItemResponse>>("/api/charge-items?activeOnly=true", cancellationToken);
+        return View(new AutomaticPricesPage(source, text, (await prices)!, await items ?? []));
+    }
+
+    [HttpPost("automatic-charges")]
+    [RequireSession(UserRoles.Admin)]
+    public async Task<IActionResult> AutomaticCharges([FromForm] string source, [FromForm] string? text, [FromForm] int page,
+        [FromForm] List<string> keys, [FromForm] List<string?> codes, [FromForm] List<string?> previous, CancellationToken cancellationToken)
+    {
+        // Only what was changed on this page, so that two people can work on different prices.
+        var changes = keys.Select((key, i) => new AutomaticPriceChange(key, codes.ElementAtOrDefault(i)?.Trim(), previous.ElementAtOrDefault(i)))
+            .Where(c => (c.ChargeItemCode ?? "") != (c.Previous ?? "")).ToList();
+        if (!ChargeSource.All.Contains(source)) return NotFound();
+        if (changes.Count == 0)
+        {
+            TempData["SuccessMessage"] = "Nothing was changed.";
+        }
+        else
+        {
+            using var response = await Api().PutAsJsonAsync($"/api/automatic-charges/prices/{source}", changes, cancellationToken);
+            if (response.IsSuccessStatusCode) TempData["SuccessMessage"] = "Prices saved. They count for what is done from now on.";
+            else TempData["Error"] = await ApiErrorAsync(response, "The prices could not be saved.", cancellationToken);
+        }
+        return RedirectToAction(nameof(AutomaticCharges), new { source, text, page });
+    }
 
     [HttpGet("invoices/create")]
     [RequireSession(UserRoles.Admin, UserRoles.AccountsManager, UserRoles.Receptionist)]
     public async Task<IActionResult> CreateInvoice([FromQuery] Guid? patientId, [FromQuery] Guid? encounterId, CancellationToken cancellationToken)
     {
         var client = Api();
-        var staff = await GetStaffAsync(client, cancellationToken, "AccountsManager", "Admin", "Receptionist");
-
-        ViewBag.Staff = staff;
         ViewBag.PatientPicker = await GetPatientPickerAsync(client, patientId, cancellationToken);
         ViewBag.PreselectedEncounterId = encounterId;
         ViewData["Title"] = "New Invoice";
@@ -111,54 +165,45 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
     }
 
     [HttpPost("invoices/{id:guid}/line-items")]
-    public async Task<IActionResult> AddLineItem(Guid id, [FromForm] Guid chargeItemId, [FromForm] int quantity, CancellationToken cancellationToken)
-    {
-        var client = Api();
-        await client.PostAsJsonAsync($"/api/invoices/{id}/line-items", new AddLineItemRequest(chargeItemId, quantity), cancellationToken);
-        return RedirectToAction(nameof(InvoiceDetail), new { id });
-    }
+    public Task<IActionResult> AddLineItem(Guid id, [FromForm] Guid chargeItemId, [FromForm] int quantity, CancellationToken cancellationToken) =>
+        ChangeInvoiceAsync(id, c => c.PostAsJsonAsync($"/api/invoices/{id}/line-items", new AddLineItemRequest(chargeItemId, quantity), cancellationToken), null, "The item could not be added.", cancellationToken);
 
     [HttpPost("invoices/{id:guid}/line-items/{lineItemId:guid}/remove")]
-    public async Task<IActionResult> RemoveLineItem(Guid id, Guid lineItemId, CancellationToken cancellationToken)
-    {
-        var client = Api();
-        await client.DeleteAsync($"/api/invoices/{id}/line-items/{lineItemId}", cancellationToken);
-        return RedirectToAction(nameof(InvoiceDetail), new { id });
-    }
+    public Task<IActionResult> RemoveLineItem(Guid id, Guid lineItemId, CancellationToken cancellationToken) =>
+        ChangeInvoiceAsync(id, c => c.DeleteAsync($"/api/invoices/{id}/line-items/{lineItemId}", cancellationToken), null, "The item could not be removed.", cancellationToken);
 
     [HttpPost("invoices/{id:guid}/issue")]
-    public async Task<IActionResult> IssueInvoice(Guid id, CancellationToken cancellationToken)
-    {
-        var client = Api();
-        var response = await client.PatchAsync($"/api/invoices/{id}/issue", null, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-            TempData["Error"] = "Cannot issue invoice — ensure it has at least one line item.";
-        else
-            TempData["SuccessMessage"] = "Invoice issued.";
-        return RedirectToAction(nameof(InvoiceDetail), new { id });
-    }
+    public Task<IActionResult> IssueInvoice(Guid id, CancellationToken cancellationToken) =>
+        ChangeInvoiceAsync(id, c => c.PatchAsync($"/api/invoices/{id}/issue", null, cancellationToken), "Invoice issued.", "The invoice could not be issued.", cancellationToken);
 
     [HttpPost("invoices/{id:guid}/void")]
-    public async Task<IActionResult> VoidInvoice(Guid id, CancellationToken cancellationToken)
+    public Task<IActionResult> VoidInvoice(Guid id, CancellationToken cancellationToken) =>
+        ChangeInvoiceAsync(id, c => c.PatchAsync($"/api/invoices/{id}/void", null, cancellationToken), "Invoice voided.", "The invoice could not be voided.", cancellationToken);
+
+    /// <summary>Records a payment as the signed-in user.</summary>
+    [HttpPost("invoices/{id:guid}/payments")]
+    public Task<IActionResult> RecordPayment(Guid id, [FromForm] decimal amount, [FromForm] string method,
+        [FromForm] string? referenceNumber, [FromForm] string? notes, CancellationToken cancellationToken) =>
+        ChangeInvoiceAsync(id, c => c.PostAsJsonAsync($"/api/invoices/{id}/payments",
+            new RecordPaymentRequest(id, amount, method, UserId!.Value, referenceNumber, notes), cancellationToken),
+            "Payment recorded. The receipt is in the list of payments.", "The payment could not be recorded.", cancellationToken);
+
+    private async Task<IActionResult> ChangeInvoiceAsync(
+        Guid id, Func<HttpClient, Task<HttpResponseMessage>> send, string? done, string failed, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.PatchAsync($"/api/invoices/{id}/void", null, cancellationToken);
-        TempData["SuccessMessage"] = "Invoice voided.";
+        using var response = await send(Api());
+        if (!response.IsSuccessStatusCode) TempData["Error"] = await ApiErrorAsync(response, failed, cancellationToken);
+        else if (done is not null) TempData["SuccessMessage"] = done;
         return RedirectToAction(nameof(InvoiceDetail), new { id });
     }
 
-    [HttpPost("invoices/{id:guid}/payments")]
-    public async Task<IActionResult> RecordPayment(Guid id, [FromForm] decimal amount, [FromForm] string method,
-        [FromForm] Guid recordedByUserId, [FromForm] string? referenceNumber, [FromForm] string? notes, CancellationToken cancellationToken)
+    [HttpGet("invoices/{id:guid}/payments/{paymentId:guid}/receipt")]
+    public async Task<IActionResult> Receipt(Guid id, Guid paymentId, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var request = new RecordPaymentRequest(id, amount, method, recordedByUserId, referenceNumber, notes);
-        var response = await client.PostAsJsonAsync($"/api/invoices/{id}/payments", request, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-            TempData["Error"] = "Failed to record payment.";
-        else
-            TempData["SuccessMessage"] = "Payment recorded.";
-        return RedirectToAction(nameof(InvoiceDetail), new { id });
+        using var response = await Api().GetAsync($"/api/invoices/{id}/payments/{paymentId}/receipt", cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return NotFound();
+        response.EnsureSuccessStatusCode();
+        return View(await response.Content.ReadFromJsonAsync<PaymentReceipt>(cancellationToken));
     }
 
     // ── Charge Items ─────────────────────────────────────────────────────────

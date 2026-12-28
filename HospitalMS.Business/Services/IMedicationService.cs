@@ -8,5 +8,7 @@ public interface IMedicationService
     Task<MedicationResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<MedicationResponse> CreateAsync(CreateMedicationRequest request, CancellationToken cancellationToken = default);
     Task<MedicationResponse> UpdateAsync(Guid id, UpdateMedicationRequest request, CancellationToken cancellationToken = default);
+    /// <summary>Chooses the stock that dispensing this medication is taken from.</summary>
+    Task<MedicationResponse> LinkStockItemAsync(Guid id, LinkStockItemRequest request, CancellationToken cancellationToken = default);
     Task<MedicationResponse> ToggleActiveAsync(Guid id, CancellationToken cancellationToken = default);
 }

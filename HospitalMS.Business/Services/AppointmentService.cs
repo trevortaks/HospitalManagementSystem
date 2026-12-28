@@ -319,6 +319,8 @@ public sealed class AppointmentService(
             encounter.IsClosed = true;
             encounter.EndedAtUtc = encounter.UpdatedAtUtc = clock.UtcNow;
         }
+        if (open.FirstOrDefault() is { } visited)
+            await dbContext.ChargeConsultationAsync(visited, currentUser.Id, cancellationToken);
     }
 
     /// <summary>Everything that changes the state of one visit takes turns on this.</summary>

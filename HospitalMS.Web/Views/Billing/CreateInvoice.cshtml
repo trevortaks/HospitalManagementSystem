@@ -1,7 +1,6 @@
 @{
     ViewData["Title"] = "New Invoice";
     ViewData["ActivePage"] = "Billing";
-    var staff = ViewBag.Staff as IReadOnlyList<HospitalMS.Business.Models.StaffMember> ?? [];
     var preEncounterId = ViewBag.PreselectedEncounterId as Guid?;
 }
 
@@ -41,16 +40,6 @@
                 </div>
             </div>
             <div class="pf-grid-2 mb-4">
-                <div class="pf-field">
-                    <label for="CreatedByUserId" class="pf-label">Created By <span class="pf-required">*</span></label>
-                    <select id="CreatedByUserId" name="CreatedByUserId" class="pf-input" required>
-                        <option value="">— Select staff member —</option>
-                        @foreach (var u in staff)
-                        {
-                            <option value="@u.Id">@u.Name (@u.Role)</option>
-                        }
-                    </select>
-                </div>
                 <div class="pf-field">
                     <label for="DueDate" class="pf-label">Due Date</label>
                     <input id="DueDate" name="DueDate" type="date" class="pf-input" />

@@ -540,10 +540,10 @@
                                         {
                                             <tr>
                                                 <td class="fw-semibold">@inv.InvoiceNumber</td>
-                                                <td>@inv.TotalAmount.ToString("C")</td>
-                                                <td>@inv.PaidAmount.ToString("C")</td>
+                                                <td>@inv.TotalAmount.ToString("N2")</td>
+                                                <td>@inv.PaidAmount.ToString("N2")</td>
                                                 <td class="@(inv.BalanceDue > 0 ? "text-danger fw-semibold" : "text-success")">
-                                                    @inv.BalanceDue.ToString("C")
+                                                    @inv.BalanceDue.ToString("N2")
                                                 </td>
                                                 <td><span class="badge @InvStatusColor(inv.Status)">@inv.Status</span></td>
                                             </tr>

@@ -78,11 +78,9 @@ public sealed class SupplyChainController(IHttpClientFactory f) : AppController(
             "/api/suppliers?activeOnly=true", cancellationToken) ?? [];
         var items = await client.GetFromJsonAsync<IReadOnlyList<InventoryItemResponse>>(
             "/api/inventory/items", cancellationToken) ?? [];
-        var staff = await GetStaffAsync(client, cancellationToken);
 
         ViewBag.Suppliers = suppliers;
         ViewBag.Items = items;
-        ViewBag.Staff = staff;
         ViewData["Title"] = "Create Purchase Order";
         ViewData["ActivePage"] = "SupplyChain";
         return View();
@@ -91,7 +89,6 @@ public sealed class SupplyChainController(IHttpClientFactory f) : AppController(
     [HttpPost("purchase-orders/create")]
     public async Task<IActionResult> CreatePurchaseOrder(
         [FromForm] Guid SupplierId,
-        [FromForm] Guid OrderedByUserId,
         [FromForm] string? Notes,
         [FromForm] DateTime? ExpectedDeliveryDate,
         [FromForm] List<Guid> ItemIds,
@@ -104,7 +101,7 @@ public sealed class SupplyChainController(IHttpClientFactory f) : AppController(
             .Where(l => l.QuantityOrdered > 0)
             .ToList();
 
-        var request = new CreatePurchaseOrderRequest(SupplierId, OrderedByUserId, lines, Notes, ExpectedDeliveryDate);
+        var request = new CreatePurchaseOrderRequest(SupplierId, UserId!.Value, lines, Notes, ExpectedDeliveryDate);
         var client = Api();
         var response = await client.PostAsJsonAsync("/api/purchase-orders", request, cancellationToken);
 
@@ -130,10 +127,8 @@ public sealed class SupplyChainController(IHttpClientFactory f) : AppController(
         var receipts = await client.GetFromJsonAsync<IReadOnlyList<GoodsReceiptResponse>>(
             $"/api/purchase-orders/{id}/receipts", cancellationToken) ?? [];
 
-        var staff = await GetStaffAsync(client, cancellationToken);
 
         ViewBag.Receipts = receipts;
-        ViewBag.Staff = staff;
         ViewData["Title"] = po.OrderNumber;
         ViewData["ActivePage"] = "SupplyChain";
         return View(po);
@@ -166,20 +161,24 @@ public sealed class SupplyChainController(IHttpClientFactory f) : AppController(
     [HttpPost("purchase-orders/{id:guid}/receive")]
     public async Task<IActionResult> ReceiveGoods(
         Guid id,
-        [FromForm] Guid ReceivedByUserId,
         [FromForm] string? Notes,
         [FromForm] List<Guid> LineIds,
         [FromForm] List<int> LineQuantities,
+        [FromForm] List<string?> BatchNumbers,
+        [FromForm] List<DateOnly?> ExpiryDates,
         CancellationToken cancellationToken)
     {
         var lines = LineIds
-            .Select((lineId, i) => new ReceivePOLineRequest(lineId, LineQuantities[i]))
+            .Select((lineId, i) => new ReceivePOLineRequest(
+                lineId, LineQuantities.ElementAtOrDefault(i), BatchNumbers.ElementAtOrDefault(i), ExpiryDates.ElementAtOrDefault(i)))
             .Where(l => l.QuantityReceived > 0)
             .ToList();
 
-        var request = new ReceiveGoodsRequest(id, ReceivedByUserId, lines, Notes);
+        var request = new ReceiveGoodsRequest(id, UserId!.Value, lines, Notes);
         var client = Api();
-        await client.PostAsJsonAsync($"/api/purchase-orders/{id}/receive", request, cancellationToken);
+        using var response = await client.PostAsJsonAsync($"/api/purchase-orders/{id}/receive", request, cancellationToken);
+        if (response.IsSuccessStatusCode) TempData["SuccessMessage"] = "Delivery received into stock.";
+        else TempData["Error"] = await ApiErrorAsync(response, "The delivery could not be recorded.", cancellationToken);
         return RedirectToAction(nameof(PurchaseOrderDetail), new { id });
     }
 

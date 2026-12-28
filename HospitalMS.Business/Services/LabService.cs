@@ -88,7 +88,12 @@ public sealed class LabService(HospitalDbContext dbContext) : ILabService
             Notes = request.Notes
         };
         dbContext.LabOrders.Add(order);
+        await using var transaction = await dbContext.BeginLockedAsync([], cancellationToken);
+        var panel = await dbContext.LabOrderPanels.Where(p => p.Id == request.PanelId).Select(p => p.Name).SingleOrDefaultAsync(cancellationToken);
+        await dbContext.ChargeAsync(ChargeSource.Lab, order.Id, order.PanelId.ToString(), order.EncounterId,
+            panel ?? "", 1, order.OrderedByUserId, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return ToOrderResponse(await LoadOrderAsync(order.Id, cancellationToken)!);
     }
 
@@ -115,7 +120,10 @@ public sealed class LabService(HospitalDbContext dbContext) : ILabService
             throw new InvalidOperationException("Cannot cancel an order that has already been resulted.");
 
         order.Status = LabOrderStatus.Cancelled;
+        await using var transaction = await dbContext.BeginLockedAsync([], cancellationToken);
+        await dbContext.RemoveChargeAsync(ChargeSource.Lab, id, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return ToOrderResponse(await LoadOrderAsync(id, cancellationToken)!);
     }
 
