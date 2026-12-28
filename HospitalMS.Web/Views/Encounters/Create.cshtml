@@ -7,7 +7,6 @@
     var patients = ViewBag.Patients as IReadOnlyList<HospitalMS.Business.Models.PatientResponse> ?? [];
     var doctors  = ViewBag.Doctors  as IReadOnlyList<HospitalMS.Business.Models.StaffMember>    ?? [];
     var prePatientId    = ViewBag.PreselectedPatientId as Guid?;
-    var preAppointmentId = ViewBag.PreselectedAppointmentId as Guid?;
 }
 
 <div class="page-header">
@@ -92,9 +91,8 @@
                         </div>
                         <div class="pf-field">
                             <label asp-for="AppointmentId" class="pf-label">Linked Appointment (optional)</label>
-                            <input asp-for="AppointmentId" class="pf-input"
-                                   placeholder="Appointment UUID (optional)"
-                                   value="@(preAppointmentId?.ToString() ?? "")" />
+                            <select id="AppointmentId" name="AppointmentId" class="pf-input" data-options-url="/pick-lists/appointments" data-depends-on="PatientId"
+                                    data-selected="@Model.AppointmentId" data-empty="No appointments found for this patient."></select>
                         </div>
                     </div>
 
@@ -162,4 +160,5 @@
 
 @section Scripts {
     @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
+    <script src="~/js/search-pick.js" asp-append-version="true"></script>
 }

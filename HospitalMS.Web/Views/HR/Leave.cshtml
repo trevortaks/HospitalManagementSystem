@@ -4,6 +4,7 @@
     Layout = "_Layout";
     ViewData["Title"] = "Leave Requests";
     ViewData["ActivePage"] = "HR";
+    var employees = ViewData["Employees"] as List<HospitalMS.Business.Models.EmployeeRecordResponse> ?? [];
     var currentStatus = ViewData["CurrentStatus"] as string ?? "";
 
     string StatusBadge(string s) => s switch {
@@ -108,8 +109,14 @@
                 <div class="modal-body">
                     <div class="row g-3">
                         <div class="col-12">
-                            <label class="form-label small fw-semibold">Employee Record ID *</label>
-                            <input name="EmployeeRecordId" class="form-control" required placeholder="Employee record UUID" />
+                            <label for="EmployeeRecordId" class="form-label small fw-semibold">Employee *</label>
+                            <select id="EmployeeRecordId" name="EmployeeRecordId" class="form-select" required>
+                                <option value="">— Select employee —</option>
+                                @foreach (var e in employees)
+                                {
+                                    <option value="@e.Id">@e.FullName (@e.EmployeeNumber)</option>
+                                }
+                            </select>
                         </div>
                         <div class="col-12">
                             <label class="form-label small fw-semibold">Leave Type *</label>

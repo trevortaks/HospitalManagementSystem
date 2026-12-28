@@ -60,6 +60,9 @@ public sealed record VitalsResponse(
     decimal? OxygenSaturationPct,
     string? Notes);
 
+/// <summary>An encounter in a pick list: enough to recognise it, nothing clinical.</summary>
+public sealed record EncounterChoice(Guid Id, DateTime StartedAtUtc, string EncounterType, string DoctorName, bool IsClosed);
+
 public sealed record EncounterResponse(
     Guid Id,
     Guid PatientId,

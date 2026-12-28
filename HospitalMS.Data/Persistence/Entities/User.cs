@@ -1,3 +1,5 @@
+using HospitalMS.Common.Audit;
+
 namespace HospitalMS.Data.Persistence.Entities;
 
 public sealed class User
@@ -6,6 +8,7 @@ public sealed class User
     public string Username { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string Role { get; set; } = string.Empty;
+    [SensitiveData]
     public string PasswordHash { get; set; } = string.Empty;
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
@@ -22,6 +25,7 @@ public sealed class User
     public string? Bio { get; set; }
 
     /// <summary>SHA-256 of the token in the doctor's calendar feed link; null when the feed is off.</summary>
+    [SensitiveData]
     public string? CalendarFeedTokenHash { get; set; }
 
     // Phase 3 — links a Patient-role user to their patient record

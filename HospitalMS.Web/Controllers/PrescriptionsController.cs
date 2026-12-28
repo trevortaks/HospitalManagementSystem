@@ -56,8 +56,7 @@ public sealed class PrescriptionsController(IHttpClientFactory f) : AppControlle
 
         ViewBag.Medications = meds;
         ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
-        ViewBag.PreselectedEncounterId = encounterId;
-        ViewBag.PreselectedPatientId = patientId;
+        ViewBag.PatientPicker = await GetPatientPickerAsync(client, patientId, cancellationToken);
 
         return View(new CreatePrescriptionRequest(
             encounterId ?? Guid.Empty,
@@ -76,6 +75,7 @@ public sealed class PrescriptionsController(IHttpClientFactory f) : AppControlle
         if (!response.IsSuccessStatusCode)
         {
             ModelState.AddModelError(string.Empty, "Failed to create prescription.");
+            ViewBag.PatientPicker = await GetPatientPickerAsync(client, request.PatientId, cancellationToken);
             var meds = await client.GetFromJsonAsync<IReadOnlyList<MedicationResponse>>("/api/medications?activeOnly=true", cancellationToken) ?? [];
             var users = await GetStaffAsync(client, cancellationToken);
             ViewBag.Medications = meds;
@@ -87,13 +87,18 @@ public sealed class PrescriptionsController(IHttpClientFactory f) : AppControlle
         return RedirectToAction(nameof(Index), new { patientId = request.PatientId });
     }
 
+    /// <summary>Dispenses as the signed-in user.</summary>
     [HttpPost("{id:guid}/dispense")]
-    public async Task<IActionResult> Dispense(Guid id, [FromForm] int QuantityDispensed, [FromForm] Guid DispensedByUserId, CancellationToken cancellationToken)
+    [RequireSession(UserRoles.Admin, UserRoles.Pharmacist)]
+    public async Task<IActionResult> Dispense(Guid id, [FromForm] int QuantityDispensed, CancellationToken cancellationToken)
     {
         var client = Api();
-        var request = new DispensePrescriptionRequest(QuantityDispensed, DispensedByUserId);
-        await client.PatchAsJsonAsync($"/api/prescriptions/{id}/dispense", request, cancellationToken);
-        TempData["SuccessMessage"] = "Prescription dispensed.";
+        var request = new DispensePrescriptionRequest(QuantityDispensed, Guid.Parse(HttpContext.Session.GetString("userId")!));
+        var response = await client.PatchAsJsonAsync($"/api/prescriptions/{id}/dispense", request, cancellationToken);
+        if (response.IsSuccessStatusCode)
+            TempData["SuccessMessage"] = "Prescription dispensed.";
+        else
+            TempData["Error"] = await ApiErrorAsync(response, "The prescription could not be dispensed.", cancellationToken);
         return RedirectToAction(nameof(Queue));
     }
 

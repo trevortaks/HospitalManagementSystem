@@ -5,6 +5,7 @@
     ViewData["Title"] = "Employees";
     ViewData["ActivePage"] = "HR";
     var depts           = ViewData["Departments"] as List<HospitalMS.Business.Models.DepartmentResponse> ?? [];
+    var staff           = ViewData["StaffWithoutRecord"] as List<HospitalMS.Business.Models.StaffMember> ?? [];
     var currentStatus   = ViewData["CurrentStatus"] as string ?? "";
     var currentDeptId   = ViewData["CurrentDepartment"] as Guid?;
 }
@@ -100,8 +101,15 @@
                 <div class="modal-body">
                     <div class="row g-3">
                         <div class="col-12">
-                            <label class="form-label small fw-semibold">User ID *</label>
-                            <input name="UserId" class="form-control" required placeholder="User UUID" />
+                            <label for="UserId" class="form-label small fw-semibold">Staff member *</label>
+                            <select id="UserId" name="UserId" class="form-select" required>
+                                <option value="">— Select staff member —</option>
+                                @foreach (var s in staff)
+                                {
+                                    <option value="@s.Id">@s.Name (@s.Role)</option>
+                                }
+                            </select>
+                            <div class="form-text">Active accounts without an employee record.</div>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label small fw-semibold">Job Title *</label>

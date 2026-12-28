@@ -6,12 +6,20 @@ using HospitalMS.Data.Extensions;
 using HospitalMS.ServiceDefaults.Extensions;
 using HospitalMS.Web.Controllers;
 using HospitalMS.Web.Filters;
+using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 
-builder.Services.AddControllersWithViews(options => options.Filters.Add<ApiErrorFilter>());
+builder.Services.AddControllersWithViews(options =>
+{
+    options.Filters.Add<ApiErrorFilter>();
+    // The browser sends the session cookie by itself, so every form post must also carry a token
+    // that only our own pages contain.
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    options.Filters.Add<ExpiredFormFilter>();
+});
 builder.Services.AddHospitalDataAccess(builder.Configuration);
 builder.Services.AddHospitalSecurity(builder.Configuration);
 builder.Services.AddHospitalBusinessServices();

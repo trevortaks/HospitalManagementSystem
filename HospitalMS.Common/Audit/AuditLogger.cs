@@ -12,10 +12,11 @@ public sealed class AuditLogger(ILogger<AuditLogger> logger, IHttpContextAccesso
         var enrichedLog = Enrich(auditLog);
 
         logger.LogInformation(
-            "AUDIT UserId={UserId} Action={Action} Resource={Resource} Timestamp={Timestamp:o} IpAddress={IpAddress} Details={Details}",
+            "AUDIT UserId={UserId} Action={Action} Resource={Resource} EntityId={EntityId} Timestamp={Timestamp:o} IpAddress={IpAddress} Details={Details}",
             enrichedLog.UserId ?? "anonymous",
             enrichedLog.Action,
             enrichedLog.Resource,
+            enrichedLog.EntityId ?? string.Empty,
             enrichedLog.Timestamp,
             enrichedLog.IpAddress ?? "unknown",
             enrichedLog.Details ?? string.Empty);
@@ -51,15 +52,22 @@ public sealed class AuditLogger(ILogger<AuditLogger> logger, IHttpContextAccesso
         var httpContext = httpContextAccessor.HttpContext;
         var requestPath = httpContext?.Request.Path.Value;
         var requestMethod = httpContext?.Request.Method;
+        // Entity changes are logged by property name only: their values (patient data, and anything
+        // else the stored audit entry keeps) stay out of the application log.
+        var baseDetails = auditLog.ChangedProperties is { } changed
+            ? $"Changed: {string.Join(", ", changed)}"
+            : auditLog.Details;
         var contextualDetails = string.IsNullOrWhiteSpace(requestPath)
-            ? auditLog.Details
-            : string.IsNullOrWhiteSpace(auditLog.Details)
+            ? baseDetails
+            : string.IsNullOrWhiteSpace(baseDetails)
                 ? $"{requestMethod} {requestPath}"
-                : $"{auditLog.Details} | {requestMethod} {requestPath}";
+                : $"{baseDetails} | {requestMethod} {requestPath}";
 
         return new AuditLog
         {
             Action = auditLog.Action,
+            EntityId = auditLog.EntityId,
+            Username = auditLog.Username ?? httpContext?.User.FindFirstValue(ClaimTypes.Name),
             Resource = string.IsNullOrWhiteSpace(auditLog.Resource) ? requestPath ?? "unknown-resource" : auditLog.Resource,
             Details = contextualDetails,
             Timestamp = auditLog.Timestamp == default ? DateTimeOffset.UtcNow : auditLog.Timestamp,
