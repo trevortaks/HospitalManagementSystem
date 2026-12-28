@@ -47,8 +47,11 @@ services:
       # Needed to create the first Admin; empty (a start by hand) means that is refused.
       Setup__AdminToken: ${SETUP_TOKEN:-}
       FileStorage__BasePath: /data/files
+      Backup__StatusPath: /backup-status
     volumes:
       - uploads:/data/files
+      # Times and sizes only, written by backup/backup.sh. The backups themselves and their keys are not here.
+      - ${BACKUP_STATUS_DIR:-/var/lib/hospitalms-backup/status}:/backup-status:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:5002/health"]
       interval: 5s

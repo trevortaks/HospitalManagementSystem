@@ -11,6 +11,8 @@ using HospitalMS.ServiceDefaults.Extensions;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.OpenApi;
 
+if (args.Contains(DatabaseCheckCommand.Name)) return await DatabaseCheckCommand.RunAsync(args);
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
@@ -112,6 +114,7 @@ await app.Services.InitializeHospitalDatabaseAsync();
 await app.Services.EnableOverlapConstraintIfConfiguredAsync(app.Configuration);
 
 app.Run();
+return 0;
 
 static bool HasHttpsEndpoint(IConfiguration configuration)
 {

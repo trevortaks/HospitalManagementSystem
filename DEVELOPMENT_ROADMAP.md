@@ -101,7 +101,7 @@ Baseline when this work began: 386 tests, 374 passing and 12 skipped without Pos
 - "Undo check-in" gives a new queue number at the next check-in.
 
 ### Resume here
-Phases 1 to 9 are finished. What remains open is listed under each phase as its known limits.
+Phases 1 to 10 are finished; Phase 11 is next. What remains open is listed under each phase as its known limits.
 
 ### Phase 6: pharmacy, inventory and billing
 - [x] Dispensing takes from stock, once, in the same transaction (`StockLedger`). The pharmacy links a medication to a stock item on its Stock item page; without a link, dispensing works as before. When the records have too little, a reason is required and the shortage is listed under Stock to Check. Recorded stock goes below zero until it is corrected, so a delivery entered late makes it right by itself
@@ -155,3 +155,62 @@ Known limits of Phase 9:
 - Short lists that staff keep themselves (medications, stock items, suppliers, wards, staff) still load whole.
 - A patient's own page and the doctors' dashboard still load all of that patient's or doctor's records.
 - Printed documents carry the name "Hospital Management System"; there is no setting for the hospital's name and address.
+
+## Phases 10 to 15
+
+Baseline when this work began (commit `c93b350`): 552 tests, all passing with PostgreSQL and a browser.
+Order: 10, 11, 12, 13, 14, 15. Each phase is finished when its criteria hold and are tested.
+
+### Phase 10: backup and disaster recovery
+See [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md).
+- [x] Backups run on a schedule of their own (systemd), next to the unchanged dump before each deploy
+- [x] Database and uploaded files in one set, from one snapshot; encrypted with `age`, for a public key only
+- [x] A set is complete and verified before it counts; a failed, interrupted or killed run never removes a good one
+- [x] Expiry by day, week and month; one run at a time; a full disk is reported, not worked around
+- [x] Optional copy off the server with restic, read back after each copy; tested with an S3-compatible store
+- [x] Restores only into new, isolated databases and volumes. The recovery of the live system is a procedure by hand, which was carried out once on a copy of the production stack
+- [x] `test-recovery.sh` in CI: a complete backup and restore with the application reading the result, and the failure cases
+- [x] System Status page and bell for Admins; the application only reads times and sizes
+
+Before it protects anything, **an operator has to set it up on the server**, keep the key safe and approve the recovery objectives.
+
+Known limits of Phase 10:
+- One backup a day by default, so up to a day can be lost. There is no continuous archiving.
+- A recovery test needs the secret key, so it is not scheduled. System Status reminds after 90 days.
+- Whoever takes over the server can delete the remote copies too, unless the storage forbids it (object lock).
+- The backup needs the Docker names of the production stack, or settings that name others.
+
+### Phase 11: hospital configuration
+- [ ] An Admin sets name, address, contact, registration, logo and footer of the hospital; each change is checked and audited
+- [ ] All printed documents carry them. Invoices and receipts keep the details they were issued with
+- [ ] One currency for the whole application, shown the same way everywhere. It cannot be changed once there are invoices, and never converts or renames amounts silently
+- [ ] Length of appointments, how far ahead patients book, and the notice for cancelling and moving are settings; without them all stays as it was
+
+### Phase 12: accounts and authentication
+- [ ] Page for Admins to find, create, edit, activate and deactivate accounts, with their history; the last Admin stays protected
+- [ ] Forgotten passwords by email: single use, limited in time and number, no hint whether an account exists, ends open sessions
+- [ ] Optional email verification that locks nobody out after the upgrade
+- [ ] A maintained BCrypt library, proven with existing hashes
+- [ ] Optional sessions that survive a deploy
+- [ ] Optional second factor (TOTP) with recovery codes
+
+### Phase 13: financial operations
+- [ ] Refunds and reversals as new records beside the payment, approved, never above what was paid, safe when done twice at once
+- [ ] Credit notes for issued invoices, line by line
+- [ ] Cashier shifts with expected and counted cash, explained differences and review
+- [ ] Reports of collections, revenue, debts and refunds that add up to the transactions, proven by tests
+
+Decisions the hospital has to make first: who approves refunds and from which amount, whether cashiers may refund cash from their own shift, and from when a debt counts as old.
+
+### Phase 14: performance
+- [ ] The patient page shows counts and the latest records, and loads the rest page by page
+- [ ] Dashboards count in the database
+- [ ] Medications, stock items, suppliers and staff in pages
+- [ ] Synthetic data for measurements, with numbers before and after
+- [ ] No `CS8604` warnings, solved instead of silenced
+
+### Phase 15: notifications and communication
+- [ ] Stored notifications per person, read and unread, next to the counts of the bell
+- [ ] Email through an outbox with retries, off until configured
+- [ ] Messages about appointments and account links without clinical details, respecting preferences
+- [ ] An interface for SMS with a local test provider; nothing is sent from development or tests

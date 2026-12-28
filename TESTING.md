@@ -44,6 +44,11 @@ path of the browser; without it they are skipped. CI runs them.
 export HOSPITALMS_TEST_BROWSER=/usr/bin/google-chrome
 ```
 
+## Recovery test
+
+`deploy/backup/test-recovery.sh` makes backups of a synthetic installation in Docker, restores them and tries what can go wrong. CI runs it
+in its own job. See [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md#for-developers).
+
 ## Test fixtures and helpers
 
 - `TestFixtures.cs` contains reusable patient and user factories plus database option helpers.

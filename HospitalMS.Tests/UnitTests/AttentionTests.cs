@@ -4,6 +4,8 @@ using HospitalMS.Common.Constants;
 using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace HospitalMS.Tests.UnitTests;
 
@@ -25,7 +27,7 @@ public sealed class AttentionTests : IntegrationTestBase
     {
         var user = new TestUser(id ?? Guid.NewGuid(), role);
         var context = CreateContext();
-        var items = await new AttentionService(context, new ResultReviewService(context, _clock, user), new VisitQueueService(context, _clock), user).GetAsync();
+        var items = await new AttentionService(context, new ResultReviewService(context, _clock, user), new VisitQueueService(context, _clock), new BackupStatusService(new ConfigurationBuilder().Build(), NullLogger<BackupStatusService>.Instance), user).GetAsync();
         return string.Join(", ", items.Select(i => $"{i.Kind} {i.Count}"));
     }
 

@@ -49,7 +49,9 @@ Everything is in `/opt/hospitalms`.
 
 - `.env` holds the generated secrets. Keep a copy somewhere safe: the database cannot be opened without it.
 - `backups/` holds a database dump from before each of the last 7 deploys. These are on the same
-  disk and do not include uploaded files, so they do not replace off-server backups.
+  disk and do not include uploaded files, so they do not replace the scheduled backups.
+- `backup/` holds the scripts for scheduled, encrypted backups with the uploaded files. **They do nothing until
+  you set them up**: see [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md).
 - Logs: `docker logs hospitalms-api-1` (or `-web-1`, `-postgres-1`).
 - The nginx site is `/etc/nginx/conf.d/hospitalms.conf`. It is rewritten on every deploy.
 - A release that does not become healthy is rolled back to the previous images. The database is not

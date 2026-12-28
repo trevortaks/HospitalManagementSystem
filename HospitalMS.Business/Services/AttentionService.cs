@@ -15,7 +15,7 @@ public interface IAttentionService
 
 /// <summary>Counted afresh each time, with the rules of the pages they lead to, so there is nothing to mark as read.</summary>
 public sealed class AttentionService(
-    HospitalDbContext dbContext, IResultReviewService results, IVisitQueueService visits, ICurrentUser currentUser) : IAttentionService
+    HospitalDbContext dbContext, IResultReviewService results, IVisitQueueService visits, IBackupStatusService backups, ICurrentUser currentUser) : IAttentionService
 {
     public async Task<IReadOnlyList<AttentionItem>> GetAsync(CancellationToken cancellationToken = default)
     {
@@ -28,7 +28,7 @@ public sealed class AttentionService(
             UserRoles.Pharmacist => [AttentionKind.PrescriptionsToDispense, AttentionKind.StockShortages],
             UserRoles.AccountsManager => [AttentionKind.DraftInvoices, AttentionKind.UnbilledVisits],
             UserRoles.HRManager => [AttentionKind.LeaveRequests],
-            UserRoles.Admin => [AttentionKind.PatientLinks, AttentionKind.StockShortages, AttentionKind.LeaveRequests],
+            UserRoles.Admin => [AttentionKind.PatientLinks, AttentionKind.StockShortages, AttentionKind.LeaveRequests, AttentionKind.BackupProblems],
             _ => []
         };
 
@@ -51,6 +51,7 @@ public sealed class AttentionService(
         AttentionKind.DraftInvoices => dbContext.Invoices.CountAsync(i => i.Status == InvoiceStatus.Draft, cancellationToken),
         AttentionKind.UnbilledVisits => CountUnbilledAsync(cancellationToken),
         AttentionKind.LeaveRequests => dbContext.LeaveRequests.CountAsync(l => l.Status == LeaveRequestStatus.Pending, cancellationToken),
+        AttentionKind.BackupProblems => CountBackupProblemsAsync(cancellationToken),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
@@ -59,6 +60,9 @@ public sealed class AttentionService(
 
     private async Task<int> CountResultsAsync(string state, Guid? orderedBy, CancellationToken cancellationToken) =>
         (await results.GetWorklistAsync(new ResultQuery(State: state, OrderedByUserId: orderedBy, PageSize: 1), cancellationToken)).Page.Total;
+
+    private async Task<int> CountBackupProblemsAsync(CancellationToken cancellationToken) =>
+        (await backups.GetAsync(cancellationToken)).Problems.Count;
 
     private async Task<int> CountUnbilledAsync(CancellationToken cancellationToken) =>
         (await visits.GetUnbilledAsync(30, cancellationToken)).Count;

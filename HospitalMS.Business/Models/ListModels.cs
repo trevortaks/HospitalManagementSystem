@@ -23,4 +23,5 @@ public static class AttentionKind
     public const string DraftInvoices = "DraftInvoices";
     public const string UnbilledVisits = "UnbilledVisits";
     public const string LeaveRequests = "LeaveRequests";
+    public const string BackupProblems = "BackupProblems";
 }

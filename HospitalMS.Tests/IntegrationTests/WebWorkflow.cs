@@ -35,6 +35,7 @@ public abstract class WebWorkflow(string? timeZone = null) : IAsyncLifetime
             host.UseSetting("ConnectionStrings:hospitalms", _database.ConnectionString);
             host.UseSetting(AdminSetupGate.SettingName, SetupPassword);
             host.UseSetting(HospitalClock.Setting, timeZone);
+            ConfigureApi(host);
         });
         _web = new WebApplicationFactory<WebAuthController>().WithWebHostBuilder(host =>
         {
@@ -48,6 +49,9 @@ public abstract class WebWorkflow(string? timeZone = null) : IAsyncLifetime
                 .ConfigurePrimaryHttpMessageHandler(() => _api.Server.CreateHandler()));
         });
     }
+
+    /// <summary>Settings of the API that a test needs.</summary>
+    protected virtual void ConfigureApi(IWebHostBuilder host) { }
 
     public virtual async Task DisposeAsync()
     {

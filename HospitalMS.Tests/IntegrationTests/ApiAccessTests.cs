@@ -87,6 +87,15 @@ public sealed class ApiAccessTests : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, await SendAsync("POST", "/api/users", role));
 
     [Theory]
+    [InlineData(null, HttpStatusCode.Unauthorized)]
+    [InlineData(UserRoles.Doctor, HttpStatusCode.Forbidden)]
+    [InlineData(UserRoles.AccountsManager, HttpStatusCode.Forbidden)]
+    [InlineData(UserRoles.Patient, HttpStatusCode.Forbidden)]
+    [InlineData(UserRoles.Admin, HttpStatusCode.OK)]
+    public async Task OnlyAdmins_SeeTheStateOfTheBackups(string? role, HttpStatusCode expected) =>
+        Assert.Equal(expected, await SendAsync("GET", "/diagnostics/backups", role));
+
+    [Theory]
     [InlineData(UserRoles.Doctor)]
     [InlineData(UserRoles.Nurse)]
     [InlineData(UserRoles.Pharmacist)]
