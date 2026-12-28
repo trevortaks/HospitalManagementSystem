@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using HospitalMS.Business.Models;
 
 namespace HospitalMS.Web.Models;
@@ -17,7 +16,7 @@ public sealed class DashboardViewModel
 
 public sealed class DoctorDashboardViewModel
 {
-    public UserSummary Doctor { get; init; } = null!;
+    public StaffMember Doctor { get; init; } = null!;
     public IReadOnlyList<AppointmentResponse> TodayAppointments { get; init; } = [];
     public IReadOnlyList<EncounterResponse> OpenEncounters { get; init; } = [];
     public int TotalPatientsSeen { get; init; }
@@ -35,13 +34,4 @@ public sealed class PatientDashboardViewModel
 {
     public PortalDashboardResponse Dashboard { get; init; } = null!;
     public PortalAppointmentResponse? NextAppointment { get; init; }
-}
-
-public sealed class BookPortalAppointmentRequest
-{
-    [Required] public Guid DoctorUserId { get; init; }
-    [Required] public DateTime ScheduledAtUtc { get; init; }
-    public int DurationMinutes { get; init; } = 30;
-    public string Type { get; init; } = "General";
-    public string? Reason { get; init; }
 }

@@ -1,4 +1,5 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -61,8 +62,8 @@ public sealed class InventoryController(IHttpClientFactory f) : AppController(f)
         var url = "/api/inventory/items" + (qs.Any() ? "?" + string.Join("&", qs) : "");
 
         var items = await client.GetFromJsonAsync<IReadOnlyList<InventoryItemResponse>>(url, cancellationToken) ?? [];
-        var cats = await client.GetFromJsonAsync<IReadOnlyList<InventoryCategoryResponse>>(
-            "/api/inventory/categories?activeOnly=true", cancellationToken) ?? [];
+        var cats = await GetIfAllowedAsync<IReadOnlyList<InventoryCategoryResponse>>(
+            client, "/api/inventory/categories?activeOnly=true", cancellationToken) ?? [];
 
         ViewBag.Categories = cats;
         ViewBag.CategoryId = categoryId;
@@ -84,10 +85,7 @@ public sealed class InventoryController(IHttpClientFactory f) : AppController(f)
         var txs = await client.GetFromJsonAsync<IReadOnlyList<StockTransactionResponse>>(
             $"/api/inventory/items/{id}/transactions", cancellationToken) ?? [];
 
-        var usersResponse = await client.GetAsync("/api/users", cancellationToken);
-        IReadOnlyList<UserSummary> staff = [];
-        if (usersResponse.IsSuccessStatusCode)
-            staff = await usersResponse.Content.ReadFromJsonAsync<IReadOnlyList<UserSummary>>(cancellationToken) ?? [];
+        var staff = await GetStaffAsync(client, cancellationToken);
 
         ViewBag.Transactions = txs;
         ViewBag.Staff = staff;
@@ -97,6 +95,7 @@ public sealed class InventoryController(IHttpClientFactory f) : AppController(f)
     }
 
     [HttpGet("items/create")]
+    [RequireSession(UserRoles.Admin, UserRoles.Pharmacist)]
     public async Task<IActionResult> CreateItem(CancellationToken cancellationToken)
     {
         var client = Api();
@@ -110,6 +109,7 @@ public sealed class InventoryController(IHttpClientFactory f) : AppController(f)
     }
 
     [HttpPost("items/create")]
+    [RequireSession(UserRoles.Admin, UserRoles.Pharmacist)]
     public async Task<IActionResult> CreateItem(CreateInventoryItemRequest request, CancellationToken cancellationToken)
     {
         var client = Api();

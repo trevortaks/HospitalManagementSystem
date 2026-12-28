@@ -36,24 +36,26 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
     {
         var client = Api();
 
-        var patientsTask = client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>("/api/patients", ct);
-        var usersTask    = client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", ct);
-        var summaryTask  = client.GetFromJsonAsync<DashboardSummary>("/api/analytics/dashboard", ct);
-        var hrTask       = client.GetFromJsonAsync<HRSummary>("/api/hr/summary", ct);
+        var patientsTask = GetIfAllowedAsync<IReadOnlyList<PatientResponse>>(client, "/api/patients", ct);
+        var usersTask    = GetIfAllowedAsync<IReadOnlyList<UserSummary>>(client, "/api/users", ct);
+        var summaryTask  = GetIfAllowedAsync<DashboardSummary>(client, "/api/analytics/dashboard", ct);
+        var hrTask       = GetIfAllowedAsync<HRSummary>(client, "/api/hr/summary", ct);
+        var staffTask    = GetStaffAsync(client, ct);
 
-        await Task.WhenAll(patientsTask, usersTask, summaryTask, hrTask);
+        await Task.WhenAll(patientsTask, usersTask, summaryTask, hrTask, staffTask);
 
         var patients = await patientsTask ?? [];
-        var staff    = await usersTask    ?? [];
+        var users    = await usersTask    ?? [];
+        var staff    = await staffTask;
 
         var vm = new DashboardViewModel
         {
             TotalPatients  = patients.Count,
             TotalDoctors   = staff.Count(u => u.Role == UserRoles.Doctor),
             TotalNurses    = staff.Count(u => u.Role == UserRoles.Nurse),
-            TotalStaff     = staff.Count,
+            TotalStaff     = users.Count,
             RecentPatients = [.. patients.OrderByDescending(p => p.CreatedAtUtc).Take(6)],
-            RecentStaff    = [.. staff.Take(8)],
+            RecentStaff    = [.. users.Take(8)],
             Summary        = await summaryTask,
             HRSummary      = await hrTask
         };
@@ -71,7 +73,7 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
         var client = Api();
         var today  = DateTime.UtcNow.Date;
 
-        var staffTask      = client.GetFromJsonAsync<UserSummary>($"/api/users/{doctorId}", ct);
+        var staffTask      = GetStaffAsync(client, ct, UserRoles.Doctor);
         var appointTask    = client.GetFromJsonAsync<IReadOnlyList<AppointmentResponse>>($"/api/appointments?doctorUserId={doctorId}", ct);
         var encountersTask = client.GetFromJsonAsync<IReadOnlyList<EncounterResponse>>($"/api/encounters?attendingDoctorId={doctorId}&isClosed=false", ct);
 
@@ -95,7 +97,8 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
 
         var vm = new DoctorDashboardViewModel
         {
-            Doctor            = await staffTask ?? new UserSummary(doctorId, userId, string.Empty, UserRoles.Doctor, true, DateTime.UtcNow),
+            Doctor            = (await staffTask).FirstOrDefault(s => s.Id == doctorId)
+                                ?? new StaffMember(doctorId, HttpContext.Session.GetString("username") ?? "Doctor", UserRoles.Doctor),
             TodayAppointments = todayAppts,
             OpenEncounters    = encounters,
             TotalPatientsSeen = allEncounters.Select(e => e.PatientId).Distinct().Count(),

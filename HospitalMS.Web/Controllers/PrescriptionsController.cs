@@ -1,4 +1,5 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -22,7 +23,7 @@ public sealed class PrescriptionsController(IHttpClientFactory f) : AppControlle
 
         if (patientId.HasValue)
         {
-            var patient = await client.GetFromJsonAsync<PatientResponse>($"/api/patients/{patientId}", cancellationToken);
+            var patient = await GetIfAllowedAsync<PatientResponse>(client, $"/api/patients/{patientId}", cancellationToken);
             ViewBag.Patient = patient;
         }
 
@@ -32,6 +33,7 @@ public sealed class PrescriptionsController(IHttpClientFactory f) : AppControlle
     }
 
     [HttpGet("queue")]
+    [RequireSession(UserRoles.Admin, UserRoles.Pharmacist)]
     public async Task<IActionResult> Queue(CancellationToken cancellationToken)
     {
         var client = Api();
@@ -41,6 +43,7 @@ public sealed class PrescriptionsController(IHttpClientFactory f) : AppControlle
     }
 
     [HttpGet("create")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> Create(
         [FromQuery] Guid? encounterId,
         [FromQuery] Guid? patientId,
@@ -49,11 +52,10 @@ public sealed class PrescriptionsController(IHttpClientFactory f) : AppControlle
         var client = Api();
         var meds = await client.GetFromJsonAsync<IReadOnlyList<MedicationResponse>>(
             "/api/medications?activeOnly=true", cancellationToken) ?? [];
-        var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>(
-            "/api/users", cancellationToken) ?? [];
+        var users = await GetStaffAsync(client, cancellationToken);
 
         ViewBag.Medications = meds;
-        ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+        ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
         ViewBag.PreselectedEncounterId = encounterId;
         ViewBag.PreselectedPatientId = patientId;
 
@@ -65,6 +67,7 @@ public sealed class PrescriptionsController(IHttpClientFactory f) : AppControlle
     }
 
     [HttpPost("create")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> Create(CreatePrescriptionRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
@@ -74,9 +77,9 @@ public sealed class PrescriptionsController(IHttpClientFactory f) : AppControlle
         {
             ModelState.AddModelError(string.Empty, "Failed to create prescription.");
             var meds = await client.GetFromJsonAsync<IReadOnlyList<MedicationResponse>>("/api/medications?activeOnly=true", cancellationToken) ?? [];
-            var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
+            var users = await GetStaffAsync(client, cancellationToken);
             ViewBag.Medications = meds;
-            ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+            ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
             return View(request);
         }
 

@@ -122,6 +122,67 @@ public sealed class EncounterServiceTests : IntegrationTestBase
                 new UpdateEncounterRequest(EncounterType.Outpatient, "New complaint", null, null, null, null, null)));
     }
 
+    private async Task<Appointment> AddAppointmentAsync(string status = AppointmentStatus.Scheduled)
+    {
+        var appointment = TestFixtures.CreateAppointment(
+            patientId: _seededPatientId, doctorUserId: _seededDoctorId, status: status);
+        Context.Appointments.Add(appointment);
+        await Context.SaveChangesAsync();
+        return appointment;
+    }
+
+    [Fact]
+    public async Task OpenForAppointmentAsync_StartsOneEncounterAndReusesIt()
+    {
+        var appointment = await AddAppointmentAsync();
+
+        var first = await _service.OpenForAppointmentAsync(appointment.Id);
+        var second = await _service.OpenForAppointmentAsync(appointment.Id);
+
+        Assert.Equal(first.Id, second.Id);
+        Assert.Equal(appointment.Id, first.AppointmentId);
+        Assert.Equal(_seededPatientId, first.PatientId);
+        Assert.Equal(_seededDoctorId, first.AttendingDoctorId);
+    }
+
+    [Fact]
+    public async Task OpenForAppointmentAsync_StartsANewEncounter_WhenThePreviousOneIsClosed()
+    {
+        var appointment = await AddAppointmentAsync();
+        var first = await _service.OpenForAppointmentAsync(appointment.Id);
+        await _service.CloseAsync(first.Id);
+
+        var second = await _service.OpenForAppointmentAsync(appointment.Id);
+
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.False(second.IsClosed);
+    }
+
+    [Theory]
+    [InlineData(AppointmentStatus.InProgress, AppointmentStatus.Completed)]
+    [InlineData(AppointmentStatus.Cancelled, AppointmentStatus.Cancelled)]
+    public async Task CloseAsync_CompletesTheAppointment_UnlessItWasCancelled(string before, string after)
+    {
+        var appointment = await AddAppointmentAsync();
+        var encounter = await _service.OpenForAppointmentAsync(appointment.Id);
+        appointment.Status = before;
+        await Context.SaveChangesAsync();
+
+        await _service.CloseAsync(encounter.Id);
+
+        Assert.Equal(after, appointment.Status);
+    }
+
+    [Theory]
+    [InlineData(AppointmentStatus.Cancelled)]
+    [InlineData(AppointmentStatus.NoShow)]
+    public async Task OpenForAppointmentAsync_Refuses_WhenTheVisitDidNotHappen(string status)
+    {
+        var appointment = await AddAppointmentAsync(status);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.OpenForAppointmentAsync(appointment.Id));
+    }
+
     [Fact]
     public async Task GetAllAsync_FiltersByPatientId()
     {

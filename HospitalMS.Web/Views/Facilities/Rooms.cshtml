@@ -2,12 +2,16 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Rooms";
+    ViewData["ActivePage"] = "Facilities";
     var roomTypes = new[] { "General", "OperatingTheatre", "ConsultationRoom", "ProcedureRoom",
                             "Laboratory", "ConferenceRoom", "Reception", "Storage", "Utility" };
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="fw-bold">Rooms</h2>
+<div class="page-header">
+    <div>
+        <div class="section-label">Facilities</div>
+        <h1 class="page-header-title">Rooms</h1>
+    </div>
     <div class="d-flex gap-2">
         <a asp-controller="Facilities" asp-action="MaintenanceRequests" class="btn btn-outline-warning">Maintenance</a>
         <a asp-controller="Facilities" asp-action="Equipment" class="btn btn-outline-primary">Equipment</a>
@@ -17,34 +21,34 @@
 
 <div class="row g-3 mb-4">
     <div class="col-md-3">
-        <div class="card text-center">
+        <div class="card stat-tile text-center">
             <div class="card-body">
-                <div class="fs-4 fw-bold">@Model.Count</div>
-                <div class="text-muted small">Total Rooms</div>
+                <div class="stat-value">@Model.Count</div>
+                <div class="stat-label">Total Rooms</div>
             </div>
         </div>
     </div>
     <div class="col-md-3">
-        <div class="card text-center">
+        <div class="card stat-tile text-center">
             <div class="card-body">
-                <div class="fs-4 fw-bold text-success">@Model.Count(r => r.IsActive)</div>
-                <div class="text-muted small">Active</div>
+                <div class="stat-value text-success">@Model.Count(r => r.IsActive)</div>
+                <div class="stat-label">Active</div>
             </div>
         </div>
     </div>
     <div class="col-md-3">
-        <div class="card text-center">
+        <div class="card stat-tile text-center">
             <div class="card-body">
-                <div class="fs-4 fw-bold text-warning">@Model.Sum(r => r.OpenRequestCount)</div>
-                <div class="text-muted small">Open Requests</div>
+                <div class="stat-value text-warning">@Model.Sum(r => r.OpenRequestCount)</div>
+                <div class="stat-label">Open Requests</div>
             </div>
         </div>
     </div>
     <div class="col-md-3">
-        <div class="card text-center">
+        <div class="card stat-tile text-center">
             <div class="card-body">
-                <div class="fs-4 fw-bold">@Model.Sum(r => r.CapacityPersons)</div>
-                <div class="text-muted small">Total Capacity</div>
+                <div class="stat-value">@Model.Sum(r => r.CapacityPersons)</div>
+                <div class="stat-label">Total Capacity</div>
             </div>
         </div>
     </div>

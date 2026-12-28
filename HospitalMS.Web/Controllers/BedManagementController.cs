@@ -1,4 +1,5 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -23,6 +24,7 @@ public sealed class BedManagementController(IHttpClientFactory f) : AppControlle
     }
 
     [HttpGet("wards/create")]
+    [RequireSession(UserRoles.Admin)]
     public IActionResult CreateWard()
     {
         ViewData["Title"] = "Create Ward";
@@ -31,6 +33,7 @@ public sealed class BedManagementController(IHttpClientFactory f) : AppControlle
     }
 
     [HttpPost("wards/create")]
+    [RequireSession(UserRoles.Admin)]
     public async Task<IActionResult> CreateWard(CreateWardRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
@@ -81,6 +84,7 @@ public sealed class BedManagementController(IHttpClientFactory f) : AppControlle
     }
 
     [HttpGet("wards/{wardId:guid}/beds/create")]
+    [RequireSession(UserRoles.Admin)]
     public async Task<IActionResult> CreateBed(Guid wardId, CancellationToken cancellationToken)
     {
         var client = Api();
@@ -95,6 +99,7 @@ public sealed class BedManagementController(IHttpClientFactory f) : AppControlle
     }
 
     [HttpPost("wards/{wardId:guid}/beds/create")]
+    [RequireSession(UserRoles.Admin)]
     public async Task<IActionResult> CreateBed(Guid wardId, CreateBedRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
@@ -118,43 +123,47 @@ public sealed class BedManagementController(IHttpClientFactory f) : AppControlle
     // ── Allocations ───────────────────────────────────────────────────────────
 
     [HttpGet("allocate/{bedId:guid}")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse)]
     public async Task<IActionResult> Allocate(Guid bedId, CancellationToken cancellationToken)
     {
         var client = Api();
-        var bedResponse = await client.GetAsync($"/api/beds/{bedId}", cancellationToken);
-        if (!bedResponse.IsSuccessStatusCode) return NotFound();
-        var bed = await bedResponse.Content.ReadFromJsonAsync<BedResponse>(cancellationToken);
-
-        var usersResponse = await client.GetAsync("/api/users", cancellationToken);
-        IReadOnlyList<UserSummary> staff = [];
-        if (usersResponse.IsSuccessStatusCode)
-            staff = await usersResponse.Content.ReadFromJsonAsync<IReadOnlyList<UserSummary>>(cancellationToken) ?? [];
-
-        ViewBag.Bed = bed;
-        ViewBag.Staff = staff;
-        ViewData["Title"] = "Allocate Bed";
-        ViewData["ActivePage"] = "Beds";
-        return View();
+        var bed = await client.GetFromJsonAsync<BedResponse>($"/api/beds/{bedId}", cancellationToken);
+        return await AllocateFormAsync(client, bed!, cancellationToken);
     }
 
     [HttpPost("allocate/{bedId:guid}")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse)]
     public async Task<IActionResult> Allocate(Guid bedId, AllocateBedRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
+        var bed = await client.GetFromJsonAsync<BedResponse>($"/api/beds/{bedId}", cancellationToken);
         var response = await client.PostAsJsonAsync("/api/beds/allocate", request with { BedId = bedId }, cancellationToken);
-        if (response.IsSuccessStatusCode) return RedirectToAction(nameof(WardDetail), new { wardId = (await response.Content.ReadFromJsonAsync<BedAllocationResponse>(cancellationToken))?.BedId });
+        if (response.IsSuccessStatusCode) return RedirectToAction(nameof(WardDetail), new { wardId = bed!.WardId });
 
-        ViewData["Error"] = await response.Content.ReadAsStringAsync(cancellationToken);
+        ViewData["Error"] = await ApiErrorAsync(response, "The patient could not be admitted to this bed.", cancellationToken);
+        return await AllocateFormAsync(client, bed!, cancellationToken);
+    }
+
+    private async Task<IActionResult> AllocateFormAsync(HttpClient client, BedResponse bed, CancellationToken cancellationToken)
+    {
+        ViewBag.Bed = bed;
+        ViewBag.Staff = await GetStaffAsync(client, cancellationToken);
+        ViewBag.Patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>("/api/patients", cancellationToken) ?? [];
         ViewData["Title"] = "Allocate Bed";
         ViewData["ActivePage"] = "Beds";
-        return View();
+        return View("Allocate");
     }
 
     [HttpPost("discharge/{allocationId:guid}")]
     public async Task<IActionResult> Discharge(Guid allocationId, DischargePatientRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
-        await client.PostAsJsonAsync("/api/beds/discharge", request with { AllocationId = allocationId }, cancellationToken);
+        _ = Guid.TryParse(HttpContext.Session.GetString("userId"), out var userId);
+        var response = await client.PostAsJsonAsync("/api/beds/discharge",
+            request with { AllocationId = allocationId, DischargedByUserId = userId }, cancellationToken);
+
+        if (response.IsSuccessStatusCode) TempData["SuccessMessage"] = "Patient discharged.";
+        else TempData["Error"] = await ApiErrorAsync(response, "The patient could not be discharged.", cancellationToken);
         return RedirectToAction(nameof(Wards));
     }
 

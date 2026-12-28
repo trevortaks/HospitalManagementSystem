@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
@@ -89,7 +90,7 @@ public sealed class HRController(IHRService hrService) : ControllerBase
     public async Task<IActionResult> ReviewLeaveRequest(
         Guid id, [FromBody] ReviewLeaveRequestRequest request, CancellationToken ct)
     {
-        var userId = User.FindFirst("sub")?.Value;
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         if (!Guid.TryParse(userId, out var reviewerId))
             return Unauthorized();
 

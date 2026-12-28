@@ -25,6 +25,20 @@ public sealed class UsersController(IUserService userService) : ControllerBase
         return user is null ? NotFound() : Ok(user);
     }
 
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] RegisterRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            // The sign-in token for the new account is deliberately not returned to the admin.
+            var created = await userService.RegisterAsync(request, cancellationToken);
+            return CreatedAtAction(nameof(GetById), new { id = created.UserId },
+                await userService.GetByIdAsync(created.UserId, cancellationToken));
+        }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+    }
+
     [HttpPut("{id:guid}/profile")]
     public async Task<IActionResult> UpdateProfile(Guid id, [FromBody] UpdateUserProfileRequest request, CancellationToken cancellationToken)
     {

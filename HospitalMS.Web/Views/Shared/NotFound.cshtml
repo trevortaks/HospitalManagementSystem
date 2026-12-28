@@ -1,0 +1,12 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Not found";
+}
+
+<div class="dash-card">
+    <div class="patients-empty">
+        <h1 class="patients-empty-title">Not found</h1>
+        <p class="patients-empty-text">This record doesn't exist or has been removed.</p>
+        <a asp-controller="Dashboard" asp-action="Index" class="btn-primary-dash">Back to dashboard</a>
+    </div>
+</div>

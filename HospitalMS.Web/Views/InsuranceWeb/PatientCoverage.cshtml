@@ -21,12 +21,12 @@
 <div class="row g-4">
     <div class="col-lg-8">
         <div class="dash-card">
-            <div class="d-flex justify-content-between align-items-center" style="padding:1.25rem 1.5rem .75rem">
-                <h6 class="mb-0" style="color:#1e293b">Active Coverage (@Model.Count)</h6>
+            <div class="dash-card-header">
+                <h2 class="dash-card-title">Active Coverage (@Model.Count)</h2>
             </div>
             @if (!Model.Any())
             {
-                <div style="padding:.75rem 1.5rem 1.5rem;color:#94a3b8;font-size:.875rem">No insurance coverage on file.</div>
+                <div class="dash-card-note">No insurance coverage on file.</div>
             }
             else
             {
@@ -47,7 +47,7 @@
                                         }
                                         else
                                         {
-                                            <span style="color:#94a3b8;font-size:.8rem">—</span>
+                                            <span style="color:var(--text-muted);font-size:.8rem">—</span>
                                         }
                                     </td>
                                     <td>@(pi.ExpiresAt?.ToString("MMM d, yyyy") ?? "—")</td>
@@ -65,7 +65,7 @@
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="patientId" value="@patientId" />
                                                 <button type="submit" class="dropdown-item pt-dropdown-danger pf-back-btn" style="font-size:.75rem;padding:.2rem .5rem"
-                                                        onclick="return confirm('Remove this coverage?')">Remove</button>
+                                                        data-confirm="Remove this coverage?">Remove</button>
                                             </form>
                                         </div>
                                     </td>

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using HospitalMS.Business.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers;
@@ -14,6 +15,22 @@ public abstract class AppController(IHttpClientFactory httpClientFactory) : Cont
         if (!string.IsNullOrEmpty(token))
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
+    }
+
+    /// <summary>Reads part of a page the user's role may not be allowed to see: null when the API refuses it.</summary>
+    protected static async Task<T?> GetIfAllowedAsync<T>(HttpClient client, string url, CancellationToken cancellationToken = default)
+    {
+        using var response = await client.GetAsync(url, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.Forbidden) return default;
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<T>(cancellationToken);
+    }
+
+    /// <summary>Active staff for pick lists, optionally limited to some roles.</summary>
+    protected static async Task<IReadOnlyList<StaffMember>> GetStaffAsync(HttpClient client, CancellationToken cancellationToken, params string[] roles)
+    {
+        var staff = await client.GetFromJsonAsync<List<StaffMember>>("/api/staff", cancellationToken) ?? [];
+        return roles.Length == 0 ? staff : [.. staff.Where(s => roles.Contains(s.Role))];
     }
 
     /// <summary>

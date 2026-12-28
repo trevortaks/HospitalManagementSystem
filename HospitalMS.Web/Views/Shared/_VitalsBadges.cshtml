@@ -1,0 +1,32 @@
+@* Pre-consult vitals of an appointment as badges; values outside the normal range are red. *@
+@model HospitalMS.Business.Models.AppointmentResponse
+@{
+    var v = Model.PreConsultVitals!;
+    var ranges = VitalRanges.For(Model.PatientDateOfBirth, v.RecordedAtUtc);
+
+    void Badge(string text, bool abnormal, string? normal)
+    {
+        <span class="badge vital-badge @(abnormal ? "vital-abnormal" : "")" title="@(normal is null ? null : $"Normal {normal}")">@text</span>
+    }
+
+    void Flagged(string text, decimal value, VitalRange range, string unit)
+    {
+        var flag = VitalRanges.Flag(value, range);
+        Badge(text + flag, flag != "", $"{range} {unit}");
+    }
+}
+<div class="d-flex flex-wrap gap-1">
+    @{
+        if (v.BloodPressureSystolic.HasValue || v.BloodPressureDiastolic.HasValue)
+        {
+            var sys = VitalRanges.Flag(v.BloodPressureSystolic, ranges.Systolic);
+            var dia = VitalRanges.Flag(v.BloodPressureDiastolic, ranges.Diastolic);
+            Badge($"BP {v.BloodPressureSystolic?.ToString() ?? "–"}{sys}/{v.BloodPressureDiastolic?.ToString() ?? "–"}{dia}", sys + dia != "", $"{ranges.Systolic} / {ranges.Diastolic} mmHg");
+        }
+        if (v.TemperatureCelsius is { } temp) { Flagged($"{temp:0.0}°C", temp, ranges.Temperature, "°C"); }
+        if (v.HeartRateBpm is { } hr) { Flagged($"{hr} bpm", hr, ranges.HeartRate, "bpm"); }
+        if (v.RespiratoryRate is { } rr) { Flagged($"RR {rr}", rr, ranges.RespiratoryRate, "/min"); }
+        if (v.OxygenSaturationPct is { } spo2) { Flagged($"SpO₂ {spo2:0.#}%", spo2, ranges.OxygenSaturation, "%"); }
+        if (v.WeightKg is { } weight) { Badge($"{weight:0.0} kg", false, null); }
+    }
+</div>

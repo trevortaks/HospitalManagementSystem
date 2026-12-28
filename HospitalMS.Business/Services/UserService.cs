@@ -30,17 +30,44 @@ public sealed class UserService(
         if (existing is not null)
             throw new InvalidOperationException($"Username '{request.Username}' is already taken.");
 
+        // A patient login shows one patient's records, so it must name that patient.
+        Guid? linkedPatientId = null;
+        if (string.Equals(request.Role, UserRoles.Patient, StringComparison.OrdinalIgnoreCase))
+        {
+            var mrn = request.MedicalRecordNumber?.Trim();
+            linkedPatientId = await dbContext.Patients
+                .Where(p => p.MedicalRecordNumber == mrn)
+                .Select(p => (Guid?)p.Id)
+                .SingleOrDefaultAsync(cancellationToken)
+                ?? throw new ArgumentException("Enter the medical record number of an existing patient.");
+
+            if (await dbContext.Users.AnyAsync(u => u.LinkedPatientId == linkedPatientId, cancellationToken))
+                throw new InvalidOperationException("That patient already has an account.");
+        }
+
         var user = new User
         {
             Username = request.Username,
             Email = request.Email,
             Role = request.Role,
+            LinkedPatientId = linkedPatientId,
             PasswordHash = passwordHasher.HashPassword(request.Password),
             IsActive = true
         };
 
         await repository.AddAsync(user, cancellationToken);
         return BuildAuthResponse(user);
+    }
+
+    public async Task<bool> IsSetupRequiredAsync(CancellationToken cancellationToken = default) =>
+        !await dbContext.Users.AnyAsync(u => u.Role == UserRoles.Admin, cancellationToken);
+
+    public async Task<AuthResponse> RegisterFirstAdminAsync(RegisterRequest request, CancellationToken cancellationToken = default)
+    {
+        if (!await IsSetupRequiredAsync(cancellationToken))
+            throw new UnauthorizedAccessException("Accounts can only be created by an administrator.");
+
+        return await RegisterAsync(request with { Role = UserRoles.Admin }, cancellationToken);
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
@@ -64,6 +91,24 @@ public sealed class UserService(
             .ToListAsync(cancellationToken);
 
         return users.Select(ToSummary).ToArray();
+    }
+
+    public async Task<IReadOnlyList<StaffMember>> GetStaffAsync(CancellationToken cancellationToken = default)
+    {
+        var users = await dbContext.Users
+            .AsNoTracking()
+            .Where(u => u.IsActive && u.Role != UserRoles.Patient)
+            .Select(u => new { u.Id, u.FirstName, u.LastName, u.Username, u.Role })
+            .ToListAsync(cancellationToken);
+
+        return users
+            .Select(u =>
+            {
+                var fullName = $"{u.FirstName} {u.LastName}".Trim();
+                return new StaffMember(u.Id, fullName.Length > 0 ? fullName : u.Username, u.Role);
+            })
+            .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
     }
 
     public async Task<UserSummary?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)

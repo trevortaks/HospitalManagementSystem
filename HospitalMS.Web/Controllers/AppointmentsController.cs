@@ -1,5 +1,10 @@
+using System.Net;
+using System.Text;
+using HospitalMS.Business;
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
+using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers;
@@ -26,87 +31,125 @@ public sealed class AppointmentsController(IHttpClientFactory f) : AppController
     }
 
     [HttpGet("create")]
-    public async Task<IActionResult> Create(CancellationToken cancellationToken)
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor, UserRoles.Receptionist)]
+    public IActionResult Create()
     {
-        var client = Api();
-        var patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>(
-            "/api/patients", cancellationToken) ?? [];
-        var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>(
-            "/api/users", cancellationToken) ?? [];
-
-        ViewBag.Patients = patients;
-        ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
-        return View(new CreateAppointmentRequest(Guid.Empty, Guid.Empty, DateTime.Today.AddHours(9)));
+        var start = DateTime.UtcNow.Date.AddDays(1).AddHours(9);
+        return View(new CreateAppointmentForm { StartsAtUtc = start, EndsAtUtc = start.AddMinutes(30) });
     }
 
     [HttpPost("create")]
-    public async Task<IActionResult> Create(CreateAppointmentRequest request, CancellationToken cancellationToken)
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor, UserRoles.Receptionist)]
+    public async Task<IActionResult> Create(CreateAppointmentForm form, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var response = await client.PostAsJsonAsync("/api/appointments", request, cancellationToken);
+        if (!ModelState.IsValid) return View(form);
 
+        var response = await Api().PostAsJsonAsync("/api/appointments", form.ToRequest(), cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
-            ModelState.AddModelError(string.Empty, "Failed to create appointment.");
-            var patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>("/api/patients", cancellationToken) ?? [];
-            var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
-            ViewBag.Patients = patients;
-            ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
-            return View(request);
+            ModelState.AddModelError(string.Empty, await ApiErrorAsync(response, "Failed to create appointment.", cancellationToken));
+            return View(form);
         }
 
         TempData["SuccessMessage"] = "Appointment scheduled.";
         return RedirectToAction("Index");
     }
 
+    /// <summary>Patient matches for the booking form's search box.</summary>
+    [HttpGet("patient-search")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor, UserRoles.Receptionist)]
+    public async Task<IActionResult> SearchPatients(string? q, CancellationToken cancellationToken)
+    {
+        var patients = await Api().GetFromJsonAsync<IReadOnlyList<PatientSearchResult>>(
+            $"/api/patients/search{BuildQueryString(("q", q))}", cancellationToken) ?? [];
+        return Json(patients.Select(p => new
+        {
+            id = p.Id,
+            label = $"{p.Name} ({p.MedicalRecordNumber})",
+            detail = $"Born {p.DateOfBirth:d MMM yyyy}"
+        }));
+    }
+
+    /// <summary>Doctor matches for the booking form's search box; every doctor when nothing is typed.</summary>
+    [HttpGet("doctor-search")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor, UserRoles.Receptionist)]
+    public async Task<IActionResult> SearchDoctors(string? q, CancellationToken cancellationToken)
+    {
+        var words = (q ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var doctors = await GetStaffAsync(Api(), cancellationToken, UserRoles.Doctor);
+        return Json(doctors
+            .Where(d => words.All(w => d.Name.Contains(w, StringComparison.OrdinalIgnoreCase)))
+            .Take(20)
+            .Select(d => new { id = d.Id, label = d.Name }));
+    }
+
     [HttpGet("{id:guid}/edit")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor, UserRoles.Receptionist)]
     public async Task<IActionResult> Edit(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var appointment = await client.GetFromJsonAsync<AppointmentResponse>(
-            $"/api/appointments/{id}", cancellationToken);
-
+        var appointment = await GetAppointmentAsync(id, cancellationToken);
         if (appointment is null) return NotFound();
 
-        var patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>("/api/patients", cancellationToken) ?? [];
-        var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
-
-        ViewBag.Patients = patients;
-        ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
         ViewBag.Appointment = appointment;
-        ViewBag.AppointmentId = id;
-
-        return View(new UpdateAppointmentRequest(
-            appointment.ScheduledAtUtc, appointment.DurationMinutes,
-            appointment.Type, appointment.Reason, appointment.Notes));
+        return View(new AppointmentForm
+        {
+            StartsAtUtc = appointment.ScheduledAtUtc,
+            EndsAtUtc   = appointment.EndsAtUtc,
+            Type        = appointment.Type,
+            Reason      = appointment.Reason,
+            Notes       = appointment.Notes
+        });
     }
 
     [HttpPost("{id:guid}/edit")]
-    public async Task<IActionResult> Edit(Guid id, UpdateAppointmentRequest request, CancellationToken cancellationToken)
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor, UserRoles.Receptionist)]
+    public async Task<IActionResult> Edit(Guid id, AppointmentForm form, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var response = await client.PutAsJsonAsync($"/api/appointments/{id}", request, cancellationToken);
-
-        if (!response.IsSuccessStatusCode)
+        if (ModelState.IsValid)
         {
-            ModelState.AddModelError(string.Empty, "Failed to update appointment.");
-            var patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>("/api/patients", cancellationToken) ?? [];
-            var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
-            ViewBag.Patients = patients;
-            ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
-            ViewBag.AppointmentId = id;
-            return View(request);
+            var response = await Api().PutAsJsonAsync($"/api/appointments/{id}", form.ToUpdateRequest(), cancellationToken);
+            if (response.IsSuccessStatusCode)
+            {
+                TempData["SuccessMessage"] = "Appointment updated.";
+                return RedirectToAction("Index");
+            }
+            ModelState.AddModelError(string.Empty, await ApiErrorAsync(response, "Failed to update appointment.", cancellationToken));
         }
 
-        TempData["SuccessMessage"] = "Appointment updated.";
-        return RedirectToAction("Index");
+        ViewBag.Appointment = await GetAppointmentAsync(id, cancellationToken);
+        return View(form);
+    }
+
+    /// <summary>The appointment as an iCalendar file, which Outlook, Google Calendar and Apple Calendar can all import.</summary>
+    [HttpGet("{id:guid}/calendar.ics")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.Receptionist)]
+    public async Task<IActionResult> CalendarFile(Guid id, CancellationToken cancellationToken)
+    {
+        var appointment = await GetAppointmentAsync(id, cancellationToken);
+        return appointment is null
+            ? NotFound()
+            : File(Encoding.UTF8.GetBytes(AppointmentCalendar.ToIcs(appointment)), "text/calendar", $"appointment-{appointment.ScheduledAtUtc:yyyyMMdd-HHmm}.ics");
+    }
+
+    private async Task<AppointmentResponse?> GetAppointmentAsync(Guid id, CancellationToken cancellationToken)
+    {
+        using var response = await Api().GetAsync($"/api/appointments/{id}", cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<AppointmentResponse>(cancellationToken);
     }
 
     [HttpPost("{id:guid}/vitals")]
     public async Task<IActionResult> RecordVitals(Guid id, [FromForm] RecordAppointmentVitalsRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
-        await client.PostAsJsonAsync($"/api/appointments/{id}/vitals", request, cancellationToken);
+        var response = await client.PostAsJsonAsync($"/api/appointments/{id}/vitals", request, cancellationToken);
+
+        if (response.IsSuccessStatusCode)
+            TempData["SuccessMessage"] = "Vitals recorded.";
+        else
+            TempData["Error"] = await ApiErrorAsync(response, "Failed to record vitals.", cancellationToken);
+
         var returnUrl = Request.Form["returnUrl"].FirstOrDefault();
         return Redirect(string.IsNullOrEmpty(returnUrl) ? "/appointments" : returnUrl);
     }
@@ -117,6 +160,9 @@ public sealed class AppointmentsController(IHttpClientFactory f) : AppController
         var client = Api();
         var response = await client.PatchAsJsonAsync($"/api/appointments/{id}/status",
             new PatchAppointmentStatusRequest(status), cancellationToken);
+
+        if (response.IsSuccessStatusCode && status == "InProgress")
+            return RedirectToAction("Index", "AppointmentOrders", new { id });
 
         if (response.IsSuccessStatusCode)
             TempData["SuccessMessage"] = $"Appointment marked {StatusLabel(status)}.";

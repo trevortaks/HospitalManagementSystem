@@ -3,19 +3,23 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Inventory Items";
+    ViewData["ActivePage"] = "Inventory";
     var categories = (IReadOnlyList<InventoryCategoryResponse>)ViewBag.Categories;
     var categoryId = (Guid?)ViewBag.CategoryId;
     var lowStockOnly = (bool?)ViewBag.LowStockOnly;
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="fw-bold">Inventory Items</h2>
-    <a asp-controller="Inventory" asp-action="CreateItem" class="btn btn-primary">+ New Item</a>
+<div class="page-header">
+    <div>
+        <div class="section-label">Inventory</div>
+        <h1 class="page-header-title">Inventory Items</h1>
+    </div>
+    <a asp-roles="Admin,Pharmacist" asp-controller="Inventory" asp-action="CreateItem" class="btn btn-primary">+ New Item</a>
 </div>
 
 <form method="get" class="row g-2 mb-4">
     <div class="col-md-4">
-        <select name="categoryId" class="form-select" onchange="this.form.submit()">
+        <select name="categoryId" class="form-select" data-autosubmit>
             <option value="">All Categories</option>
             @foreach (var cat in categories)
             {
@@ -25,7 +29,7 @@
     </div>
     <div class="col-auto d-flex align-items-center gap-2">
         <input type="checkbox" class="form-check-input" name="lowStockOnly" id="lowStockOnly"
-               value="true" checked="@(lowStockOnly == true)" onchange="this.form.submit()" />
+               value="true" checked="@(lowStockOnly == true)" data-autosubmit />
         <label class="form-check-label" for="lowStockOnly">Low stock only</label>
     </div>
 </form>

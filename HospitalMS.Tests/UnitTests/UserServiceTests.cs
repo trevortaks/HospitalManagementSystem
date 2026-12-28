@@ -62,6 +62,37 @@ public sealed class UserServiceTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task RegisterFirstAdminAsync_AlwaysCreatesAnAdmin_EvenWhenOtherUsersExist()
+    {
+        Context.Users.Add(TestFixtures.CreateUser(username: "nurse", role: UserRoles.Nurse));
+        await Context.SaveChangesAsync();
+
+        await using var ctx = CreateContext();
+        var service = CreateService(ctx);
+        Assert.True(await service.IsSetupRequiredAsync());
+
+        var result = await service.RegisterFirstAdminAsync(
+            new RegisterRequest("boss", "b@test.com", "Password1!", UserRoles.Doctor));
+
+        Assert.Equal(UserRoles.Admin, result.Role);
+        Assert.False(await service.IsSetupRequiredAsync());
+    }
+
+    [Theory]
+    [InlineData(UserRoles.Admin)]
+    [InlineData(UserRoles.Nurse)]
+    public async Task RegisterFirstAdminAsync_IsRefused_OnceAnAdminExists(string requestedRole)
+    {
+        await using var ctx = CreateContext();
+        var service = CreateService(ctx);
+        await service.RegisterFirstAdminAsync(new RegisterRequest("boss", "b@test.com", "Password1!", UserRoles.Admin));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.RegisterFirstAdminAsync(new RegisterRequest("intruder", "i@test.com", "Password1!", requestedRole)));
+        Assert.DoesNotContain(await service.GetAllAsync(), u => u.Username == "intruder");
+    }
+
+    [Fact]
     public async Task LoginAsync_ThrowsUnauthorizedAccessException_WhenUserNotFound()
     {
         await using var ctx = CreateContext();
@@ -146,5 +177,50 @@ public sealed class UserServiceTests : IntegrationTestBase
 
         await Assert.ThrowsAsync<KeyNotFoundException>(
             () => service.ToggleActiveAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task GetStaffAsync_ListsActiveStaffOnly_WithDisplayNames()
+    {
+        var doctor = TestFixtures.CreateUser(username: "doc", role: UserRoles.Doctor);
+        (doctor.FirstName, doctor.LastName) = ("Ada", "Moyo");
+        var nurse = TestFixtures.CreateUser(username: "nina", role: UserRoles.Nurse);
+        (nurse.FirstName, nurse.LastName) = (null, null);
+        var inactive = TestFixtures.CreateUser(username: "gone", role: UserRoles.Doctor);
+        inactive.IsActive = false;
+        Context.Users.AddRange(doctor, nurse, inactive, TestFixtures.CreateUser(username: "pat", role: UserRoles.Patient));
+        await Context.SaveChangesAsync();
+
+        await using var ctx = CreateContext();
+        var staff = await CreateService(ctx).GetStaffAsync();
+
+        Assert.Equal(["Ada Moyo", "nina"], staff.Select(s => s.Name));
+    }
+
+    [Fact]
+    public async Task RegisterAsync_LinksAPatientAccountToItsRecord_Once()
+    {
+        var patient = TestFixtures.CreatePatient();
+        Context.Patients.Add(patient);
+        await Context.SaveChangesAsync();
+
+        await using var ctx = CreateContext();
+        var service = CreateService(ctx);
+        var result = await service.RegisterAsync(new RegisterRequest(
+            "pat", "p@test.com", "Password1!", UserRoles.Patient, $" {patient.MedicalRecordNumber} "));
+
+        Assert.Equal(patient.Id, (await ctx.Users.FindAsync(result.UserId))!.LinkedPatientId);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.RegisterAsync(new RegisterRequest(
+            "pat2", "p2@test.com", "Password1!", UserRoles.Patient, patient.MedicalRecordNumber)));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("unknown")]
+    public async Task RegisterAsync_RefusesAPatientAccount_WithoutAKnownRecord(string? mrn)
+    {
+        await using var ctx = CreateContext();
+        await Assert.ThrowsAsync<ArgumentException>(() => CreateService(ctx).RegisterAsync(
+            new RegisterRequest("pat", "p@test.com", "Password1!", UserRoles.Patient, mrn)));
     }
 }

@@ -27,12 +27,15 @@ Ports 22, 80 and 443 must be open in the hosting provider's firewall.
 
 ## First login
 
-Open the site, pass the browser prompt, and create the first account at `/auth/register` with the
-Admin role.
+Open the site, pass the browser prompt, and create the first Admin account at
+`/auth/register`.
 
-**Keep the browser prompt.** Registration currently lets anyone who reaches the page create an account
-with any role, including Admin. Remove the `auth_basic` lines from `deploy/deploy.sh` only
-after that is fixed.
+That page works without signing in only until the first Admin exists. After that, an Admin adds every
+other account from **Add account** in the menu.
+
+The browser prompt is a second layer in front of the whole site, except doctors' calendar feeds
+(`/calendar-feeds/<secret>.ics`), which Outlook and Google fetch without a password. To drop it, remove the `auth_basic`
+lines from `deploy/deploy.sh`, but only once the first Admin account exists.
 
 ## On the server
 

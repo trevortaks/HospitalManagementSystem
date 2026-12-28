@@ -6,14 +6,76 @@
 // The Content-Security-Policy (default-src 'self') blocks inline <script> blocks and
 // on* attributes, so page behaviour lives here and is wired up through data attributes.
 
-// <button data-confirm="Are you sure?"> — asks before submitting / following the click.
+// <button data-confirm="Are you sure?"> — asks before submitting / following the click; an empty value does not ask.
 document.addEventListener('click', e => {
     const el = e.target.closest('[data-confirm]');
-    if (el && !window.confirm(el.dataset.confirm)) {
+    if (el?.dataset.confirm && !window.confirm(el.dataset.confirm)) {
         e.preventDefault();
         e.stopImmediatePropagation();
     }
 }, true);
+
+// <select data-autosubmit> / <input data-autosubmit> — submits its form on change.
+document.querySelectorAll('[data-autosubmit]').forEach(el =>
+    el.addEventListener('change', () => el.form.submit()));
+
+// <button data-print> — prints the page.
+document.querySelectorAll('[data-print]').forEach(el =>
+    el.addEventListener('click', () => window.print()));
+
+// <input data-absolute-url value="/path"> — shows the full address, using the one the browser is on.
+document.querySelectorAll('[data-absolute-url]').forEach(el => { el.value = new URL(el.value, location.origin).href; });
+
+// <button data-copy="#input"> — copies that input; where the clipboard is unavailable (plain http) it is left selected.
+document.querySelectorAll('[data-copy]').forEach(btn => btn.addEventListener('click', async () => {
+    const input = document.querySelector(btn.dataset.copy);
+    input.select();
+    try {
+        await navigator.clipboard.writeText(input.value);
+        btn.textContent = 'Copied';
+    } catch {
+        btn.textContent = 'Press Ctrl+C';
+    }
+}));
+
+// Sidebar (Shared/_Layout): slides over on mobile, collapses on desktop and remembers it.
+const dashBody = document.getElementById('dashBody');
+if (dashBody) {
+    const isMobile = () => window.innerWidth < 768;
+    document.getElementById('sidebarToggle')?.addEventListener('click', () => {
+        if (isMobile()) {
+            dashBody.classList.toggle('sidebar-open');
+        } else {
+            localStorage.setItem('sidebarCollapsed', dashBody.classList.toggle('sidebar-collapsed'));
+        }
+    });
+    document.getElementById('dashOverlay')?.addEventListener('click', () => dashBody.classList.remove('sidebar-open'));
+    if (!isMobile() && localStorage.getItem('sidebarCollapsed') === 'true') {
+        dashBody.classList.add('sidebar-collapsed');
+    }
+}
+
+// Row menus sit in tables that clip whatever overflows them, so position them against the window.
+document.querySelectorAll('.pt-actions-btn[data-bs-toggle="dropdown"]').forEach(el =>
+    new bootstrap.Dropdown(el, { popperConfig: config => ({
+        ...config,
+        strategy: 'fixed',
+        // A long menu may cover its button rather than run off the screen.
+        modifiers: [...config.modifiers, { name: 'preventOverflow', options: { altAxis: true, tether: false } }]
+    }) }));
+
+// Success / error toasts rendered by Shared/_Layout from TempData.
+document.querySelectorAll('.toast').forEach(el => bootstrap.Toast.getOrCreateInstance(el).show());
+
+// Show / hide password (Auth/Login).
+document.querySelectorAll('.password-toggle').forEach(btn => btn.addEventListener('click', () => {
+    const input = btn.closest('.password-wrapper').querySelector('input');
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.querySelector('svg').innerHTML = show
+        ? '<line x1="1" y1="1" x2="23" y2="23"/><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M6.53 6.53A10 10 0 0 0 5 10"/>'
+        : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+}));
 
 // Insurance claim status forms (Billing/InvoiceDetail): show the approved-amount field
 // only for Approved/Paid and the rejection reason only for Rejected. Disabled inputs

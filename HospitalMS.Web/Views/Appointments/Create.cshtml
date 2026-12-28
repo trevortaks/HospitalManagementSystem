@@ -1,11 +1,8 @@
-@model HospitalMS.Business.Models.CreateAppointmentRequest
+@model CreateAppointmentForm
 @using HospitalMS.Data.Persistence.Entities
 @{
     ViewData["Title"] = "New Appointment";
     ViewData["ActivePage"] = "Appointments";
-
-    var patients = ViewBag.Patients as IReadOnlyList<HospitalMS.Business.Models.PatientResponse> ?? [];
-    var doctors  = ViewBag.Doctors  as IReadOnlyList<HospitalMS.Business.Models.UserSummary>    ?? [];
 }
 
 <div class="page-header">
@@ -49,41 +46,30 @@
 
                     <div class="pf-grid-2 mb-4">
                         <div class="pf-field">
-                            <label asp-for="PatientId" class="pf-label">Patient <span class="pf-required">*</span></label>
-                            <select asp-for="PatientId" class="pf-input">
-                                <option value="">— Select patient —</option>
-                                @foreach (var p in patients)
-                                {
-                                    <option value="@p.Id">@p.FirstName @p.LastName (@p.MedicalRecordNumber)</option>
-                                }
-                            </select>
+                            <label asp-for="PatientSearch" class="pf-label">Patient <span class="pf-required">*</span></label>
+                            <div class="search-pick" data-search-pick="/appointments/patient-search" data-min-length="2">
+                                <input asp-for="PatientSearch" type="text" class="pf-input" placeholder="Search by name, MRN or phone…" autocomplete="off"
+                                       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="PatientSearchList" />
+                                <input asp-for="PatientId" type="hidden" />
+                                <ul id="PatientSearchList" class="search-pick-list" role="listbox" aria-label="Patient results" hidden></ul>
+                                <div class="search-pick-status" role="status" hidden></div>
+                            </div>
                             <span asp-validation-for="PatientId" class="pf-error"></span>
                         </div>
                         <div class="pf-field">
-                            <label asp-for="DoctorUserId" class="pf-label">Doctor <span class="pf-required">*</span></label>
-                            <select asp-for="DoctorUserId" class="pf-input">
-                                <option value="">— Select doctor —</option>
-                                @foreach (var d in doctors)
-                                {
-                                    <option value="@d.Id">@d.Username (@d.Role)</option>
-                                }
-                            </select>
+                            <label asp-for="DoctorSearch" class="pf-label">Doctor <span class="pf-required">*</span></label>
+                            <div class="search-pick" data-search-pick="/appointments/doctor-search" data-min-length="0">
+                                <input asp-for="DoctorSearch" type="text" class="pf-input" placeholder="Search by name…" autocomplete="off"
+                                       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="DoctorSearchList" />
+                                <input asp-for="DoctorUserId" type="hidden" />
+                                <ul id="DoctorSearchList" class="search-pick-list" role="listbox" aria-label="Doctor results" hidden></ul>
+                                <div class="search-pick-status" role="status" hidden></div>
+                            </div>
                             <span asp-validation-for="DoctorUserId" class="pf-error"></span>
                         </div>
                     </div>
 
-                    <div class="pf-grid-2 mb-4">
-                        <div class="pf-field">
-                            <label asp-for="ScheduledAtUtc" class="pf-label">Date &amp; Time (UTC) <span class="pf-required">*</span></label>
-                            <input asp-for="ScheduledAtUtc" type="datetime-local" class="pf-input" />
-                            <span asp-validation-for="ScheduledAtUtc" class="pf-error"></span>
-                        </div>
-                        <div class="pf-field">
-                            <label asp-for="DurationMinutes" class="pf-label">Duration (minutes)</label>
-                            <input asp-for="DurationMinutes" type="number" class="pf-input" min="5" max="480" />
-                            <span asp-validation-for="DurationMinutes" class="pf-error"></span>
-                        </div>
-                    </div>
+                    <partial name="_TimeFields" />
 
                     <div class="pf-field mb-4">
                         <label asp-for="Type" class="pf-label">Appointment Type</label>
@@ -127,8 +113,9 @@
                     Tips
                 </div>
                 <ul class="pf-tips-list">
-                    <li>Scheduled time is in <strong>UTC</strong> — convert from local time if needed.</li>
-                    <li>Default duration is <strong>30 minutes</strong>. Adjust for procedures or consultations.</li>
+                    <li>Start and end are in <strong>UTC</strong>. Your local time is shown underneath them.</li>
+                    <li>Moving the start moves the end with it, so the <strong>length stays the same</strong>.</li>
+                    <li>Once booked, use <strong>Add to calendar</strong> in the appointments list for Outlook or Google.</li>
                     <li>An appointment can be linked to a <strong>clinical encounter</strong> once the patient arrives.</li>
                 </ul>
             </div>
@@ -138,4 +125,5 @@
 
 @section Scripts {
     @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
+    <script src="~/js/pages/appointment-form.js" asp-append-version="true"></script>
 }

@@ -1,4 +1,5 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -24,6 +25,7 @@ public sealed class SupplyChainController(IHttpClientFactory f) : AppController(
     }
 
     [HttpGet("suppliers/create")]
+    [RequireSession(UserRoles.Admin)]
     public IActionResult CreateSupplier()
     {
         ViewData["Title"] = "Add Supplier";
@@ -32,6 +34,7 @@ public sealed class SupplyChainController(IHttpClientFactory f) : AppController(
     }
 
     [HttpPost("suppliers/create")]
+    [RequireSession(UserRoles.Admin)]
     public async Task<IActionResult> CreateSupplier(CreateSupplierRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
@@ -75,10 +78,7 @@ public sealed class SupplyChainController(IHttpClientFactory f) : AppController(
             "/api/suppliers?activeOnly=true", cancellationToken) ?? [];
         var items = await client.GetFromJsonAsync<IReadOnlyList<InventoryItemResponse>>(
             "/api/inventory/items", cancellationToken) ?? [];
-        var usersResponse = await client.GetAsync("/api/users", cancellationToken);
-        IReadOnlyList<UserSummary> staff = [];
-        if (usersResponse.IsSuccessStatusCode)
-            staff = await usersResponse.Content.ReadFromJsonAsync<IReadOnlyList<UserSummary>>(cancellationToken) ?? [];
+        var staff = await GetStaffAsync(client, cancellationToken);
 
         ViewBag.Suppliers = suppliers;
         ViewBag.Items = items;
@@ -130,10 +130,7 @@ public sealed class SupplyChainController(IHttpClientFactory f) : AppController(
         var receipts = await client.GetFromJsonAsync<IReadOnlyList<GoodsReceiptResponse>>(
             $"/api/purchase-orders/{id}/receipts", cancellationToken) ?? [];
 
-        var usersResponse = await client.GetAsync("/api/users", cancellationToken);
-        IReadOnlyList<UserSummary> staff = [];
-        if (usersResponse.IsSuccessStatusCode)
-            staff = await usersResponse.Content.ReadFromJsonAsync<IReadOnlyList<UserSummary>>(cancellationToken) ?? [];
+        var staff = await GetStaffAsync(client, cancellationToken);
 
         ViewBag.Receipts = receipts;
         ViewBag.Staff = staff;

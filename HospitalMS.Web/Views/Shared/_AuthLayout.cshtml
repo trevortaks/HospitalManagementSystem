@@ -1,3 +1,8 @@
+@* Pages outside the signed-in shell: home, sign-in, account set-up, privacy and errors. *@
+@{
+    var signedIn = !string.IsNullOrEmpty(Context.Session.GetString("jwt_token"));
+    var isHome = ViewData["ActivePage"]?.ToString() == "Home";
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,10 +11,47 @@
     <title>@ViewData["Title"] - HospitalMS</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/HospitalMS.Web.styles.css" asp-append-version="true" />
 </head>
-<body class="auth-body">
-    @RenderBody()
+<body class="site-body">
+    <header class="site-header">
+        <div class="site-wrap">
+            <a class="brand" href="~/">
+                <partial name="_BrandMark" />
+                <span>
+                    <span class="brand-name">HospitalMS</span>
+                    <span class="brand-sub">Hospital Management System</span>
+                </span>
+            </a>
+            <nav class="site-nav" aria-label="Main">
+                @if (!signedIn)
+                {
+                    <a class="site-nav-link @(isHome ? "active" : "")" href="~/">Home</a>
+                    <a class="site-nav-link" href="~/#how-it-works">How it works</a>
+                    <a class="site-nav-link" href="~/#features">Features</a>
+                    <a class="btn-white" asp-controller="Auth" asp-action="Login">Log in</a>
+                }
+                else
+                {
+                    <a class="btn-white" asp-controller="Dashboard" asp-action="Index">Dashboard</a>
+                }
+            </nav>
+        </div>
+    </header>
+
+    <main class="site-main">
+        @RenderBody()
+    </main>
+
+    <footer class="site-footer">
+        <div class="site-wrap">
+            <span class="brand">
+                <partial name="_BrandMark" />
+                <span class="brand-name">HospitalMS</span>
+            </span>
+            <span>&copy; @DateTime.UtcNow.Year HospitalMS. All rights reserved.</span>
+        </div>
+    </footer>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>

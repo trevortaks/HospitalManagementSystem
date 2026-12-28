@@ -8,7 +8,7 @@ namespace HospitalMS.API.Controllers;
 
 [ApiController]
 [Route("api/inventory/items")]
-[RoleBasedAuth(UserRoles.Admin, UserRoles.Pharmacist, UserRoles.Nurse)]
+[RoleBasedAuth(UserRoles.Admin, UserRoles.Pharmacist, UserRoles.Nurse, UserRoles.AccountsManager)]
 public sealed class InventoryItemsController(IInventoryService inventoryService) : ControllerBase
 {
     [HttpGet]

@@ -3,17 +3,21 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Maintenance Requests";
+    ViewData["ActivePage"] = "Facilities";
     var currentStatus = (string?)ViewBag.Status;
     var rooms    = (IReadOnlyList<RoomResponse>)ViewBag.Rooms;
     var equipment = (IReadOnlyList<EquipmentResponse>)ViewBag.Equipment;
-    var staff    = (IReadOnlyList<UserSummary>)ViewBag.Staff;
+    var staff    = (IReadOnlyList<StaffMember>)ViewBag.Staff;
     var statuses = new[] { "Open", "InProgress", "OnHold", "Resolved", "Closed" };
     var priorities = new[] { "Low", "Medium", "High", "Critical" };
     var reqTypes   = new[] { "Corrective", "Preventive", "Emergency", "Inspection" };
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="fw-bold">Maintenance Requests</h2>
+<div class="page-header">
+    <div>
+        <div class="section-label">Facilities</div>
+        <h1 class="page-header-title">Maintenance Requests</h1>
+    </div>
     <div class="d-flex gap-2">
         <a asp-controller="Facilities" asp-action="Rooms" class="btn btn-outline-secondary">Rooms</a>
         <a asp-controller="Facilities" asp-action="Equipment" class="btn btn-outline-secondary">Equipment</a>
@@ -140,7 +144,7 @@ else
                                 <option value="">Select...</option>
                                 @foreach (var u in staff)
                                 {
-                                    <option value="@u.Id">@u.Username</option>
+                                    <option value="@u.Id">@u.Name</option>
                                 }
                             </select>
                         </div>

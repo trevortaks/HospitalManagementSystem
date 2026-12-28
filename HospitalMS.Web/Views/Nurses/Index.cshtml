@@ -2,41 +2,43 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Nurses";
+    ViewData["ActivePage"] = "Nurses";
     var activeCount   = Model.Count(n => n.IsActive);
     var inactiveCount = Model.Count(n => !n.IsActive);
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="fw-bold">Nurses</h2>
+<div class="page-header">
+    <div>
+        <div class="section-label">Clinical staff</div>
+        <h1 class="page-header-title">Nurses</h1>
+    </div>
     <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createModal">
         + Add Nurse
     </button>
 </div>
 
-}
-
 <div class="row g-3 mb-4">
     <div class="col-md-4">
-        <div class="card border-0 shadow-sm h-100">
+        <div class="card stat-tile border-0 shadow-sm h-100">
             <div class="card-body">
-                <div class="text-muted small mb-1">Total Nurses</div>
-                <div class="fs-2 fw-bold">@Model.Count</div>
+                <div class="stat-label mb-1">Total Nurses</div>
+                <div class="stat-value">@Model.Count</div>
             </div>
         </div>
     </div>
     <div class="col-md-4">
-        <div class="card border-0 shadow-sm h-100">
+        <div class="card stat-tile border-0 shadow-sm h-100">
             <div class="card-body">
-                <div class="text-muted small mb-1">Active</div>
-                <div class="fs-2 fw-bold text-success">@activeCount</div>
+                <div class="stat-label mb-1">Active</div>
+                <div class="stat-value text-success">@activeCount</div>
             </div>
         </div>
     </div>
     <div class="col-md-4">
-        <div class="card border-0 shadow-sm h-100">
+        <div class="card stat-tile border-0 shadow-sm h-100">
             <div class="card-body">
-                <div class="text-muted small mb-1">Inactive</div>
-                <div class="fs-2 fw-bold text-secondary">@inactiveCount</div>
+                <div class="stat-label mb-1">Inactive</div>
+                <div class="stat-value text-secondary">@inactiveCount</div>
             </div>
         </div>
     </div>

@@ -17,10 +17,11 @@
 
 <div class="page-header">
     <div>
+        <div class="section-label">Imaging</div>
         <h1 class="page-header-title">Imaging Requests</h1>
         <div class="page-header-subtitle">Total: <strong>@Model.Count</strong></div>
     </div>
-    <a asp-action="Create" asp-route-patientId="@patientId" class="btn-primary-dash">
+    <a asp-roles="Admin,Doctor" asp-action="Create" asp-route-patientId="@patientId" class="btn-primary-dash">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
         </svg>
@@ -86,7 +87,7 @@
                                 }
                                 else
                                 {
-                                    <span style="color:#94a3b8;font-size:.8rem">—</span>
+                                    <span style="color:var(--text-muted);font-size:.8rem">—</span>
                                 }
                             </td>
                             <td><span class="appt-status-badge @StatusClass(r.Status)">@r.Status</span></td>
@@ -108,7 +109,7 @@
                                                     @Html.AntiForgeryToken()
                                                     <input type="hidden" name="patientId" value="@patientId" />
                                                     <button type="submit" class="dropdown-item pt-dropdown-item pt-dropdown-danger"
-                                                            onclick="return confirm('Cancel this imaging request?')">Cancel</button>
+                                                            data-confirm="Cancel this imaging request?">Cancel</button>
                                                 </form>
                                             </li>
                                         }

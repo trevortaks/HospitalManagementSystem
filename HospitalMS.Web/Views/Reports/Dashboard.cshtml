@@ -2,13 +2,17 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Dashboard";
+    ViewData["ActivePage"] = "Reports";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="fw-bold">Analytics Dashboard</h2>
+<div class="page-header">
+    <div>
+        <div class="section-label">Reports</div>
+        <h1 class="page-header-title">Analytics Dashboard</h1>
+    </div>
     <div class="d-flex gap-2">
         <a asp-controller="Reports" asp-action="Patients" class="btn btn-outline-primary btn-sm">Patients</a>
-        <a asp-controller="Reports" asp-action="Revenue" class="btn btn-outline-success btn-sm">Revenue</a>
+        <a asp-roles="Admin,AccountsManager" asp-controller="Reports" asp-action="Revenue" class="btn btn-outline-success btn-sm">Revenue</a>
         <a asp-controller="Reports" asp-action="Occupancy" class="btn btn-outline-info btn-sm">Occupancy</a>
         <a asp-controller="Reports" asp-action="Inventory" class="btn btn-outline-warning btn-sm">Inventory</a>
     </div>
@@ -22,28 +26,28 @@ else
 {
     <div class="row g-3 mb-4">
         <div class="col-md-3 col-sm-6">
-            <div class="card h-100 border-0 shadow-sm">
+            <div class="card stat-tile h-100 border-0 shadow-sm">
                 <div class="card-body">
-                    <div class="text-muted small mb-1">Total Patients</div>
-                    <div class="fs-2 fw-bold">@Model.TotalPatients.ToString("N0")</div>
+                    <div class="stat-label mb-1">Total Patients</div>
+                    <div class="stat-value">@Model.TotalPatients.ToString("N0")</div>
                     <div class="text-success small">+@Model.NewPatientsThisMonth new this month</div>
                 </div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6">
-            <div class="card h-100 border-0 shadow-sm">
+            <div class="card stat-tile h-100 border-0 shadow-sm">
                 <div class="card-body">
-                    <div class="text-muted small mb-1">Appointments</div>
-                    <div class="fs-2 fw-bold">@Model.AppointmentsToday</div>
+                    <div class="stat-label mb-1">Appointments</div>
+                    <div class="stat-value">@Model.AppointmentsToday</div>
                     <div class="text-muted small">@Model.AppointmentsThisWeek this week</div>
                 </div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6">
-            <div class="card h-100 border-0 shadow-sm">
+            <div class="card stat-tile h-100 border-0 shadow-sm">
                 <div class="card-body">
-                    <div class="text-muted small mb-1">Bed Occupancy</div>
-                    <div class="fs-2 fw-bold">@Model.OccupancyRate%</div>
+                    <div class="stat-label mb-1">Bed Occupancy</div>
+                    <div class="stat-value">@Model.OccupancyRate%</div>
                     <div class="text-muted small">@Model.OccupiedBeds / @Model.TotalBeds beds occupied</div>
                     <div class="progress mt-2" style="height:6px;">
                         <div class="progress-bar @(Model.OccupancyRate > 90 ? "bg-danger" : Model.OccupancyRate > 70 ? "bg-warning" : "bg-success")"
@@ -53,10 +57,10 @@ else
             </div>
         </div>
         <div class="col-md-3 col-sm-6">
-            <div class="card h-100 border-0 shadow-sm">
+            <div class="card stat-tile h-100 border-0 shadow-sm">
                 <div class="card-body">
-                    <div class="text-muted small mb-1">Outstanding Balance</div>
-                    <div class="fs-2 fw-bold text-danger">$@Model.OutstandingInvoiceBalance.ToString("N2")</div>
+                    <div class="stat-label mb-1">Outstanding Balance</div>
+                    <div class="stat-value text-danger">$@Model.OutstandingInvoiceBalance.ToString("N2")</div>
                     <div class="text-muted small">unpaid invoices</div>
                 </div>
             </div>
@@ -74,7 +78,7 @@ else
                     <span class="ms-3 text-muted">
                         @(Model.OpenMaintenanceRequests == 0 ? "All clear" : "request(s) need attention")
                     </span>
-                    <a asp-controller="Facilities" asp-action="MaintenanceRequests" class="btn btn-sm btn-outline-secondary ms-auto">View</a>
+                    <a asp-roles="Admin,Nurse,Doctor" asp-controller="Facilities" asp-action="MaintenanceRequests" class="btn btn-sm btn-outline-secondary ms-auto">View</a>
                 </div>
             </div>
         </div>

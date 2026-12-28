@@ -2,12 +2,14 @@
 @using HospitalMS.Business.Models
 @{
     Layout = "_Layout";
+    ViewData["ActivePage"] = "Inventory";
     var categories = (IReadOnlyList<InventoryCategoryResponse>)ViewBag.Categories;
 }
 
-<div class="mb-4">
-    <a asp-controller="Inventory" asp-action="Items" class="text-decoration-none">&larr; Back to Items</a>
-    <h2 class="fw-bold mt-2">Create Inventory Item</h2>
+<div class="page-header page-header--stack">
+    <a asp-controller="Inventory" asp-action="Items" class="page-back">&larr; Back to Items</a>
+    <div class="section-label">Inventory</div>
+    <h1 class="page-header-title">Create Inventory Item</h1>
 </div>
 
 @if (ViewData["Error"] is string error)

@@ -4,9 +4,7 @@
     ViewData["ActivePage"] = "Dashboard";
 
     var s = Model.Doctor;
-    var displayName = (!string.IsNullOrWhiteSpace(s.FirstName) || !string.IsNullOrWhiteSpace(s.LastName))
-        ? $"Dr. {s.FirstName} {s.LastName}".Trim()
-        : $"Dr. {s.Username}";
+    var displayName = $"Dr. {s.Name}";
 
     string ApptStatusColor(string st) => st switch
     {
@@ -16,29 +14,28 @@
         "InProgress" => "bg-primary",
         _            => "bg-secondary"
     };
-
-    string VitalsIndicator(HospitalMS.Business.Models.AppointmentVitalsResponse? v)
-    {
-        if (v is null) return "<span class=\"badge bg-warning text-dark\" style=\"font-size:.7rem\">No vitals</span>";
-        var parts = new List<string>();
-        if (v.BloodPressureSystolic.HasValue) parts.Add($"{v.BloodPressureSystolic}/{v.BloodPressureDiastolic}");
-        if (v.TemperatureCelsius.HasValue) parts.Add($"{v.TemperatureCelsius:0.0}°C");
-        if (v.HeartRateBpm.HasValue) parts.Add($"{v.HeartRateBpm} bpm");
-        return parts.Any()
-            ? $"<span class=\"badge bg-success bg-opacity-15 text-success\" style=\"font-size:.7rem\">{string.Join(" · ", parts)}</span>"
-            : "<span class=\"badge bg-success\" style=\"font-size:.7rem\">Recorded</span>";
-    }
 }
 
-<div class="page-header">
+@{
+    var nextUp = Model.TodayAppointments.FirstOrDefault(a => a.ScheduledAtUtc >= DateTime.UtcNow && a.Status != "Completed");
+}
+<div class="hero dash-hero">
+    <partial name="_HeroMark" />
     <div>
-        <h1 class="page-header-title">Good @(DateTime.UtcNow.Hour < 12 ? "Morning" : DateTime.UtcNow.Hour < 17 ? "Afternoon" : "Evening"), @displayName</h1>
-        <div class="page-header-subtitle">@DateTime.UtcNow.ToString("dddd, MMMM d, yyyy")</div>
+        <div class="section-label">@DateTime.UtcNow.ToString("dddd, MMMM d, yyyy")</div>
+        <h1>Good @(DateTime.UtcNow.Hour < 12 ? "Morning" : DateTime.UtcNow.Hour < 17 ? "Afternoon" : "Evening"), @displayName</h1>
+        <div class="hero-actions">
+            <a asp-controller="Appointments" asp-action="Create" class="btn-gold">+ New Appointment</a>
+        </div>
     </div>
-    <a asp-controller="Appointments" asp-action="Create" class="btn btn-sm"
-       style="background:linear-gradient(135deg,#2e37a4,#0e9fd4);color:white;border:none;border-radius:8px;padding:.5rem 1rem;font-weight:600;font-size:.85rem">
-        + New Appointment
-    </a>
+    @if (nextUp is not null)
+    {
+        <div class="glass-card">
+            <div class="section-label">Next up</div>
+            <div class="dash-hero-value">@nextUp.ScheduledAtUtc.ToString("HH:mm") · @nextUp.PatientName</div>
+            <div>@nextUp.Type · @nextUp.DurationMinutes min</div>
+        </div>
+    }
 </div>
 
 <!-- Stat cards -->
@@ -126,7 +123,7 @@
                 <div class="table-responsive">
                     <table class="dash-table">
                         <thead>
-                            <tr><th>Time</th><th>Patient</th><th>Type</th><th>Pre-Consult Vitals</th><th>Status</th></tr>
+                            <tr><th>Time</th><th>Patient</th><th>Type</th><th>Pre-Consult Vitals</th><th>Status</th><th></th></tr>
                         </thead>
                         <tbody>
                             @foreach (var a in Model.TodayAppointments)
@@ -139,8 +136,27 @@
                                         <div class="text-muted" style="font-size:.78rem">@a.PatientMrn</div>
                                     </td>
                                     <td class="text-muted small">@a.Type</td>
-                                    <td>@Html.Raw(VitalsIndicator(a.PreConsultVitals))</td>
+                                    <td>
+                                        @if (a.PreConsultVitals is null)
+                                        {
+                                            <span class="badge bg-warning text-dark">No vitals</span>
+                                        }
+                                        else
+                                        {
+                                            <partial name="_VitalsBadges" model="a" />
+                                        }
+                                    </td>
                                     <td><span class="badge @ApptStatusColor(a.Status)" style="font-size:.72rem">@a.Status</span></td>
+                                    <td class="text-end">
+                                        @if (a.Status is "Scheduled" or "Confirmed" or "InProgress")
+                                        {
+                                            <form asp-controller="Appointments" asp-action="SetStatus" asp-route-id="@a.Id" method="post" class="m-0">
+                                                <input type="hidden" name="status" value="InProgress" />
+                                                <input type="hidden" name="returnUrl" value="/dashboard" />
+                                                <button type="submit" class="btn btn-sm btn-primary text-nowrap">@(a.Status == "InProgress" ? "Open" : "Start")</button>
+                                            </form>
+                                        }
+                                    </td>
                                 </tr>
                             }
                         </tbody>
@@ -172,12 +188,12 @@
                     @foreach (var e in Model.OpenEncounters.Take(6))
                     {
                         <div class="d-flex align-items-center gap-2 py-2 border-bottom">
-                            <div style="width:8px;height:8px;border-radius:50%;background:#22c55e;flex-shrink:0"></div>
+                            <div style="width:8px;height:8px;border-radius:50%;background:var(--success);flex-shrink:0"></div>
                             <div class="flex-grow-1 overflow-hidden">
                                 <div class="fw-semibold small text-truncate">@e.PatientName</div>
                                 <div class="text-muted" style="font-size:.75rem">@e.EncounterType · @e.StartedAtUtc.ToString("HH:mm")</div>
                             </div>
-                            <a asp-controller="Encounters" asp-action="Details" asp-route-id="@e.Id"
+                            <a asp-controller="Encounters" asp-action="Detail" asp-route-id="@e.Id"
                                class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:.72rem">Open</a>
                         </div>
                     }

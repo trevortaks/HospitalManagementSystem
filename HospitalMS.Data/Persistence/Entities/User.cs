@@ -21,6 +21,9 @@ public sealed class User
     public string? LicenseNumber { get; set; }
     public string? Bio { get; set; }
 
+    /// <summary>SHA-256 of the token in the doctor's calendar feed link; null when the feed is off.</summary>
+    public string? CalendarFeedTokenHash { get; set; }
+
     // Phase 3 — links a Patient-role user to their patient record
     public Guid? LinkedPatientId { get; set; }
     public Patient? LinkedPatient { get; set; }

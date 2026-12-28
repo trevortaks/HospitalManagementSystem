@@ -4,7 +4,8 @@ public sealed record RegisterRequest(
     string Username,
     string Email,
     string Password,
-    string Role);
+    string Role,
+    string? MedicalRecordNumber = null);
 
 public sealed record LoginRequest(
     string Username,

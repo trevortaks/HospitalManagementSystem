@@ -86,7 +86,7 @@ public sealed class FacilitiesController(IHttpClientFactory f) : AppController(f
         var requests = await client.GetFromJsonAsync<IReadOnlyList<MaintenanceRequestResponse>>(url, ct) ?? [];
         var rooms    = await client.GetFromJsonAsync<IReadOnlyList<RoomResponse>>("/api/facilities/rooms?activeOnly=true", ct) ?? [];
         var equipment = await client.GetFromJsonAsync<IReadOnlyList<EquipmentResponse>>("/api/facilities/equipment", ct) ?? [];
-        var users    = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", ct) ?? [];
+        var users    = await GetStaffAsync(client, ct);
 
         ViewBag.Status    = status;
         ViewBag.Rooms     = rooms;

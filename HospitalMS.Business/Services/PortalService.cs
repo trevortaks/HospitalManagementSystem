@@ -1,4 +1,5 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Constants;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -96,6 +97,34 @@ public sealed class PortalService(HospitalDbContext dbContext) : IPortalService
             .OrderByDescending(a => a.ScheduledAtUtc)
             .Select(a => ToAppointmentResponse(a))
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<Guid?> BookAppointmentAsync(Guid userId, BookPortalAppointmentRequest request, CancellationToken cancellationToken = default)
+    {
+        var patientId = await ResolvePatientIdAsync(userId, cancellationToken);
+        if (patientId is null) return null;
+
+        if (request.ScheduledAtUtc <= DateTime.UtcNow)
+            throw new ArgumentException("Choose a date and time in the future.");
+        if (request.DurationMinutes is < 5 or > 120)
+            throw new ArgumentException("Choose a duration between 5 and 120 minutes.");
+        if (!await dbContext.Users.AnyAsync(
+                u => u.Id == request.DoctorUserId && u.IsActive && u.Role == UserRoles.Doctor, cancellationToken))
+            throw new ArgumentException("Choose a doctor from the list.");
+
+        var appointment = new Appointment
+        {
+            PatientId = patientId.Value,
+            DoctorUserId = request.DoctorUserId,
+            ScheduledAtUtc = request.ScheduledAtUtc,
+            DurationMinutes = request.DurationMinutes,
+            Type = request.Type,
+            Reason = request.Reason,
+            Status = AppointmentStatus.Scheduled
+        };
+        dbContext.Appointments.Add(appointment);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return appointment.Id;
     }
 
     public async Task<IReadOnlyList<PortalEncounterResponse>> GetEncountersAsync(Guid userId, CancellationToken cancellationToken = default)

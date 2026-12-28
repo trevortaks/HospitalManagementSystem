@@ -3,6 +3,7 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Quality Incidents";
+    ViewData["ActivePage"] = "Quality";
     var currentStatus   = ViewData["CurrentStatus"]   as string ?? "";
     var currentSeverity = ViewData["CurrentSeverity"] as string ?? "";
 
@@ -20,8 +21,11 @@
     };
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="fw-bold">Quality Incidents</h2>
+<div class="page-header">
+    <div>
+        <div class="section-label">Quality</div>
+        <h1 class="page-header-title">Quality Incidents</h1>
+    </div>
     <div class="d-flex gap-2">
         <a asp-controller="Quality" asp-action="Feedback" class="btn btn-outline-info btn-sm">Patient Feedback</a>
         <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createModal">

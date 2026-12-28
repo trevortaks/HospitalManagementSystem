@@ -10,6 +10,15 @@ namespace HospitalMS.API.Controllers;
 [Route("api/auth")]
 public sealed class AuthController(IUserService userService, SignInRateLimiter signInLimiter) : ControllerBase
 {
+    [HttpGet("setup-required")]
+    [DisableRateLimiting]
+    public async Task<IActionResult> SetupRequired(CancellationToken cancellationToken) =>
+        Ok(await userService.IsSetupRequiredAsync(cancellationToken));
+
+    /// <summary>
+    /// First-run setup only: anonymous, creates the first Admin and is refused afterwards.
+    /// Every other account is created by an Admin through POST /api/users.
+    /// </summary>
     [HttpPost("register")]
     [EnableRateLimiting("register")]
     public async Task<IActionResult> Register(
@@ -18,8 +27,12 @@ public sealed class AuthController(IUserService userService, SignInRateLimiter s
     {
         try
         {
-            var result = await userService.RegisterAsync(request, cancellationToken);
+            var result = await userService.RegisterFirstAdminAsync(request, cancellationToken);
             return Ok(result);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
         }
         catch (InvalidOperationException ex)
         {

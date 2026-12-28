@@ -17,11 +17,13 @@
 
 <div class="page-header">
     <div>
+        <div class="section-label">Finance</div>
         <h1 class="page-header-title">Invoices</h1>
         <div class="page-header-subtitle">Total: <strong>@Model.Count</strong></div>
     </div>
     <div class="d-flex gap-2">
-        <select onchange="location='?status='+this.value" class="pf-input" style="width:auto;font-size:.85rem">
+        <form method="get">
+        <select name="status" data-autosubmit aria-label="Filter by status" class="pf-input" style="width:auto;font-size:.85rem">
             <option value="">All statuses</option>
             @foreach (var s in InvoiceStatus.All)
             {
@@ -29,7 +31,8 @@
                 else             { <option value="@s">@s</option> }
             }
         </select>
-        <a asp-action="CreateInvoice" class="btn-primary-dash">
+        </form>
+        <a asp-roles="Admin,AccountsManager,Receptionist" asp-action="CreateInvoice" class="btn-primary-dash">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             New Invoice
         </a>
@@ -80,11 +83,11 @@
                             <td>
                                 @if (inv.BalanceDue > 0)
                                 {
-                                    <span style="color:#dc2626;font-weight:600">@inv.BalanceDue.ToString("N2")</span>
+                                    <span style="color:var(--danger);font-weight:600">@inv.BalanceDue.ToString("N2")</span>
                                 }
                                 else
                                 {
-                                    <span style="color:#16a34a">0.00</span>
+                                    <span style="color:var(--success)">0.00</span>
                                 }
                             </td>
                             <td>@(inv.DueDate?.ToString("MMM d, yyyy") ?? "—")</td>

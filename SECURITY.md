@@ -42,6 +42,8 @@ builder.Services.AddDbContext<HospitalDbContext>((serviceProvider, options) =>
 ## Security middleware
 
 - `SecurityHeadersMiddleware` adds HSTS, `X-Frame-Options`, `X-Content-Type-Options`, CSP, `Permissions-Policy`, and referrer policy headers.
+- The web CSP blocks inline `<script>`, `<style>` and `on*` attributes. Put page scripts in `HospitalMS.Web/wwwroot/js/pages`
+  and pass values through `data-` attributes; `ContentSecurityPolicyTests` checks the views. Inline `style` attributes are allowed.
 - CORS origins are configured under `Security:AllowedOrigins`.
 - Set production origins explicitly instead of allowing broad origin lists.
 
@@ -61,6 +63,12 @@ Attempts are counted per minute, successful or not. Over a limit, the login page
   `ForwardedHeaders:TrustedProxy` (an IP address, or `gateway` for a proxy on the Docker host).
   Without that setting the header is ignored.
 - The API has no address limit of its own, so do not publish it directly to the internet.
+
+## Calendar feeds
+
+- A doctor can create a private link (`/calendar-feeds/<token>.ics`) that shows their appointments without signing in.
+- Only a SHA-256 hash of the token is stored. Replacing the link, turning it off, or deactivating the account stops it at once.
+- Entries hold the appointment type, times and patient initials only; see `AppointmentCalendar`. Do not add names, MRNs, reasons or notes.
 
 ## Best practices
 

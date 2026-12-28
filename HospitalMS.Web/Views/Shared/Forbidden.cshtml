@@ -1,0 +1,12 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "No access";
+}
+
+<div class="dash-card">
+    <div class="patients-empty">
+        <h1 class="patients-empty-title">No access</h1>
+        <p class="patients-empty-text">Your role doesn't have access to this page. Ask an administrator if you need it.</p>
+        <a asp-controller="Dashboard" asp-action="Index" class="btn-primary-dash">Back to dashboard</a>
+    </div>
+</div>

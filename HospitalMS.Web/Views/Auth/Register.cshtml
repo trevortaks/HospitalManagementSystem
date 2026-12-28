@@ -1,12 +1,20 @@
 @model HospitalMS.Business.Models.RegisterRequest
 @{
     Layout = "_AuthLayout";
-    ViewData["Title"] = "Create Account";
+    var isSetup = ViewData["IsSetup"] as bool? ?? true;
+    ViewData["Title"] = isSetup ? "First-time setup" : "Add account";
 }
 
-<div class="row justify-content-center mt-5">
-    <div class="col-md-5">
-        <h2 class="mb-4">Register</h2>
+<section class="hero auth-hero">
+    <partial name="_HeroMark" />
+    <div class="site-wrap site-wrap--single">
+    <div class="auth-card">
+        <span class="icon-tile icon-tile--gold"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+        <h1 class="auth-heading mb-3">@ViewData["Title"]</h1>
+        @if (isSetup)
+        {
+            <p class="auth-subtitle">Create the first administrator. After this, only administrators can add accounts.</p>
+        }
         <form asp-action="Register" method="post">
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
             <div class="mb-3">
@@ -21,31 +29,53 @@
             </div>
             <div class="mb-3">
                 <label asp-for="Password" class="form-label"></label>
-                <input asp-for="Password" type="password" class="form-control" />
+                <input asp-for="Password" type="password" class="form-control" minlength="8" autocomplete="new-password" />
                 <span asp-validation-for="Password" class="text-danger"></span>
             </div>
-            <div class="mb-3">
-                <label asp-for="Role" class="form-label"></label>
-                <select asp-for="Role" class="form-select">
-                    <option value="">-- Select a role --</option>
-                    <option value="Admin">Admin</option>
-                    <option value="Doctor">Doctor</option>
-                    <option value="Nurse">Nurse</option>
-                    <option value="Receptionist">Receptionist</option>
-                    <option value="Pharmacist">Pharmacist</option>
-                    <option value="LabTechnician">Lab Technician</option>
-                    <option value="AccountsManager">Accounts Manager</option>
-                    <option value="HRManager">HR Manager</option>
-                </select>
-                <span asp-validation-for="Role" class="text-danger"></span>
-            </div>
-            <button type="submit" class="btn btn-primary w-100">Register</button>
+            @if (isSetup)
+            {
+                <input type="hidden" asp-for="Role" />
+            }
+            else
+            {
+                <div class="mb-3">
+                    <label asp-for="Role" class="form-label"></label>
+                    <select asp-for="Role" class="form-select">
+                        <option value="">-- Select a role --</option>
+                        <option value="Admin">Admin</option>
+                        <option value="Doctor">Doctor</option>
+                        <option value="Nurse">Nurse</option>
+                        <option value="Receptionist">Receptionist</option>
+                        <option value="Pharmacist">Pharmacist</option>
+                        <option value="LabTechnician">Lab Technician</option>
+                        <option value="Radiologist">Radiologist</option>
+                        <option value="AccountsManager">Accounts Manager</option>
+                        <option value="HRManager">HR Manager</option>
+                        <option value="Patient">Patient</option>
+                    </select>
+                    <span asp-validation-for="Role" class="text-danger"></span>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="MedicalRecordNumber" class="form-label">Medical record number</label>
+                    <input asp-for="MedicalRecordNumber" class="form-control" />
+                    <div class="form-text">Patient accounts only: the patient whose records this login can see.</div>
+                </div>
+            }
+            <button type="submit" class="btn btn-primary w-100">Create account</button>
         </form>
-        <div class="mt-3 text-center">
-            <a asp-action="Login">Already have an account? Login</a>
+        <div class="auth-note">
+            @if (isSetup)
+            {
+                <a asp-action="Login">Already have an account? Login</a>
+            }
+            else
+            {
+                <a asp-controller="Dashboard" asp-action="Index">Back to dashboard</a>
+            }
         </div>
     </div>
-</div>
+    </div>
+</section>
 
 @section Scripts {
     @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }

@@ -1,4 +1,5 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -19,10 +20,12 @@ public sealed class MedicationsController(IHttpClientFactory f) : AppController(
     }
 
     [HttpGet("create")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor)]
     public IActionResult Create() =>
         View(new CreateMedicationRequest(string.Empty, string.Empty));
 
     [HttpPost("create")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> Create(CreateMedicationRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
@@ -38,6 +41,7 @@ public sealed class MedicationsController(IHttpClientFactory f) : AppController(
     }
 
     [HttpGet("{id:guid}/edit")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> Edit(Guid id, CancellationToken cancellationToken)
     {
         var client = Api();
@@ -51,6 +55,7 @@ public sealed class MedicationsController(IHttpClientFactory f) : AppController(
     }
 
     [HttpPost("{id:guid}/edit")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> Edit(Guid id, UpdateMedicationRequest request, CancellationToken cancellationToken)
     {
         var client = Api();

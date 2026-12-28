@@ -73,12 +73,25 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/$1/privkey.pem;
     client_max_body_size 30m;
 
-    # Keep this password while /auth/register lets anonymous visitors create
-    # accounts with any role, including Admin.
+    # On a new database the first visitor to /auth/register becomes the Admin,
+    # so keep this password at least until that account exists.
     auth_basic "HospitalMS";
     auth_basic_user_file $GATE_FILE;
 
     location / {
+        proxy_pass http://127.0.0.1:15001;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-For \$remote_addr;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header Authorization "";
+    }
+
+    # Doctors' calendar feeds. Outlook and Google cannot answer the password prompt;
+    # the secret in the address is the key, so it is kept out of the access log.
+    location ~ "^/calendar-feeds/[A-Za-z0-9_-]{43}\.ics\$" {
+        auth_basic off;
+        access_log off;
         proxy_pass http://127.0.0.1:15001;
         proxy_http_version 1.1;
         proxy_set_header Host \$host;

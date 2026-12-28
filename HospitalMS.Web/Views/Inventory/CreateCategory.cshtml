@@ -2,11 +2,13 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Create Category";
+    ViewData["ActivePage"] = "Inventory";
 }
 
-<div class="mb-4">
-    <a asp-controller="Inventory" asp-action="Categories" class="text-decoration-none">&larr; Back to Categories</a>
-    <h2 class="fw-bold mt-2">Create Inventory Category</h2>
+<div class="page-header page-header--stack">
+    <a asp-controller="Inventory" asp-action="Categories" class="page-back">&larr; Back to Categories</a>
+    <div class="section-label">Inventory</div>
+    <h1 class="page-header-title">Create Inventory Category</h1>
 </div>
 
 @if (ViewData["Error"] is string error)

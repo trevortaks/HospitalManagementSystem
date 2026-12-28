@@ -1,0 +1,14 @@
+/* Billing/InvoiceDetail: the printed invoice. dashboard.css hides the shell itself. */
+.print-header { display: none; }
+.print-brand { display: flex; justify-content: space-between; align-items: flex-start; }
+.print-brand-name { font-size: 1.4rem; font-weight: 700; color: var(--navy-700); }
+
+@media print {
+    .page-header, form[method="post"] { display: none !important; }
+    .print-header { display: block !important; border-bottom: 3px solid var(--gold); }
+    .col-md-3 { width: 25% !important; float: left; }
+    .col-lg-8 { width: 100% !important; }
+    .col-lg-4 { display: none !important; }
+    .dash-card { border: 1px solid var(--border-color) !important; }
+    a[href] { text-decoration: none !important; color: inherit !important; }
+}

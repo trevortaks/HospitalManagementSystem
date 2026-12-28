@@ -25,12 +25,12 @@ public sealed class PatientsController(IHttpClientFactory f) : AppController(f)
         var client = Api();
 
         var patientTask      = client.GetFromJsonAsync<PatientResponse>($"/api/patients/{id}", cancellationToken);
-        var appointmentsTask = client.GetFromJsonAsync<IReadOnlyList<AppointmentResponse>>($"/api/appointments?patientId={id}", cancellationToken);
-        var encountersTask   = client.GetFromJsonAsync<IReadOnlyList<EncounterResponse>>($"/api/encounters?patientId={id}", cancellationToken);
-        var prescriptionsTask= client.GetFromJsonAsync<IReadOnlyList<PrescriptionResponse>>($"/api/prescriptions?patientId={id}", cancellationToken);
-        var labOrdersTask    = client.GetFromJsonAsync<IReadOnlyList<LabOrderResponse>>($"/api/lab-orders?patientId={id}", cancellationToken);
-        var imagingTask      = client.GetFromJsonAsync<IReadOnlyList<ImagingRequestResponse>>($"/api/imaging-requests?patientId={id}", cancellationToken);
-        var invoicesTask     = client.GetFromJsonAsync<IReadOnlyList<InvoiceResponse>>($"/api/invoices?patientId={id}", cancellationToken);
+        var appointmentsTask = GetIfAllowedAsync<IReadOnlyList<AppointmentResponse>>(client, $"/api/appointments?patientId={id}", cancellationToken);
+        var encountersTask   = GetIfAllowedAsync<IReadOnlyList<EncounterResponse>>(client, $"/api/encounters?patientId={id}", cancellationToken);
+        var prescriptionsTask= GetIfAllowedAsync<IReadOnlyList<PrescriptionResponse>>(client, $"/api/prescriptions?patientId={id}", cancellationToken);
+        var labOrdersTask    = GetIfAllowedAsync<IReadOnlyList<LabOrderResponse>>(client, $"/api/lab-orders?patientId={id}", cancellationToken);
+        var imagingTask      = GetIfAllowedAsync<IReadOnlyList<ImagingRequestResponse>>(client, $"/api/imaging-requests?patientId={id}", cancellationToken);
+        var invoicesTask     = GetIfAllowedAsync<IReadOnlyList<InvoiceResponse>>(client, $"/api/invoices?patientId={id}", cancellationToken);
 
         await Task.WhenAll(patientTask, appointmentsTask, encountersTask,
             prescriptionsTask, labOrdersTask, imagingTask, invoicesTask);
