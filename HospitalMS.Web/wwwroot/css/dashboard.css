@@ -1015,6 +1015,8 @@ select.pf-input {
 .form-control.vital-abnormal:focus { border-color: var(--danger); background: var(--tint-red); color: var(--danger); }
 .vital-hint { margin-top: 0.25rem; font-size: 0.8rem; font-weight: 600; color: var(--danger); }
 
+.order-panel-list { max-height: 14rem; overflow-y: auto; }
+
 /* ─── Print ────────────────────────────────────────────────────────────────── */
 @media print {
     /* Release the full-height, scrolling shell so every page of a long record prints. */

@@ -1,0 +1,217 @@
+@model AppointmentOrdersViewModel
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = "Orders";
+    ViewData["ActivePage"] = "Appointments";
+    var a = Model.Appointment;
+    var canOrder = a.Status is not (AppointmentStatus.Cancelled or AppointmentStatus.NoShow);
+    var isEmpty = Model.LabOrders.Count + Model.ImagingRequests.Count + Model.Prescriptions.Count == 0;
+
+    async Task PrioritySelect(string id)
+    {
+        <div class="pf-field mb-3">
+            <label class="pf-label" for="@id">Priority</label>
+            <select id="@id" name="priority" class="pf-input">
+                @foreach (var p in LabOrderPriority.All)
+                {
+                    <option value="@p">@p</option>
+                }
+            </select>
+        </div>
+    }
+}
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-controller="Appointments" asp-action="Index" class="pf-breadcrumb-link">Appointments</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="pf-breadcrumb-current">Orders</span>
+        </div>
+        <h1 class="page-header-title">@a.PatientName</h1>
+        <div class="page-header-subtitle">
+            @a.PatientMrn · @a.ScheduledAtUtc.ToString("MMM d, yyyy h:mm tt") UTC · @a.DoctorName
+        </div>
+    </div>
+    @if (canOrder)
+    {
+        <a asp-controller="Encounters" asp-action="Create" asp-route-patientId="@a.PatientId" asp-route-appointmentId="@a.Id" class="pf-back-btn">
+            Encounter Notes &amp; Diagnoses
+        </a>
+    }
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.Patient?.Allergies))
+{
+    <div class="alert alert-danger" role="alert"><strong>Allergies:</strong> @Model.Patient.Allergies</div>
+}
+@if (a.PreConsultVitals is not null)
+{
+    <div class="mb-4"><partial name="_VitalsBadges" model="a" /></div>
+}
+
+@if (!canOrder)
+{
+    <div class="alert alert-warning">This appointment was cancelled or missed, so nothing can be ordered for it.</div>
+}
+else
+{
+    <div class="row g-4 mb-4">
+        <div class="col-lg-4">
+            <form asp-action="OrderLab" asp-route-id="@a.Id" method="post" class="dash-card h-100">
+                <div class="pf-section-header"><h2 class="pf-section-title mb-0">Lab Tests</h2></div>
+                <div class="pf-body">
+                    @if (Model.Panels.Count == 0)
+                    {
+                        <p class="text-muted mb-0">No lab tests are set up yet. An admin can add them under Lab Panels.</p>
+                    }
+                    else
+                    {
+                        <div class="order-panel-list mb-3" role="group" aria-label="Lab tests">
+                            @foreach (var panel in Model.Panels)
+                            {
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="panelIds" value="@panel.Id" id="panel-@panel.Id" />
+                                    <label class="form-check-label" for="panel-@panel.Id">@panel.Name <span class="text-muted small">@panel.Code</span></label>
+                                </div>
+                            }
+                        </div>
+                        await PrioritySelect("labPriority");
+                        <div class="pf-field mb-3">
+                            <label class="pf-label" for="labNotes">Notes for the lab</label>
+                            <textarea id="labNotes" name="notes" class="pf-input" rows="2" maxlength="1000"></textarea>
+                        </div>
+                        <button type="submit" class="btn-primary-dash">Order Lab Tests</button>
+                    }
+                </div>
+            </form>
+        </div>
+
+        <div class="col-lg-4">
+            <form asp-action="OrderImaging" asp-route-id="@a.Id" method="post" class="dash-card h-100">
+                <div class="pf-section-header"><h2 class="pf-section-title mb-0">Imaging</h2></div>
+                <div class="pf-body">
+                    <div class="pf-field mb-3">
+                        <label class="pf-label" for="modality">Type <span class="pf-required">*</span></label>
+                        <select id="modality" name="modality" class="pf-input" required>
+                            <option value="">— Select —</option>
+                            @foreach (var m in ImagingModality.All)
+                            {
+                                <option value="@m">@m</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="pf-field mb-3">
+                        <label class="pf-label" for="bodyPart">Body part</label>
+                        <input id="bodyPart" name="bodyPart" class="pf-input" maxlength="100" placeholder="e.g. Chest" />
+                    </div>
+                    @{ await PrioritySelect("imagingPriority"); }
+                    <div class="pf-field mb-3">
+                        <label class="pf-label" for="clinicalIndication">Reason</label>
+                        <textarea id="clinicalIndication" name="clinicalIndication" class="pf-input" rows="2" maxlength="1000"></textarea>
+                    </div>
+                    <button type="submit" class="btn-primary-dash">Request Imaging</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="col-lg-4">
+            <form asp-action="Prescribe" asp-route-id="@a.Id" method="post" class="dash-card h-100">
+                <div class="pf-section-header"><h2 class="pf-section-title mb-0">Prescription</h2></div>
+                <div class="pf-body">
+                    @if (Model.Medications.Count == 0)
+                    {
+                        <p class="text-muted mb-0">No medications are set up yet. Add them under Medications.</p>
+                    }
+                    else
+                    {
+                        <div class="pf-field mb-3">
+                            <label class="pf-label" for="medSelect">Medication <span class="pf-required">*</span></label>
+                            <select id="medSelect" name="medicationId" class="pf-input" required>
+                                <option value="">— Select —</option>
+                                @foreach (var m in Model.Medications)
+                                {
+                                    <option value="@m.Id" data-controlled="@m.IsControlled.ToString().ToLower()">@m.GenericName@(m.BrandName is null ? "" : $" ({m.BrandName})") — @m.Form @m.Strength</option>
+                                }
+                            </select>
+                        </div>
+                        <div id="controlledAlert" class="alert alert-warning py-2 small d-none" role="alert">
+                            <strong>Controlled substance</strong> — ensure special prescribing authority requirements are met.
+                        </div>
+                        <div class="row g-3 mb-3">
+                            <div class="col-6 pf-field">
+                                <label class="pf-label" for="dose">Dose <span class="pf-required">*</span></label>
+                                <input id="dose" name="dose" class="pf-input" maxlength="100" placeholder="e.g. 500 mg" required />
+                            </div>
+                            <div class="col-6 pf-field">
+                                <label class="pf-label" for="frequency">Frequency <span class="pf-required">*</span></label>
+                                <input id="frequency" name="frequency" class="pf-input" maxlength="100" placeholder="e.g. TDS" required />
+                            </div>
+                        </div>
+                        <div class="pf-field mb-3">
+                            <label class="pf-label" for="durationDays">Duration (days)</label>
+                            <input id="durationDays" name="durationDays" type="number" min="1" class="pf-input" placeholder="e.g. 7" />
+                        </div>
+                        <div class="pf-field mb-3">
+                            <label class="pf-label" for="instructions">Instructions</label>
+                            <textarea id="instructions" name="instructions" class="pf-input" rows="2" maxlength="1000" placeholder="e.g. Take with food."></textarea>
+                        </div>
+                        <button type="submit" class="btn-primary-dash">Prescribe</button>
+                    }
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+<div class="dash-card">
+    <div class="dash-card-header"><h2 class="dash-card-title">Ordered for This Appointment</h2></div>
+    @if (isEmpty)
+    {
+        <div class="dash-card-note">Nothing ordered yet.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="dash-table">
+                <thead><tr><th>Type</th><th>Order</th><th>Details</th><th>Ordered by</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var o in Model.LabOrders)
+                    {
+                        <tr>
+                            <td>Lab</td>
+                            <td><a asp-controller="Lab" asp-action="OrderDetail" asp-route-id="@o.Id" class="fw-semibold">@o.PanelName</a></td>
+                            <td>@o.Priority</td>
+                            <td>@o.OrderedByName</td>
+                            <td><span class="pt-mrn-badge">@o.Status</span></td>
+                        </tr>
+                    }
+                    @foreach (var r in Model.ImagingRequests)
+                    {
+                        <tr>
+                            <td>Imaging</td>
+                            <td><a asp-controller="Imaging" asp-action="RequestDetail" asp-route-id="@r.Id" class="fw-semibold">@r.Modality @r.BodyPart</a></td>
+                            <td>@r.Priority</td>
+                            <td>@r.RequestedByName</td>
+                            <td><span class="pt-mrn-badge">@r.Status</span></td>
+                        </tr>
+                    }
+                    @foreach (var p in Model.Prescriptions)
+                    {
+                        <tr>
+                            <td>Prescription</td>
+                            <td class="fw-semibold">@p.MedicationGenericName @p.Strength</td>
+                            <td>@p.Dose, @p.Frequency@(p.DurationDays is null ? "" : $", {p.DurationDays} days")</td>
+                            <td>@p.PrescribedByName</td>
+                            <td><span class="pt-mrn-badge">@p.Status</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/pages/prescription-create.js" asp-append-version="true"></script>
+}
