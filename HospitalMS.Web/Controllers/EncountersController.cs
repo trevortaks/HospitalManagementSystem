@@ -42,6 +42,15 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
     public async Task<IActionResult> Create([FromQuery] Guid? patientId, [FromQuery] Guid? appointmentId, CancellationToken cancellationToken)
     {
         var client = Api();
+
+        // Ordering from an appointment opens its encounter, so continue that one instead of starting a second.
+        if (appointmentId.HasValue)
+        {
+            var open = await client.GetFromJsonAsync<IReadOnlyList<EncounterResponse>>(
+                $"/api/encounters?isClosed=false&appointmentId={appointmentId}", cancellationToken) ?? [];
+            if (open.Count > 0) return RedirectToAction("Detail", new { id = open[0].Id });
+        }
+
         var patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>("/api/patients", cancellationToken) ?? [];
         var users = await GetStaffAsync(client, cancellationToken);
 

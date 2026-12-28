@@ -123,7 +123,7 @@
                 <div class="table-responsive">
                     <table class="dash-table">
                         <thead>
-                            <tr><th>Time</th><th>Patient</th><th>Type</th><th>Pre-Consult Vitals</th><th>Status</th></tr>
+                            <tr><th>Time</th><th>Patient</th><th>Type</th><th>Pre-Consult Vitals</th><th>Status</th><th></th></tr>
                         </thead>
                         <tbody>
                             @foreach (var a in Model.TodayAppointments)
@@ -147,6 +147,12 @@
                                         }
                                     </td>
                                     <td><span class="badge @ApptStatusColor(a.Status)" style="font-size:.72rem">@a.Status</span></td>
+                                    <td class="text-end">
+                                        @if (a.Status is not ("Cancelled" or "NoShow"))
+                                        {
+                                            <a asp-controller="AppointmentOrders" asp-action="Index" asp-route-id="@a.Id" class="btn btn-sm btn-primary">Order</a>
+                                        }
+                                    </td>
                                 </tr>
                             }
                         </tbody>

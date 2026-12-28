@@ -11,6 +11,7 @@ public sealed class EncounterService(HospitalDbContext dbContext) : IEncounterSe
         Guid? patientId = null,
         bool? isClosed = null,
         Guid? attendingDoctorId = null,
+        Guid? appointmentId = null,
         CancellationToken cancellationToken = default)
     {
         var query = dbContext.ClinicalEncounters
@@ -27,6 +28,8 @@ public sealed class EncounterService(HospitalDbContext dbContext) : IEncounterSe
             query = query.Where(e => e.IsClosed == isClosed.Value);
         if (attendingDoctorId.HasValue)
             query = query.Where(e => e.AttendingDoctorId == attendingDoctorId.Value);
+        if (appointmentId.HasValue)
+            query = query.Where(e => e.AppointmentId == appointmentId.Value);
 
         var encounters = await query
             .OrderByDescending(e => e.StartedAtUtc)
@@ -68,6 +71,26 @@ public sealed class EncounterService(HospitalDbContext dbContext) : IEncounterSe
 
         return await GetByIdAsync(encounter.Id, cancellationToken)
             ?? throw new InvalidOperationException("Encounter was not found after creation.");
+    }
+
+    public async Task<EncounterResponse> OpenForAppointmentAsync(Guid appointmentId, CancellationToken cancellationToken = default)
+    {
+        var appointment = await dbContext.Appointments.AsNoTracking()
+            .FirstOrDefaultAsync(a => a.Id == appointmentId, cancellationToken)
+            ?? throw new KeyNotFoundException($"Appointment '{appointmentId}' was not found.");
+
+        if (appointment.Status is AppointmentStatus.Cancelled or AppointmentStatus.NoShow)
+            throw new InvalidOperationException("This appointment was cancelled or missed, so nothing can be ordered for it.");
+
+        var open = await GetAllAsync(isClosed: false, appointmentId: appointmentId, cancellationToken: cancellationToken);
+        return open.Count > 0
+            ? open[0]
+            : await CreateAsync(new CreateEncounterRequest(
+                appointment.PatientId,
+                appointment.DoctorUserId,
+                EncounterType.Outpatient,
+                appointment.Id,
+                ChiefComplaint: appointment.Reason), cancellationToken);
     }
 
     public async Task<EncounterResponse> UpdateAsync(Guid id, UpdateEncounterRequest request, CancellationToken cancellationToken = default)
