@@ -2,8 +2,10 @@ using System;
 using System.Linq;
 using HospitalMS.Business;
 using HospitalMS.Common.Extensions;
+using HospitalMS.Common.RateLimiting;
 using HospitalMS.Data.Extensions;
 using HospitalMS.ServiceDefaults.Extensions;
+using HospitalMS.Web.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,7 +26,13 @@ builder.Services.AddHttpClient("HospitalAPI", client =>
     client.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"] ?? "http://localhost:5002");
 });
 
+builder.Services.AddSingleton(_ => new SignInRateLimiter(
+    builder.Configuration.GetValue(SignInRateLimiter.PerAddressSetting, SignInRateLimiter.DefaultPerAddress)));
+
 var app = builder.Build();
+
+// First, so that everything after it sees the real client address and scheme.
+app.UseTrustedProxyHeaders();
 
 if (!app.Environment.IsDevelopment())
 {
