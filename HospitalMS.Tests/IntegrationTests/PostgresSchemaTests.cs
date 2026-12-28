@@ -33,6 +33,16 @@ public sealed class PostgresSchemaTests : IAsyncLifetime
         await services.InitializeHospitalDatabaseAsync();
     }
 
+    [PostgresFact]
+    public async Task TheAppsCanStartTogether_OnADatabaseWithoutTables()
+    {
+        await using (var context = _database.CreateContext())
+            await context.Database.ExecuteSqlRawAsync("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(StartAsync)));
+        await AddAsync(TestUser.Admin.ToAccount());
+    }
+
     private async Task<T> AddAsync<T>(T entity) where T : class
     {
         await using var context = _database.CreateContext();

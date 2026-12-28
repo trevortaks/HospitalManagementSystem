@@ -4,15 +4,6 @@
     ViewData["Title"]      = "My Dashboard";
     ViewData["ActivePage"] = "Dashboard";
 
-    string ApptStatusColor(string s) => s switch
-    {
-        "Completed"  => "appt-badge--completed",
-        "Confirmed"  => "appt-badge--confirmed",
-        "InProgress" => "appt-badge--inprogress",
-        "Cancelled"  => "appt-badge--cancelled",
-        "NoShow"     => "appt-badge--noshow",
-        _            => "appt-badge--scheduled"
-    };
 
     string RxStatusColor(string s) => s switch
     {

@@ -23,14 +23,6 @@
         _              => "bg-secondary bg-opacity-10 text-secondary"
     };
 
-    string ApptStatusColor(string s) => s switch
-    {
-        "Completed"  => "bg-success",
-        "Cancelled"  => "bg-danger",
-        "NoShow"     => "bg-warning",
-        "InProgress" => "bg-primary",
-        _            => "bg-secondary"
-    };
 
     string RxStatusColor(string s) => s switch
     {

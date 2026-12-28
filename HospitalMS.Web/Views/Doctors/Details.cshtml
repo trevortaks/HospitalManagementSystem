@@ -25,14 +25,6 @@
         _           => "bg-secondary"
     };
 
-    string ApptStatusColor(string st) => st switch
-    {
-        "Completed"  => "bg-success",
-        "Cancelled"  => "bg-danger",
-        "NoShow"     => "bg-warning text-dark",
-        "InProgress" => "bg-primary",
-        _            => "bg-secondary"
-    };
 
     string LeaveStatusColor(string st) => st switch
     {
