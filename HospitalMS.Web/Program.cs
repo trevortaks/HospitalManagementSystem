@@ -24,7 +24,7 @@ builder.Services.AddControllersWithViews(options =>
 });
 builder.Services.AddHospitalDataAccess(builder.Configuration);
 builder.Services.AddHospitalSecurity(builder.Configuration, builder.Environment);
-builder.Services.AddHospitalBusinessServices();
+builder.Services.AddHospitalBusinessServices(builder.Configuration);
 builder.Services.AddSession(options =>
 {
     options.IdleTimeout = TimeSpan.FromMinutes(60);

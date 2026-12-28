@@ -80,7 +80,7 @@
                             </td>
                             <td>@(rx.DurationDays.HasValue ? $"{rx.DurationDays} days" : "—")</td>
                             <td>@rx.PrescribedByName</td>
-                            <td>@rx.PrescribedAtUtc.ToString("MMM d, yyyy HH:mm")</td>
+                            <td>@HospitalTime.ToLocal(rx.PrescribedAtUtc).ToString("MMM d, yyyy HH:mm")</td>
                             <td>
                                 <button type="button" class="btn-primary-dash btn-sm"
                                         data-bs-toggle="modal"

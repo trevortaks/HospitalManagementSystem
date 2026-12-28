@@ -104,7 +104,7 @@
                         }
                         <div class="d-flex justify-content-between">
                             <span class="text-muted small">Joined</span>
-                            <span class="small fw-semibold">@s.CreatedAtUtc.ToString("dd MMM yyyy")</span>
+                            <span class="small fw-semibold">@HospitalTime.ToLocal(s.CreatedAtUtc).ToString("dd MMM yyyy")</span>
                         </div>
                     </div>
                 </div>
@@ -256,7 +256,7 @@
                                         @foreach (var e in Model.Encounters.OrderByDescending(x => x.StartedAtUtc))
                                         {
                                             <tr>
-                                                <td>@e.StartedAtUtc.ToString("dd MMM yyyy")</td>
+                                                <td>@HospitalTime.ToLocal(e.StartedAtUtc).ToString("dd MMM yyyy")</td>
                                                 <td>
                                                     <div class="fw-semibold">@e.PatientName</div>
                                                     <div class="text-muted">@e.PatientMrn</div>
@@ -308,7 +308,7 @@
                                                     <td>@lr.StartDate.ToString("dd MMM yyyy")</td>
                                                     <td>@lr.EndDate.ToString("dd MMM yyyy")</td>
                                                     <td>@lr.DurationDays</td>
-                                                    <td class="text-muted">@lr.RequestedAtUtc.ToString("dd MMM yyyy")</td>
+                                                    <td class="text-muted">@HospitalTime.ToLocal(lr.RequestedAtUtc).ToString("dd MMM yyyy")</td>
                                                     <td><span class="badge @LeaveStatusColor(lr.Status)">@lr.Status</span></td>
                                                 </tr>
                                             }

@@ -19,7 +19,7 @@ builder.Services.AddHospitalDataAccess(builder.Configuration);
 builder.Services.AddHospitalSecurity(builder.Configuration, builder.Environment);
 builder.Services.AddCurrentAccountCheck();
 builder.Services.AddSingleton<AdminSetupGate>();
-builder.Services.AddHospitalBusinessServices();
+builder.Services.AddHospitalBusinessServices(builder.Configuration);
 
 // The API only ever sees the web app's address, so sign-ins are limited per username here and
 // per client address in HospitalMS.Web.

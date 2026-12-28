@@ -38,6 +38,21 @@ public sealed class PortalController(IPortalService portalService, IPatientLinkS
     public async Task<IActionResult> GetDoctors(CancellationToken cancellationToken) =>
         Ok(await portalService.GetDoctorsAsync(cancellationToken));
 
+    /// <summary>Free times, without saying who or what takes up the others.</summary>
+    [HttpGet("doctors/{doctorId:guid}/availability")]
+    public async Task<IActionResult> GetAvailability(
+        Guid doctorId, [FromQuery] DateOnly from, CancellationToken cancellationToken, [FromQuery] int days = 1,
+        [FromQuery] int durationMinutes = 30, [FromQuery] Guid? movingAppointmentId = null)
+    {
+        try
+        {
+            var availability = await portalService.GetAvailabilityAsync(
+                User.GetUserId(), doctorId, from, days, durationMinutes, movingAppointmentId, cancellationToken);
+            return availability is null ? NotFound() : Ok(availability);
+        }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+    }
+
     [HttpGet("dashboard")]
     public async Task<IActionResult> GetDashboard(CancellationToken cancellationToken)
     {

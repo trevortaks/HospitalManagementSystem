@@ -1028,6 +1028,80 @@ public static class DataAccessExtensions
         INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
         VALUES ('20261228160000_AddPatientLinkRequests', '10.0.16')
         ON CONFLICT ("MigrationId") DO NOTHING
+        """,
+
+        // Doctors' weekly hours (in hospital time) and the times they cannot be booked
+        """
+        CREATE TABLE IF NOT EXISTS "DoctorWorkingHours" (
+            "Id" uuid NOT NULL,
+            "DoctorUserId" uuid NOT NULL,
+            "DayOfWeek" integer NOT NULL,
+            "StartTime" time without time zone NOT NULL,
+            "EndTime" time without time zone NOT NULL,
+            CONSTRAINT "PK_DoctorWorkingHours" PRIMARY KEY ("Id"),
+            CONSTRAINT "FK_DoctorWorkingHours_Doctor" FOREIGN KEY ("DoctorUserId") REFERENCES "Users" ("Id") ON DELETE CASCADE
+        )
+        """,
+        """CREATE INDEX IF NOT EXISTS "IX_DoctorWorkingHours_DoctorUserId" ON "DoctorWorkingHours" ("DoctorUserId")""",
+        """
+        CREATE TABLE IF NOT EXISTS "DoctorTimeOff" (
+            "Id" uuid NOT NULL,
+            "DoctorUserId" uuid NOT NULL,
+            "StartsAtUtc" timestamp with time zone NOT NULL,
+            "EndsAtUtc" timestamp with time zone NOT NULL,
+            "Reason" character varying(200),
+            "CreatedByUserId" uuid NOT NULL,
+            "CreatedAtUtc" timestamp with time zone NOT NULL,
+            CONSTRAINT "PK_DoctorTimeOff" PRIMARY KEY ("Id"),
+            CONSTRAINT "FK_DoctorTimeOff_Doctor" FOREIGN KEY ("DoctorUserId") REFERENCES "Users" ("Id") ON DELETE CASCADE,
+            CONSTRAINT "FK_DoctorTimeOff_CreatedBy" FOREIGN KEY ("CreatedByUserId") REFERENCES "Users" ("Id") ON DELETE RESTRICT
+        )
+        """,
+        """CREATE INDEX IF NOT EXISTS "IX_DoctorTimeOff_DoctorUserId_EndsAtUtc" ON "DoctorTimeOff" ("DoctorUserId", "EndsAtUtc")""",
+
+        // No double booking, even by code that does not ask AppointmentBooking. Adding the rule fails when an old
+        // database already breaks it, or does not offer btree_gist, and neither may stop the application from starting.
+        """
+        DO $$
+        BEGIN
+            IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'EX_Appointments_DoctorTime' AND conrelid = '"Appointments"'::regclass) THEN
+                RETURN;
+            END IF;
+            CREATE EXTENSION IF NOT EXISTS btree_gist;
+            ALTER TABLE "Appointments" ADD CONSTRAINT "EX_Appointments_DoctorTime" EXCLUDE USING gist (
+                "DoctorUserId" WITH =,
+                tsrange("ScheduledAtUtc" AT TIME ZONE 'UTC', ("ScheduledAtUtc" AT TIME ZONE 'UTC') + greatest("DurationMinutes", 0) * interval '1 minute') WITH &&
+            ) WHERE ("Status" NOT IN ('Completed', 'Cancelled', 'NoShow'));
+        EXCEPTION
+            WHEN exclusion_violation THEN
+                RAISE WARNING 'Some open appointments of one doctor overlap; EX_Appointments_DoctorTime was not created. Cancel or complete them, then restart.';
+            WHEN OTHERS THEN
+                RAISE WARNING 'EX_Appointments_DoctorTime was not created: %', SQLERRM;
+        END $$
+        """,
+        """
+        DO $$
+        BEGIN
+            IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'EX_Appointments_PatientTime' AND conrelid = '"Appointments"'::regclass) THEN
+                RETURN;
+            END IF;
+            CREATE EXTENSION IF NOT EXISTS btree_gist;
+            ALTER TABLE "Appointments" ADD CONSTRAINT "EX_Appointments_PatientTime" EXCLUDE USING gist (
+                "PatientId" WITH =,
+                tsrange("ScheduledAtUtc" AT TIME ZONE 'UTC', ("ScheduledAtUtc" AT TIME ZONE 'UTC') + greatest("DurationMinutes", 0) * interval '1 minute') WITH &&
+            ) WHERE ("Status" NOT IN ('Completed', 'Cancelled', 'NoShow'));
+        EXCEPTION
+            WHEN exclusion_violation THEN
+                RAISE WARNING 'Some open appointments of one patient overlap; EX_Appointments_PatientTime was not created. Cancel or complete them, then restart.';
+            WHEN OTHERS THEN
+                RAISE WARNING 'EX_Appointments_PatientTime was not created: %', SQLERRM;
+        END $$
+        """,
+
+        """
+        INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+        VALUES ('20261228200000_AddDoctorSchedules', '10.0.16')
+        ON CONFLICT ("MigrationId") DO NOTHING
         """
     ];
 }

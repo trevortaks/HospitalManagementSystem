@@ -1,0 +1,99 @@
+@model AppointmentWeekViewModel
+@{
+    ViewData["Title"] = "Appointment Calendar";
+    ViewData["ActivePage"] = "Appointments";
+
+    string Week(int offset) => Url.Action("Calendar", new { from = Model.Monday.AddDays(7 * offset).ToString("yyyy-MM-dd"), doctorUserId = Model.DoctorUserId })!;
+    var byDay = Model.Appointments.OrderBy(a => a.ScheduledAtUtc).ToLookup(a => HospitalTime.DateOf(a.ScheduledAtUtc));
+}
+
+<div class="page-header">
+    <div>
+        <div class="section-label">Clinic</div>
+        <h1 class="page-header-title">Appointment Calendar</h1>
+        <div class="page-header-subtitle">@Model.Monday.ToString("d MMM") – @Model.Monday.AddDays(6).ToString("d MMM yyyy") · times in @HospitalTime.ZoneId</div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        @if (Model.DoctorUserId is not null)
+        {
+            <a asp-controller="DoctorSchedules" asp-action="Index" asp-route-doctorId="@Model.DoctorUserId" class="pf-back-btn">Hours &amp; time off</a>
+        }
+        <a asp-action="Index" class="pf-back-btn">List</a>
+        <a asp-roles="Admin,Doctor,Receptionist" asp-action="Create" asp-route-doctorUserId="@Model.DoctorUserId" class="btn-primary-dash">New Appointment</a>
+    </div>
+</div>
+
+<form asp-action="Calendar" method="get" class="patients-toolbar">
+    <a href="@Week(-1)" class="btn btn-sm btn-outline-secondary" aria-label="Previous week">‹</a>
+    <a href="@Url.Action("Calendar", new { from = "", doctorUserId = Model.DoctorUserId })" class="btn btn-sm btn-outline-secondary">This week</a>
+    <a href="@Week(1)" class="btn btn-sm btn-outline-secondary" aria-label="Next week">›</a>
+    <label class="visually-hidden" for="calendarFrom">Week of</label>
+    <input type="date" id="calendarFrom" name="from" value="@Model.Monday.ToString("yyyy-MM-dd")" class="form-control form-control-sm w-auto" />
+    <label class="visually-hidden" for="calendarDoctor">Doctor</label>
+    <select id="calendarDoctor" name="doctorUserId" class="form-select form-select-sm w-auto">
+        <option value="@Guid.Empty">All doctors</option>
+        @foreach (var d in Model.Doctors)
+        {
+            <option value="@d.Id" selected="@(d.Id == Model.DoctorUserId)">@d.Name</option>
+        }
+    </select>
+    <button type="submit" class="btn btn-sm btn-primary">Show</button>
+</form>
+
+@if (Model.ConflictCount > 0)
+{
+    <div class="alert alert-warning" role="alert">
+        @(Model.ConflictCount == 1 ? "1 booked appointment is" : $"{Model.ConflictCount} booked appointments are") outside this doctor's hours or during time off.
+        <a asp-controller="DoctorSchedules" asp-action="Index" asp-route-doctorId="@Model.DoctorUserId">Show them</a>
+    </div>
+}
+@if (Model.DoctorUserId is null)
+{
+    <p class="pf-hint mb-3">Choose a doctor to see free times as well.</p>
+}
+else if (Model.Availability is { HasWorkingHours: false })
+{
+    <p class="pf-hint mb-3">This doctor has no working hours yet, so any time can be booked and no free times are listed.</p>
+}
+
+<div class="week-grid">
+    @foreach (var day in Model.Days)
+    {
+        var availability = Model.Availability?.Days.FirstOrDefault(d => d.Date == day);
+        <section class="dash-card week-day @(day == HospitalTime.Today ? "week-day--today" : "")" aria-label="@day.ToString("dddd d MMMM")">
+            <h2 class="week-day-title">@day.ToString("ddd d MMM")</h2>
+            @if (availability is { Away: true })
+            {
+                <div class="week-away">Away</div>
+            }
+            @foreach (var a in byDay[day])
+            {
+                <a class="week-appt @ViewHelpers.StatusClass(a.Status)" href="@(Model.CanBook ? Url.Action("Edit", new { id = a.Id }) : Url.Action("Details", "Patients", new { id = a.PatientId }))">
+                    <strong>@HospitalTime.ToLocal(a.ScheduledAtUtc).ToString("HH:mm")–@HospitalTime.ToLocal(a.EndsAtUtc).ToString("HH:mm")</strong>
+                    <span>@a.PatientName</span>
+                    <small>@(Model.DoctorUserId is null ? $"{a.DoctorName} · " : "")@ViewHelpers.StatusLabel(a.Status)</small>
+                </a>
+            }
+            @if (availability is { FreeFromUtc.Count: > 0 })
+            {
+                <div class="free-times-list">
+                    @foreach (var at in availability.FreeFromUtc.Select(HospitalTime.ToLocal))
+                    {
+                        @if (Model.CanBook)
+                        {
+                            <a class="free-time" asp-action="Create" asp-route-doctorUserId="@Model.DoctorUserId" asp-route-startsAt="@at.ToString("yyyy-MM-ddTHH:mm")" aria-label="Book @at.ToString("dddd HH:mm")">@at.ToString("HH:mm")</a>
+                        }
+                        else
+                        {
+                            <span class="free-time">@at.ToString("HH:mm")</span>
+                        }
+                    }
+                </div>
+            }
+            else if (!byDay[day].Any() && availability is not { Away: true })
+            {
+                <div class="pf-hint">Nothing @(Model.Availability is { HasWorkingHours: true } ? "free or booked" : "booked")</div>
+            }
+        </section>
+    }
+</div>

@@ -1,4 +1,5 @@
 using System.Net;
+using HospitalMS.Business;
 using HospitalMS.Business.Models;
 using HospitalMS.Web.Filters;
 using HospitalMS.Web.Models;
@@ -8,7 +9,7 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("portal")]
 [RequireSession]
-public sealed class PortalController(IHttpClientFactory f) : AppController(f)
+public sealed class PortalController(IHttpClientFactory f, HospitalTime time) : AppController(f)
 {
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
@@ -63,6 +64,21 @@ public sealed class PortalController(IHttpClientFactory f) : AppController(f)
     [HttpGet("appointments")]
     public async Task<IActionResult> Appointments(Guid? doctorId, CancellationToken cancellationToken) =>
         await ShowAppointmentsAsync(Api(), new BookPortalAppointmentRequest(doctorId ?? Guid.Empty, default), doctorId is not null, cancellationToken);
+
+    /// <summary>
+    /// A doctor's free times around a day in the patient's own time zone, which may start on another day at the hospital.
+    /// </summary>
+    [HttpGet("free-times")]
+    public async Task<IActionResult> FreeTimes(
+        Guid doctorId, DateOnly date, int durationMinutes, Guid? movingAppointmentId, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid || date < time.Today.AddDays(-2)) return BadRequest();
+        var from = date > time.Today ? date.AddDays(-1) : time.Today;
+        using var response = await Api().GetAsync($"/api/portal/doctors/{doctorId}/availability" + BuildQueryString(
+            ("from", $"{from:yyyy-MM-dd}"), ("days", $"{Models.FreeTimes.Days}"), ("durationMinutes", $"{durationMinutes}"),
+            ("movingAppointmentId", movingAppointmentId?.ToString())), cancellationToken);
+        return await FreeTimesAsync(response, time, cancellationToken);
+    }
 
     [HttpPost("book-appointment")]
     public async Task<IActionResult> BookAppointment([FromForm] BookPortalAppointmentRequest request, CancellationToken cancellationToken)

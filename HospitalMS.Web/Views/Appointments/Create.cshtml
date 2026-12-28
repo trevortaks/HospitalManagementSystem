@@ -113,7 +113,7 @@
                     Tips
                 </div>
                 <ul class="pf-tips-list">
-                    <li>Start and end are in <strong>UTC</strong>. Your local time is shown underneath them.</li>
+                    <li>Choose a <strong>free time</strong> under the start and end, or type one yourself.</li>
                     <li>Moving the start moves the end with it, so the <strong>length stays the same</strong>.</li>
                     <li>Once booked, use <strong>Add to calendar</strong> in the appointments list for Outlook or Google.</li>
                     <li>An appointment can be linked to a <strong>clinical encounter</strong> once the patient arrives.</li>
@@ -126,5 +126,6 @@
 @section Scripts {
     @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
     <script src="~/js/search-pick.js" asp-append-version="true"></script>
+    <script src="~/js/free-times.js" asp-append-version="true"></script>
     <script src="~/js/pages/appointment-form.js" asp-append-version="true"></script>
 }

@@ -32,6 +32,8 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
     public DbSet<Patient> Patients => Set<Patient>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
+    public DbSet<DoctorWorkingHours> DoctorWorkingHours => Set<DoctorWorkingHours>();
+    public DbSet<DoctorTimeOff> DoctorTimeOff => Set<DoctorTimeOff>();
     public DbSet<AppointmentVitals> AppointmentVitals => Set<AppointmentVitals>();
     public DbSet<ClinicalEncounter> ClinicalEncounters => Set<ClinicalEncounter>();
     public DbSet<Diagnosis> Diagnoses => Set<Diagnosis>();
@@ -164,6 +166,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.Property(a => a.Reason).HasMaxLength(500);
             entity.Property(a => a.Notes).HasMaxLength(2000);
             entity.Property(a => a.CancelledReason).HasMaxLength(500);
+            entity.Property(a => a.Version).IsRowVersion();
 
             entity.HasOne(a => a.Patient)
                 .WithMany()
@@ -178,6 +181,22 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.HasIndex(a => a.PatientId);
             entity.HasIndex(a => a.DoctorUserId);
             entity.HasIndex(a => a.ScheduledAtUtc);
+        });
+
+        modelBuilder.Entity<DoctorWorkingHours>(entity =>
+        {
+            entity.HasKey(h => h.Id);
+            entity.HasOne(h => h.DoctorUser).WithMany().HasForeignKey(h => h.DoctorUserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(h => h.DoctorUserId);
+        });
+
+        modelBuilder.Entity<DoctorTimeOff>(entity =>
+        {
+            entity.HasKey(t => t.Id);
+            entity.Property(t => t.Reason).HasMaxLength(200);
+            entity.HasOne(t => t.DoctorUser).WithMany().HasForeignKey(t => t.DoctorUserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(t => t.CreatedByUser).WithMany().HasForeignKey(t => t.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(t => new { t.DoctorUserId, t.EndsAtUtc });
         });
 
         modelBuilder.Entity<AppointmentVitals>(entity =>

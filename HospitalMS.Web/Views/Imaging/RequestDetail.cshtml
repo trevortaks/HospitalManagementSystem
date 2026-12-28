@@ -54,7 +54,7 @@
             </div>
             <div>
                 <div class="pf-section-title">Radiology Report</div>
-                <div class="pf-section-subtitle">Filed by @Model.Report.RadiologyUserName on @Model.Report.ReportedAtUtc.ToString("MMM d, yyyy HH:mm")</div>
+                <div class="pf-section-subtitle">Filed by @Model.Report.RadiologyUserName on @HospitalTime.ToLocal(Model.Report.ReportedAtUtc).ToString("MMM d, yyyy HH:mm")</div>
             </div>
         </div>
         <div class="pf-body">

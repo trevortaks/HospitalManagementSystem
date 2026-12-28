@@ -6,14 +6,6 @@
     var s = Model.Doctor;
     var displayName = $"Dr. {s.Name}";
 
-    string ApptStatusColor(string st) => st switch
-    {
-        "Completed"  => "bg-success",
-        "Cancelled"  => "bg-danger",
-        "NoShow"     => "bg-warning text-dark",
-        "InProgress" => "bg-primary",
-        _            => "bg-secondary"
-    };
 }
 
 @{
@@ -22,17 +14,18 @@
 <div class="hero dash-hero">
     <partial name="_HeroMark" />
     <div>
-        <div class="section-label">@DateTime.UtcNow.ToString("dddd, MMMM d, yyyy")</div>
-        <h1>Good @(DateTime.UtcNow.Hour < 12 ? "Morning" : DateTime.UtcNow.Hour < 17 ? "Afternoon" : "Evening"), @displayName</h1>
+        <div class="section-label">@HospitalTime.ToLocal(DateTime.UtcNow).ToString("dddd, MMMM d, yyyy")</div>
+        <h1>Good @(HospitalTime.ToLocal(DateTime.UtcNow).Hour < 12 ? "Morning" : HospitalTime.ToLocal(DateTime.UtcNow).Hour < 17 ? "Afternoon" : "Evening"), @displayName</h1>
         <div class="hero-actions">
             <a asp-controller="Appointments" asp-action="Create" class="btn-gold">+ New Appointment</a>
+            <a asp-controller="DoctorSchedules" asp-action="Index" asp-route-doctorId="@s.Id" class="btn-ghost">My Hours</a>
         </div>
     </div>
     @if (nextUp is not null)
     {
         <div class="glass-card">
             <div class="section-label">Next up</div>
-            <div class="dash-hero-value">@nextUp.ScheduledAtUtc.ToString("HH:mm") · @nextUp.PatientName</div>
+            <div class="dash-hero-value">@HospitalTime.ToLocal(nextUp.ScheduledAtUtc).ToString("HH:mm") · @nextUp.PatientName</div>
             <div>@nextUp.Type · @nextUp.DurationMinutes min</div>
         </div>
     }
@@ -129,7 +122,7 @@
                             @foreach (var a in Model.TodayAppointments)
                             {
                                 <tr>
-                                    <td class="fw-semibold" style="white-space:nowrap">@a.ScheduledAtUtc.ToString("HH:mm")</td>
+                                    <td class="fw-semibold" style="white-space:nowrap">@HospitalTime.ToLocal(a.ScheduledAtUtc).ToString("HH:mm")</td>
                                     <td>
                                         <a asp-controller="Patients" asp-action="Details" asp-route-id="@a.PatientId"
                                            class="fw-semibold text-decoration-none">@a.PatientName</a>
@@ -146,9 +139,9 @@
                                             <partial name="_VitalsBadges" model="a" />
                                         }
                                     </td>
-                                    <td><span class="badge @ApptStatusColor(a.Status)" style="font-size:.72rem">@a.Status</span></td>
+                                    <td><span class="appt-status-badge @ViewHelpers.StatusClass(a.Status)">@ViewHelpers.StatusLabel(a.Status)</span></td>
                                     <td class="text-end">
-                                        @if (a.Status is "Scheduled" or "Confirmed" or "InProgress")
+                                        @if (!HospitalMS.Business.AppointmentTransitions.IsFinished(a.Status))
                                         {
                                             <form asp-controller="Appointments" asp-action="SetStatus" asp-route-id="@a.Id" method="post" class="m-0">
                                                 <input type="hidden" name="status" value="InProgress" />
@@ -191,7 +184,7 @@
                             <div style="width:8px;height:8px;border-radius:50%;background:var(--success);flex-shrink:0"></div>
                             <div class="flex-grow-1 overflow-hidden">
                                 <div class="fw-semibold small text-truncate">@e.PatientName</div>
-                                <div class="text-muted" style="font-size:.75rem">@e.EncounterType · @e.StartedAtUtc.ToString("HH:mm")</div>
+                                <div class="text-muted" style="font-size:.75rem">@e.EncounterType · @HospitalTime.ToLocal(e.StartedAtUtc).ToString("HH:mm")</div>
                             </div>
                             <a asp-controller="Encounters" asp-action="Detail" asp-route-id="@e.Id"
                                class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:.72rem">Open</a>

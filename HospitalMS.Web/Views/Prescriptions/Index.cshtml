@@ -107,7 +107,7 @@
                             </td>
                             <td>@(rx.DurationDays.HasValue ? $"{rx.DurationDays} days" : "—")</td>
                             <td>@rx.PrescribedByName</td>
-                            <td>@rx.PrescribedAtUtc.ToString("MMM d, yyyy")</td>
+                            <td>@HospitalTime.ToLocal(rx.PrescribedAtUtc).ToString("MMM d, yyyy")</td>
                             <td><span class="appt-status-badge @StatusClass(rx.Status)">@rx.Status</span></td>
                             <td class="col-actions">
                                 @if (rx.Status == PrescriptionStatus.Active)

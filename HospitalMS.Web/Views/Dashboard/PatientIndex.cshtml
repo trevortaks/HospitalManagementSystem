@@ -4,16 +4,6 @@
     ViewData["Title"]      = "My Dashboard";
     ViewData["ActivePage"] = "Dashboard";
 
-    string ApptStatusColor(string s) => s switch
-    {
-        "Completed"  => "appt-badge--completed",
-        "Confirmed"  => "appt-badge--confirmed",
-        "InProgress" => "appt-badge--inprogress",
-        "Cancelled"  => "appt-badge--cancelled",
-        "NoShow"     => "appt-badge--noshow",
-        _            => "appt-badge--scheduled"
-    };
-
     string RxStatusColor(string s) => s switch
     {
         "Dispensed" => "appt-badge--completed",
@@ -45,15 +35,15 @@
         .Aggregate("", (a, b) => a + b);
     if (string.IsNullOrEmpty(initials)) initials = "??";
 
-    var greeting = DateTime.UtcNow.Hour < 12 ? "Good Morning"
-                 : DateTime.UtcNow.Hour < 17 ? "Good Afternoon"
+    var greeting = HospitalTime.ToLocal(DateTime.UtcNow).Hour < 12 ? "Good Morning"
+                 : HospitalTime.ToLocal(DateTime.UtcNow).Hour < 17 ? "Good Afternoon"
                  : "Good Evening";
 }
 
 <div class="hero dash-hero">
     <partial name="_HeroMark" />
     <div>
-        <div class="section-label">@DateTime.UtcNow.ToString("dddd, MMMM d, yyyy")</div>
+        <div class="section-label">@HospitalTime.ToLocal(DateTime.UtcNow).ToString("dddd, MMMM d, yyyy")</div>
         <h1>@greeting, @p.FirstName!</h1>
         <div class="hero-actions">
             <a asp-controller="Portal" asp-action="Appointments" class="btn-gold">My Appointments</a>
@@ -62,7 +52,7 @@
     </div>
     @if (next is not null)
     {
-        var daysUntil = (int)(next.ScheduledAtUtc.Date - DateTime.UtcNow.Date).TotalDays;
+        var daysUntil = HospitalTime.DateOf(next.ScheduledAtUtc).DayNumber - HospitalTime.Today.DayNumber;
         <div class="glass-card">
             <div class="section-label">Next appointment</div>
             <div class="dash-hero-value">@(daysUntil == 0 ? "Today" : daysUntil == 1 ? "Tomorrow" : $"In {daysUntil} days")</div>
@@ -274,7 +264,7 @@
                                         <td class="fw-semibold small">Dr. @a.DoctorName</td>
                                         <td><span class="pt-mrn-badge">@a.Type</span></td>
                                         <td class="text-muted small">@a.DurationMinutes min</td>
-                                        <td><span class="appt-status-badge @ApptStatusColor(a.Status)">@a.Status</span></td>
+                                        <td><span class="appt-status-badge @ViewHelpers.StatusClass(a.Status)">@ViewHelpers.StatusLabel(a.Status)</span></td>
                                     </tr>
                                 }
                             </tbody>
@@ -337,7 +327,7 @@
                                         <td class="text-muted small">
                                             @(rx.DurationDays.HasValue ? $"{rx.DurationDays} days" : "—")
                                         </td>
-                                        <td class="text-muted small">@rx.PrescribedAtUtc.ToString("MMM d, yyyy")</td>
+                                        <td class="text-muted small">@HospitalTime.ToLocal(rx.PrescribedAtUtc).ToString("MMM d, yyyy")</td>
                                         <td><span class="appt-status-badge @RxStatusColor(rx.Status)">@rx.Status</span></td>
                                     </tr>
                                 }

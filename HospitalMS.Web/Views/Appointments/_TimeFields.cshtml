@@ -1,15 +1,33 @@
 @model AppointmentForm
+@{
+    // Set by Edit: the appointment being changed.
+    var moving = ViewBag.Appointment as HospitalMS.Business.Models.AppointmentResponse;
+    var locked = moving is not null && !HospitalMS.Business.AppointmentTransitions.IsBooked(moving.Status);
+}
 
 <div class="pf-grid-2 mb-4" data-time-range>
     <div class="pf-field">
-        <label asp-for="StartsAtUtc" class="pf-label">Start (UTC) <span class="pf-required">*</span></label>
-        <input asp-for="StartsAtUtc" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="pf-input" data-range-start />
-        <span asp-validation-for="StartsAtUtc" class="pf-error"></span>
+        <label asp-for="StartsAt" class="pf-label">Start <span class="pf-required">*</span></label>
+        <input asp-for="StartsAt" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="pf-input" readonly="@locked" data-range-start data-free-times-target />
+        <span asp-validation-for="StartsAt" class="pf-error"></span>
     </div>
     <div class="pf-field">
-        <label asp-for="EndsAtUtc" class="pf-label">End (UTC) <span class="pf-required">*</span></label>
-        <input asp-for="EndsAtUtc" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="pf-input" data-range-end />
-        <span asp-validation-for="EndsAtUtc" class="pf-error"></span>
+        <label asp-for="EndsAt" class="pf-label">End <span class="pf-required">*</span></label>
+        <input asp-for="EndsAt" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="pf-input" readonly="@locked" data-range-end />
+        <span asp-validation-for="EndsAt" class="pf-error"></span>
     </div>
-    <div class="pf-hint pf-range-hint" data-range-hint aria-live="polite"></div>
+    <div class="pf-hint pf-range-hint"><span data-range-hint aria-live="polite"></span> Times are in hospital time (@HospitalTime.ZoneId).</div>
 </div>
+
+@if (locked)
+{
+    <p class="pf-hint mb-4">The patient has already arrived or the visit is over, so the time can no longer change.</p>
+}
+else
+{
+    <div class="free-times mb-4" data-free-times="@Url.Action("FreeTimes", "Appointments")"
+         data-doctor="@moving?.DoctorUserId" data-patient="@moving?.PatientId" data-moving="@moving?.Id">
+        <div role="status" class="pf-hint mt-0"></div>
+        <div class="free-times-list" data-free-times-list></div>
+    </div>
+}

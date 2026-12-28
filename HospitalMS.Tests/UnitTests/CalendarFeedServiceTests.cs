@@ -35,7 +35,7 @@ public sealed class CalendarFeedServiceTests : IntegrationTestBase
     public override async Task InitializeAsync()
     {
         await base.InitializeAsync();
-        _service = new CalendarFeedService(Context, new AppointmentService(Context));
+        _service = new CalendarFeedService(Context, TestFixtures.AppointmentService(Context));
     }
 
     [Fact]

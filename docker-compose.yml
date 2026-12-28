@@ -38,6 +38,7 @@ services:
       CONNECTION_STRING: ${CONNECTION_STRING}
       ConnectionStrings__postgres: ${CONNECTION_STRING}
       JwtSettings__Secret: ${JWT_SECRET:?Set JWT_SECRET in .env, see .env.example}
+      Hospital__TimeZone: ${HOSPITAL_TIME_ZONE:-}
     ports:
       - "5001:5001"
     healthcheck:
@@ -64,6 +65,7 @@ services:
       CONNECTION_STRING: ${CONNECTION_STRING}
       ConnectionStrings__postgres: ${CONNECTION_STRING}
       JwtSettings__Secret: ${JWT_SECRET:?Set JWT_SECRET in .env, see .env.example}
+      Hospital__TimeZone: ${HOSPITAL_TIME_ZONE:-}
       Setup__AdminToken: ${SETUP_TOKEN:-}
       APP_DLL: HospitalMS.API.dll
     ports:

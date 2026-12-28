@@ -14,6 +14,10 @@ public interface IPortalService
     Task<IReadOnlyList<PortalAppointmentResponse>?> GetAppointmentsAsync(Guid userId, CancellationToken cancellationToken = default);
     /// <summary>Active doctors, by name. Needs no linked record.</summary>
     Task<IReadOnlyList<PortalDoctorResponse>> GetDoctorsAsync(CancellationToken cancellationToken = default);
+    /// <summary>Times the signed-in patient could book; null without a patient record or without such a doctor.</summary>
+    Task<DoctorAvailabilityResponse?> GetAvailabilityAsync(
+        Guid userId, Guid doctorUserId, DateOnly from, int days, int durationMinutes, Guid? movingAppointmentId = null,
+        CancellationToken cancellationToken = default);
     /// <summary>
     /// Books for the signed-in patient; null when the account has no patient record. Throws
     /// <see cref="ArgumentException"/> for bad input and <see cref="InvalidOperationException"/> when the time is taken.

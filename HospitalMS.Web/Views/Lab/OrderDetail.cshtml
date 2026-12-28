@@ -57,7 +57,7 @@
     </div>
     <div class="col-md-3">
         <div class="dash-card stat-card">
-            <div><div class="stat-label">Ordered</div><div class="pt-fullname mt-1">@Model.OrderedAtUtc.ToString("MMM d, yyyy")</div></div>
+            <div><div class="stat-label">Ordered</div><div class="pt-fullname mt-1">@HospitalTime.ToLocal(Model.OrderedAtUtc).ToString("MMM d, yyyy")</div></div>
         </div>
     </div>
 </div>
@@ -98,7 +98,7 @@
                                     <td>@(r.ReferenceRange ?? "—")</td>
                                     <td><span class="appt-status-badge @FlagClass(r.Flag)">@r.Flag</span></td>
                                     <td>@r.RecordedByName</td>
-                                    <td>@r.RecordedAtUtc.ToString("HH:mm MMM d")</td>
+                                    <td>@HospitalTime.ToLocal(r.RecordedAtUtc).ToString("HH:mm MMM d")</td>
                                 </tr>
                             }
                         </tbody>

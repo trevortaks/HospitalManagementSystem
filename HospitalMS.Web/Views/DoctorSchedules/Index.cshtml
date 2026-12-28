@@ -1,0 +1,138 @@
+@model DoctorScheduleViewModel
+@{
+    var schedule = Model.Schedule;
+    ViewData["Title"] = "Doctor Schedule";
+    ViewData["ActivePage"] = "Appointments";
+
+    string At(DateTime utc) => HospitalTime.ToLocal(utc).ToString("ddd d MMM yyyy, HH:mm");
+}
+
+<div class="page-header">
+    <div>
+        <div class="section-label">Clinic</div>
+        <h1 class="page-header-title">@schedule.DoctorName</h1>
+        <div class="page-header-subtitle">Working hours and time off · times in @HospitalTime.ZoneId</div>
+    </div>
+    <a asp-controller="Appointments" asp-action="Calendar" asp-route-doctorUserId="@schedule.DoctorUserId" class="pf-back-btn">Calendar</a>
+</div>
+
+@if (schedule.Conflicts.Count > 0)
+{
+    <div class="dash-card mb-4 pf-danger-card">
+        <div class="dash-card-header"><h2 class="dash-card-title">Appointments to move (@schedule.Conflicts.Count)</h2></div>
+        <div class="table-responsive">
+            <table class="patients-table">
+                <thead><tr><th>Date &amp; Time</th><th>Patient</th><th>Problem</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+                <tbody>
+                    @foreach (var c in schedule.Conflicts)
+                    {
+                        <tr>
+                            <td>@At(c.ScheduledAtUtc)</td>
+                            <td class="pt-fullname">@c.PatientName</td>
+                            <td>@c.Problem</td>
+                            <td class="text-end"><a asp-roles="Admin,Doctor,Receptionist" asp-controller="Appointments" asp-action="Edit" asp-route-id="@c.AppointmentId" class="btn btn-sm btn-outline-primary">Move</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<div class="row g-4 align-items-start">
+    <div class="col-lg-6">
+        <form asp-action="SaveHours" asp-route-doctorId="@schedule.DoctorUserId" method="post" class="dash-card" data-busy="Saving…">
+            <div class="dash-card-header"><h2 class="dash-card-title">Weekly hours</h2></div>
+            <div class="pf-body">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
+                <p class="pf-hint mt-0">
+                    @(schedule.Hours.Count == 0
+                        ? "No hours are set, so this doctor can be booked at any time. Once hours are set, only those can be booked."
+                        : "Only these hours can be booked. Without any hours, the doctor can be booked at any time.")
+                    A shift that ends at or before its start ends the next day.
+                </p>
+                <fieldset disabled="@(!Model.CanEdit)">
+                    @for (var i = 0; i < Model.Shifts.Count; i++)
+                    {
+                        var shift = Model.Shifts[i];
+                        var first = i == 0 || Model.Shifts[i - 1].Day != shift.Day;
+                        <div class="shift-row @(first ? "shift-row--first" : "")">
+                            <span class="pf-label">@(first ? shift.Day.ToString() : "")</span>
+                            <input type="hidden" name="shifts[@i].Day" value="@shift.Day" />
+                            <input type="time" name="shifts[@i].Start" value="@shift.Start?.ToString("HH:mm")" class="pf-input" aria-label="@shift.Day @(first ? "" : "second shift ")start" />
+                            <span aria-hidden="true">–</span>
+                            <input type="time" name="shifts[@i].End" value="@shift.End?.ToString("HH:mm")" class="pf-input" aria-label="@shift.Day @(first ? "" : "second shift ")end" />
+                        </div>
+                    }
+                </fieldset>
+            </div>
+            @if (Model.CanEdit)
+            {
+                <div class="pf-footer"><button type="submit" class="btn-primary-dash">Save Hours</button></div>
+            }
+        </form>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="dash-card">
+            <div class="dash-card-header"><h2 class="dash-card-title">Time off</h2></div>
+            @if (schedule.TimeOff.Count == 0)
+            {
+                <div class="dash-card-note">No time off is planned.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="patients-table">
+                        <thead><tr><th>From</th><th>Until</th><th>Reason</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+                        <tbody>
+                            @foreach (var t in schedule.TimeOff)
+                            {
+                                <tr>
+                                    <td>@At(t.StartsAtUtc)</td>
+                                    <td>@At(t.EndsAtUtc)</td>
+                                    <td>@(t.Reason ?? "—")</td>
+                                    <td class="text-end">
+                                        @if (t.IsLeave)
+                                        {
+                                            <span class="text-muted small">From HR</span>
+                                        }
+                                        else if (Model.CanEdit)
+                                        {
+                                            <form asp-action="RemoveTimeOff" asp-route-doctorId="@schedule.DoctorUserId" asp-route-id="@t.Id" method="post" class="m-0">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Remove this time off? The doctor can then be booked.">Remove</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            @if (Model.CanEdit)
+            {
+                <form asp-action="AddTimeOff" asp-route-doctorId="@schedule.DoctorUserId" method="post" data-busy="Adding…">
+                    <div class="pf-body">
+                        <div class="pf-grid-2 mb-3">
+                            <div class="pf-field">
+                                <label class="pf-label" for="offStart">From</label>
+                                <input type="datetime-local" id="offStart" name="startsAt" class="pf-input" required />
+                            </div>
+                            <div class="pf-field">
+                                <label class="pf-label" for="offEnd">Until</label>
+                                <input type="datetime-local" id="offEnd" name="endsAt" class="pf-input" required />
+                            </div>
+                        </div>
+                        <div class="pf-field">
+                            <label class="pf-label" for="offReason">Reason (optional)</label>
+                            <input type="text" id="offReason" name="reason" maxlength="200" class="pf-input" placeholder="Meeting, training…" />
+                            <span class="pf-hint">Other staff who book appointments can read this. Patients cannot.</span>
+                        </div>
+                    </div>
+                    <div class="pf-footer"><button type="submit" class="btn-primary-dash">Add Time Off</button></div>
+                </form>
+            }
+        </div>
+    </div>
+</div>

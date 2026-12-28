@@ -40,11 +40,14 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    public static IServiceCollection AddHospitalBusinessServices(this IServiceCollection services)
+    public static IServiceCollection AddHospitalBusinessServices(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddSingleton(HospitalTime.FromId(configuration[HospitalTime.Setting]));
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
         services.AddScoped<IPatientService, PatientService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IDoctorScheduleService, DoctorScheduleService>();
+        services.AddScoped<IAppointmentBooking, AppointmentBooking>();
         services.AddScoped<IAppointmentService, AppointmentService>();
         services.AddScoped<ICalendarFeedService, CalendarFeedService>();
         services.AddScoped<IEncounterService, EncounterService>();

@@ -62,7 +62,7 @@
     <div class="col-sm-6 col-lg-3">
         <div class="dash-card" style="padding:1rem 1.25rem">
             <div class="stat-label">Started</div>
-            <div class="stat-value" style="font-size:1.1rem">@Model.StartedAtUtc.ToString("MMM d, yyyy h:mm tt")</div>
+            <div class="stat-value" style="font-size:1.1rem">@HospitalTime.ToLocal(Model.StartedAtUtc).ToString("MMM d, yyyy h:mm tt")</div>
         </div>
     </div>
     <div class="col-sm-6 col-lg-3">
@@ -145,7 +145,7 @@
                         <div class="record-box mb-3">
                             <div class="d-flex justify-content-between align-items-center mb-2">
                                 <span style="font-weight:600;color:var(--text-muted)">
-                                    @v.RecordedAtUtc.ToString("MMM d, yyyy h:mm tt") — @v.RecordedByName
+                                    @HospitalTime.ToLocal(v.RecordedAtUtc).ToString("MMM d, yyyy h:mm tt") — @v.RecordedByName
                                 </span>
                             </div>
                             <div class="row g-2">

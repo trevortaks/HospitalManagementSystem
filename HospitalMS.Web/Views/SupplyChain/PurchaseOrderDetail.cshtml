@@ -184,7 +184,7 @@
         <div class="card mb-2">
             <div class="card-body py-2">
                 <div class="d-flex justify-content-between">
-                    <span><strong>Received by:</strong> @r.ReceivedByUsername &bull; @r.ReceivedAtUtc.ToString("dd MMM yyyy HH:mm")</span>
+                    <span><strong>Received by:</strong> @r.ReceivedByUsername &bull; @HospitalTime.ToLocal(r.ReceivedAtUtc).ToString("dd MMM yyyy HH:mm")</span>
                     <span class="text-muted small">@r.Lines.Count line(s)</span>
                 </div>
                 @if (!string.IsNullOrWhiteSpace(r.Notes))

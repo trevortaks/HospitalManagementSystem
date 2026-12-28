@@ -1,3 +1,5 @@
+using HospitalMS.Business;
+using HospitalMS.Business.Services;
 using HospitalMS.Common.Constants;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
@@ -18,6 +20,15 @@ namespace HospitalMS.Tests;
 
 public static class TestFixtures
 {
+    public static AppointmentBooking Booking(HospitalDbContext context, HospitalTime? time = null) =>
+        new(context, new DoctorScheduleService(context, time ?? HospitalTime.Utc));
+
+    public static AppointmentService AppointmentService(HospitalDbContext context, HospitalTime? time = null) =>
+        new(context, Booking(context, time), time ?? HospitalTime.Utc);
+
+    public static PortalService PortalService(HospitalDbContext context, HospitalTime? time = null) =>
+        new(context, new DoctorScheduleService(context, time ?? HospitalTime.Utc), Booking(context, time));
+
     public static string CreateDatabaseName() => $"{ApplicationInfo.ApplicationName}-tests-{Guid.NewGuid():N}";
 
     public static DbContextOptions<HospitalDbContext> CreateInMemoryOptions(string? databaseName = null)

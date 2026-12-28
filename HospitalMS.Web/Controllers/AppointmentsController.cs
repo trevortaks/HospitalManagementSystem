@@ -1,8 +1,9 @@
-using System.Net;
 using System.Text;
 using HospitalMS.Business;
 using HospitalMS.Business.Models;
+using HospitalMS.Business.Services;
 using HospitalMS.Common.Constants;
+using HospitalMS.Data.Persistence.Entities;
 using HospitalMS.Web.Filters;
 using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +12,7 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("appointments")]
 [RequireSession]
-public sealed class AppointmentsController(IHttpClientFactory f) : AppController(f)
+public sealed class AppointmentsController(IHttpClientFactory f, HospitalTime time) : AppController(f)
 {
 
     [HttpGet]
@@ -32,10 +33,72 @@ public sealed class AppointmentsController(IHttpClientFactory f) : AppController
 
     [HttpGet("create")]
     [RequireSession(UserRoles.Admin, UserRoles.Doctor, UserRoles.Receptionist)]
-    public IActionResult Create()
+    public async Task<IActionResult> Create(Guid? doctorUserId, DateTime? startsAt, CancellationToken cancellationToken)
     {
-        var start = DateTime.UtcNow.Date.AddDays(1).AddHours(9);
-        return View(new CreateAppointmentForm { StartsAtUtc = start, EndsAtUtc = start.AddMinutes(30) });
+        var start = startsAt ?? time.Today.AddDays(1).ToDateTime(new TimeOnly(9, 0));
+        var doctor = doctorUserId is null
+            ? null
+            : (await GetStaffAsync(Api(), cancellationToken, UserRoles.Doctor)).FirstOrDefault(d => d.Id == doctorUserId);
+        ModelState.Clear(); // the query's values are only suggestions
+        return View(new CreateAppointmentForm
+        {
+            StartsAt = start, EndsAt = start.AddMinutes(30), DoctorUserId = doctor?.Id, DoctorSearch = doctor?.Name
+        });
+    }
+
+    /// <summary>A week, of one doctor or of everyone. Doctors start with their own.</summary>
+    [HttpGet("calendar")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.Receptionist)]
+    public async Task<IActionResult> Calendar(DateOnly? from, Guid? doctorUserId, CancellationToken cancellationToken)
+    {
+        var role = HttpContext.Session.GetString("role");
+        if (doctorUserId is null && role == UserRoles.Doctor)
+            doctorUserId = Guid.Parse(HttpContext.Session.GetString("userId")!);
+        if (doctorUserId == Guid.Empty) doctorUserId = null;
+
+        // Keeps the arithmetic below away from the ends of the calendar.
+        var today = time.Today;
+        var day = from is { } wanted && wanted > today.AddYears(-20) && wanted < today.AddYears(20) ? wanted : today;
+        var monday = day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
+        var sunday = monday.AddDays(6);
+
+        var client = Api();
+        var doctorsTask = GetStaffAsync(client, cancellationToken, UserRoles.Doctor);
+        var appointmentsTask = client.GetFromJsonAsync<IReadOnlyList<AppointmentResponse>>("/api/appointments" + BuildQueryString(
+            ("fromUtc", $"{time.StartOf(monday):O}"), ("toUtc", $"{time.StartOf(sunday.AddDays(1)):O}"),
+            ("doctorUserId", doctorUserId?.ToString())), cancellationToken);
+
+        DoctorAvailabilityResponse? availability = null;
+        var conflicts = 0;
+        if (doctorUserId is not null)
+        {
+            var schedule = await GetIfFoundAsync<DoctorScheduleResponse>(client, $"/api/doctors/{doctorUserId}/schedule", cancellationToken);
+            if (schedule is null) return NotFound();
+            conflicts = schedule.Conflicts.Count;
+
+            var first = monday > today ? monday : today;
+            if (first <= sunday && sunday <= today.AddDays(AppointmentBooking.MaxDaysAhead))
+                availability = await GetIfFoundAsync<DoctorAvailabilityResponse>(client,
+                    $"/api/doctors/{doctorUserId}/availability?from={first:yyyy-MM-dd}&days={sunday.DayNumber - first.DayNumber + 1}", cancellationToken);
+        }
+
+        return View(new AppointmentWeekViewModel(
+            monday, await doctorsTask, doctorUserId,
+            [.. (await appointmentsTask ?? []).Where(a => a.Status is not (AppointmentStatus.Cancelled or AppointmentStatus.NoShow))],
+            availability, conflicts, role != UserRoles.Nurse));
+    }
+
+    /// <summary>A doctor's free times from a day on, for the booking form.</summary>
+    [HttpGet("free-times")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor, UserRoles.Receptionist)]
+    public async Task<IActionResult> FreeTimes(
+        Guid doctorId, DateOnly date, int durationMinutes, Guid? patientId, Guid? movingAppointmentId, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid) return BadRequest();
+        using var response = await Api().GetAsync($"/api/doctors/{doctorId}/availability" + BuildQueryString(
+            ("from", $"{date:yyyy-MM-dd}"), ("days", $"{Models.FreeTimes.Days}"), ("durationMinutes", $"{durationMinutes}"),
+            ("patientId", patientId?.ToString()), ("movingAppointmentId", movingAppointmentId?.ToString())), cancellationToken);
+        return await FreeTimesAsync(response, time, cancellationToken);
     }
 
     [HttpPost("create")]
@@ -44,7 +107,7 @@ public sealed class AppointmentsController(IHttpClientFactory f) : AppController
     {
         if (!ModelState.IsValid) return View(form);
 
-        var response = await Api().PostAsJsonAsync("/api/appointments", form.ToRequest(), cancellationToken);
+        var response = await Api().PostAsJsonAsync("/api/appointments", form.ToRequest(time), cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
             ModelState.AddModelError(string.Empty, await ApiErrorAsync(response, "Failed to create appointment.", cancellationToken));
@@ -93,11 +156,11 @@ public sealed class AppointmentsController(IHttpClientFactory f) : AppController
         ViewBag.Appointment = appointment;
         return View(new AppointmentForm
         {
-            StartsAtUtc = appointment.ScheduledAtUtc,
-            EndsAtUtc   = appointment.EndsAtUtc,
-            Type        = appointment.Type,
-            Reason      = appointment.Reason,
-            Notes       = appointment.Notes
+            StartsAt = time.ToLocal(appointment.ScheduledAtUtc),
+            EndsAt   = time.ToLocal(appointment.EndsAtUtc),
+            Type     = appointment.Type,
+            Reason   = appointment.Reason,
+            Notes    = appointment.Notes
         });
     }
 
@@ -107,7 +170,7 @@ public sealed class AppointmentsController(IHttpClientFactory f) : AppController
     {
         if (ModelState.IsValid)
         {
-            var response = await Api().PutAsJsonAsync($"/api/appointments/{id}", form.ToUpdateRequest(), cancellationToken);
+            var response = await Api().PutAsJsonAsync($"/api/appointments/{id}", form.ToUpdateRequest(time), cancellationToken);
             if (response.IsSuccessStatusCode)
             {
                 TempData["SuccessMessage"] = "Appointment updated.";
@@ -131,13 +194,8 @@ public sealed class AppointmentsController(IHttpClientFactory f) : AppController
             : File(Encoding.UTF8.GetBytes(AppointmentCalendar.ToIcs(appointment)), "text/calendar", $"appointment-{appointment.ScheduledAtUtc:yyyyMMdd-HHmm}.ics");
     }
 
-    private async Task<AppointmentResponse?> GetAppointmentAsync(Guid id, CancellationToken cancellationToken)
-    {
-        using var response = await Api().GetAsync($"/api/appointments/{id}", cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound) return null;
-        response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<AppointmentResponse>(cancellationToken);
-    }
+    private Task<AppointmentResponse?> GetAppointmentAsync(Guid id, CancellationToken cancellationToken) =>
+        GetIfFoundAsync<AppointmentResponse>(Api(), $"/api/appointments/{id}", cancellationToken);
 
     [HttpPost("{id:guid}/vitals")]
     public async Task<IActionResult> RecordVitals(Guid id, [FromForm] RecordAppointmentVitalsRequest request, CancellationToken cancellationToken)
@@ -151,7 +209,7 @@ public sealed class AppointmentsController(IHttpClientFactory f) : AppController
             TempData["Error"] = await ApiErrorAsync(response, "Failed to record vitals.", cancellationToken);
 
         var returnUrl = Request.Form["returnUrl"].FirstOrDefault();
-        return Redirect(string.IsNullOrEmpty(returnUrl) ? "/appointments" : returnUrl);
+        return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl) : RedirectToAction("Index");
     }
 
     [HttpPost("{id:guid}/status")]
@@ -165,7 +223,7 @@ public sealed class AppointmentsController(IHttpClientFactory f) : AppController
             return RedirectToAction("Index", "AppointmentOrders", new { id });
 
         if (response.IsSuccessStatusCode)
-            TempData["SuccessMessage"] = $"Appointment marked {StatusLabel(status)}.";
+            TempData["SuccessMessage"] = $"Appointment marked {ViewHelpers.StatusLabel(status).ToLowerInvariant()}.";
         else
             TempData["Error"] = await ApiErrorAsync(response, "Failed to update appointment status.", cancellationToken);
 
@@ -173,20 +231,16 @@ public sealed class AppointmentsController(IHttpClientFactory f) : AppController
         return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl) : RedirectToAction("Index");
     }
 
-    private static string StatusLabel(string status) => status switch
-    {
-        "InProgress" => "in progress",
-        "NoShow"     => "no-show",
-        _            => status.ToLowerInvariant()
-    };
-
     [HttpPost("{id:guid}/cancel")]
     public async Task<IActionResult> Cancel(Guid id, string? reason, CancellationToken cancellationToken)
     {
         var client = Api();
-        await client.PatchAsJsonAsync($"/api/appointments/{id}/cancel",
+        var response = await client.PatchAsJsonAsync($"/api/appointments/{id}/cancel",
             new CancelAppointmentRequest(reason), cancellationToken);
-        TempData["SuccessMessage"] = "Appointment cancelled.";
+        if (response.IsSuccessStatusCode)
+            TempData["SuccessMessage"] = "Appointment cancelled.";
+        else
+            TempData["Error"] = await ApiErrorAsync(response, "The appointment could not be cancelled.", cancellationToken);
         return RedirectToAction("Index");
     }
 

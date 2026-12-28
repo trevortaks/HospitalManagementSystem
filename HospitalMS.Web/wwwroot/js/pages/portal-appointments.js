@@ -4,6 +4,12 @@
     modal.addEventListener('show.bs.modal', e => {
         modal.querySelector('form').action = e.relatedTarget.dataset.action;
         modal.querySelector('[data-doctor-name]').textContent = e.relatedTarget.dataset.doctor;
+
+        const free = modal.querySelector('[data-free-times]');
+        if (!free) return;
+        const { id: moving, doctorId, minutes } = e.relatedTarget.dataset;
+        Object.assign(free.dataset, { moving, doctor: doctorId, minutes });
+        free.dispatchEvent(new Event('refresh'));
     });
 });
 

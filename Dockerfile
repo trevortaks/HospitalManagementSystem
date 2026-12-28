@@ -28,7 +28,7 @@ ARG APP_DLL=HospitalMS.Web.dll
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
+    && apt-get install -y --no-install-recommends curl tzdata \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /app/publish ./

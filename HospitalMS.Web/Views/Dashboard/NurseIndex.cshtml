@@ -1,15 +1,10 @@
 @model HospitalMS.Web.Models.NurseDashboardViewModel
+@using HospitalMS.Business
+@using HospitalMS.Data.Persistence.Entities
 @{
     ViewData["Title"]      = "Dashboard";
     ViewData["ActivePage"] = "Dashboard";
 
-    string ApptStatusColor(string st) => st switch
-    {
-        "Completed"  => "bg-success",
-        "Cancelled"  => "bg-danger",
-        "InProgress" => "bg-primary",
-        _            => "bg-secondary"
-    };
 }
 
 <div class="hero dash-hero">
@@ -17,7 +12,7 @@
     <div>
         <div class="section-label">Today's queue</div>
         <h1>Triage Dashboard</h1>
-        <div>@DateTime.UtcNow.ToString("dddd, MMMM d, yyyy")</div>
+        <div>@HospitalTime.ToLocal(DateTime.UtcNow).ToString("dddd, MMMM d, yyyy")</div>
     </div>
 </div>
 
@@ -104,7 +99,7 @@
                     {
                         var hasVitals = a.PreConsultVitals is not null;
                         <tr class="@(hasVitals ? "" : "table-warning bg-opacity-10")">
-                            <td class="fw-semibold" style="white-space:nowrap">@a.ScheduledAtUtc.ToString("HH:mm")</td>
+                            <td class="fw-semibold" style="white-space:nowrap">@HospitalTime.ToLocal(a.ScheduledAtUtc).ToString("HH:mm")</td>
                             <td>
                                 <a asp-controller="Patients" asp-action="Details" asp-route-id="@a.PatientId"
                                    class="fw-semibold text-decoration-none">@a.PatientName</a>
@@ -118,7 +113,7 @@
                                     var v = a.PreConsultVitals!;
                                     <partial name="_VitalsBadges" model="a" />
                                     <div class="text-muted mt-1" style="font-size:.72rem">
-                                        by @v.RecordedByName at @v.RecordedAtUtc.ToString("HH:mm")
+                                        by @v.RecordedByName at @HospitalTime.ToLocal(v.RecordedAtUtc).ToString("HH:mm")
                                     </div>
                                 }
                                 else
@@ -126,8 +121,16 @@
                                     <span class="text-warning small fw-semibold">Not recorded</span>
                                 }
                             </td>
-                            <td><span class="badge @ApptStatusColor(a.Status)" style="font-size:.72rem">@a.Status</span></td>
+                            <td><span class="appt-status-badge @ViewHelpers.StatusClass(a.Status)">@ViewHelpers.StatusLabel(a.Status)</span></td>
                             <td class="text-end">
+                                @if (AppointmentTransitions.CanMove(a.Status, AppointmentStatus.InTriage))
+                                {
+                                    <form asp-controller="Appointments" asp-action="SetStatus" asp-route-id="@a.Id" method="post" class="d-inline">
+                                        <input type="hidden" name="status" value="@AppointmentStatus.InTriage" />
+                                        <input type="hidden" name="returnUrl" value="/dashboard" />
+                                        <button type="submit" class="btn btn-sm btn-outline-primary">Start Triage</button>
+                                    </form>
+                                }
                                 <button class="btn btn-sm @(hasVitals ? "btn-outline-secondary" : "btn-primary")"
                                         data-bs-toggle="modal"
                                         data-bs-target="#vitalsModal"

@@ -1,3 +1,4 @@
+using HospitalMS.Business;
 using HospitalMS.Business.Models;
 using HospitalMS.Common.Constants;
 using HospitalMS.Data.Persistence.Entities;
@@ -9,7 +10,7 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("dashboard")]
 [RequireSession]
-public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
+public sealed class DashboardController(IHttpClientFactory f, HospitalTime time) : AppController(f)
 {
 
     [HttpGet]
@@ -71,7 +72,7 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
             return await AdminDashboard(ct);
 
         var client = Api();
-        var today  = DateTime.UtcNow.Date;
+        var today  = time.Today;
 
         var staffTask      = GetStaffAsync(client, ct, UserRoles.Doctor);
         var appointTask    = client.GetFromJsonAsync<IReadOnlyList<AppointmentResponse>>($"/api/appointments?doctorUserId={doctorId}", ct);
@@ -83,14 +84,14 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
         var encounters = await encountersTask ?? [];
 
         var todayAppts = allAppts
-            .Where(a => a.ScheduledAtUtc.Date == today
+            .Where(a => time.DateOf(a.ScheduledAtUtc) == today
                      && a.Status != AppointmentStatus.Cancelled
                      && a.Status != AppointmentStatus.NoShow)
             .OrderBy(a => a.ScheduledAtUtc)
             .ToList();
 
         var completedToday = allAppts.Count(a =>
-            a.ScheduledAtUtc.Date == today && a.Status == AppointmentStatus.Completed);
+            time.DateOf(a.ScheduledAtUtc) == today && a.Status == AppointmentStatus.Completed);
 
         var allEncounters = await client.GetFromJsonAsync<IReadOnlyList<EncounterResponse>>(
             $"/api/encounters?attendingDoctorId={doctorId}", ct) ?? [];
@@ -147,21 +148,18 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
     private async Task<IActionResult> NurseDashboard(CancellationToken ct)
     {
         var client = Api();
-        var today  = DateTime.UtcNow.Date;
+        var today  = time.Today;
 
         var appointments = await client.GetFromJsonAsync<IReadOnlyList<AppointmentResponse>>(
-            "/api/appointments", ct) ?? [];
+            "/api/appointments" + BuildQueryString(
+                ("fromUtc", $"{time.StartOf(today):O}"), ("toUtc", $"{time.StartOf(today.AddDays(1)):O}")), ct) ?? [];
 
         var queue = appointments
-            .Where(a => a.ScheduledAtUtc.Date == today
-                     && a.Status != AppointmentStatus.Cancelled
-                     && a.Status != AppointmentStatus.NoShow
-                     && a.Status != AppointmentStatus.Completed)
+            .Where(a => !AppointmentTransitions.IsFinished(a.Status))
             .OrderBy(a => a.ScheduledAtUtc)
             .ToList();
 
-        var vitalsRecorded = appointments.Count(a =>
-            a.ScheduledAtUtc.Date == today && a.PreConsultVitals is not null);
+        var vitalsRecorded = appointments.Count(a => a.PreConsultVitals is not null);
 
         var vm = new NurseDashboardViewModel
         {

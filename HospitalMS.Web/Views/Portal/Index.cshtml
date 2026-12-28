@@ -4,14 +4,6 @@
     ViewData["Title"] = "My Health Portal";
     ViewData["ActivePage"] = "Portal";
 
-    string StatusClass(string s) => s switch {
-        AppointmentStatus.Completed  => "appt-badge--completed",
-        AppointmentStatus.Cancelled  => "appt-badge--cancelled",
-        AppointmentStatus.NoShow     => "appt-badge--noshow",
-        AppointmentStatus.Confirmed  => "appt-badge--confirmed",
-        AppointmentStatus.InProgress => "appt-badge--inprogress",
-        _                             => "appt-badge--scheduled"
-    };
     string RxStatusClass(string s) => s switch {
         PrescriptionStatus.Dispensed => "appt-badge--completed",
         PrescriptionStatus.Cancelled => "appt-badge--cancelled",
@@ -99,7 +91,7 @@
                                         <div class="pt-mrn-sub">@a.DoctorName</div>
                                     </td>
                                     <td><span class="pt-mrn-badge">@a.Type</span></td>
-                                    <td><span class="appt-status-badge @StatusClass(a.Status)">@a.Status</span></td>
+                                    <td><span class="appt-status-badge @ViewHelpers.StatusClass(a.Status)">@ViewHelpers.StatusLabel(a.Status)</span></td>
                                 </tr>
                             }
                         </tbody>

@@ -141,8 +141,8 @@ public sealed class HRService(HospitalDbContext dbContext) : IHRService
         {
             EmployeeRecordId = request.EmployeeRecordId,
             LeaveType        = request.LeaveType,
-            StartDate        = request.StartDate.ToUniversalTime(),
-            EndDate          = request.EndDate.ToUniversalTime(),
+            StartDate        = DateTime.SpecifyKind(request.StartDate.Date, DateTimeKind.Utc),
+            EndDate          = DateTime.SpecifyKind(request.EndDate.Date, DateTimeKind.Utc),
             Reason           = request.Reason,
             Status           = LeaveRequestStatus.Pending,
             RequestedAtUtc   = DateTime.UtcNow

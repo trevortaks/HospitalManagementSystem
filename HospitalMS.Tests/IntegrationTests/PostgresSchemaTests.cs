@@ -104,11 +104,111 @@ public sealed class PostgresSchemaTests : IAsyncLifetime
         var time = DateTime.UtcNow.Date.AddDays(3).AddHours(9);
 
         var booked = await CountSuccessesAsync(8, (context, i) =>
-            new PortalService(context).BookAppointmentAsync(patients[i].Id, new(doctor.Id, time)));
+            TestFixtures.PortalService(context).BookAppointmentAsync(patients[i].Id, new(doctor.Id, time)));
 
         Assert.Equal(1, booked);
         await using var check = _database.CreateContext();
         Assert.Equal(1, await check.Appointments.CountAsync());
+    }
+
+    [PostgresFact]
+    public async Task SimultaneousBookings_ByStaffAndPatients_GiveTheTimeToOne()
+    {
+        var doctor = await AddAsync(TestFixtures.CreateUser(role: UserRoles.Doctor));
+        var patients = new List<User>();
+        for (var i = 0; i < 8; i++) patients.Add(await AddLinkedPatientAsync());
+        var time = DateTime.UtcNow.Date.AddDays(3).AddHours(9);
+
+        // Every booking overlaps every other one, but none starts at the same time.
+        var booked = await CountSuccessesAsync(8, (context, i) => i % 2 == 0
+            ? TestFixtures.PortalService(context).BookAppointmentAsync(patients[i].Id, new(doctor.Id, time.AddMinutes(i)))
+            : TestFixtures.AppointmentService(context).CreateAsync(new(patients[i].LinkedPatientId!.Value, doctor.Id, time.AddMinutes(i))));
+
+        Assert.Equal(1, booked);
+    }
+
+    [PostgresFact]
+    public async Task Database_RefusesOverlaps_ThatNoServiceChecked()
+    {
+        var doctor = await AddAsync(TestFixtures.CreateUser(role: UserRoles.Doctor));
+        var other = await AddAsync(TestFixtures.CreateUser(role: UserRoles.Doctor));
+        var patient = await AddAsync(TestFixtures.CreatePatient());
+        var second = await AddAsync(TestFixtures.CreatePatient());
+        var time = DateTime.UtcNow.Date.AddDays(3);
+        Task AddAppointmentAsync(User d, Patient p, int minutes, string status = AppointmentStatus.Scheduled)
+        {
+            var appointment = TestFixtures.CreateAppointment(patientId: p.Id, doctorUserId: d.Id, status: status);
+            appointment.ScheduledAtUtc = time.AddMinutes(minutes);
+            return AddAsync(appointment);
+        }
+
+        await AddAppointmentAsync(doctor, patient, 0);
+        await AddAppointmentAsync(doctor, patient, 30); // starts as the first ends
+        await AddAppointmentAsync(doctor, patient, 15, AppointmentStatus.Cancelled);
+        foreach (var overlap in new[] { () => AddAppointmentAsync(doctor, second, 15), () => AddAppointmentAsync(other, patient, 15) })
+        {
+            var error = await Assert.ThrowsAsync<DbUpdateException>(overlap);
+            Assert.Contains("EX_Appointments_", error.InnerException!.Message);
+        }
+    }
+
+    [PostgresFact]
+    public async Task Start_Succeeds_WhenAnOldDatabaseHasOverlappingAppointments()
+    {
+        const string constraints = "SELECT count(*)::int AS \"Value\" FROM pg_constraint WHERE conname LIKE 'EX_Appointments_%'";
+        await using var context = _database.CreateContext();
+        Assert.Equal(2, await context.Database.SqlQueryRaw<int>(constraints).SingleAsync());
+        await context.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE \"Appointments\" DROP CONSTRAINT \"EX_Appointments_DoctorTime\", DROP CONSTRAINT \"EX_Appointments_PatientTime\"");
+        var doctor = await AddAsync(TestFixtures.CreateUser(role: UserRoles.Doctor));
+        var patient = await AddAsync(TestFixtures.CreatePatient());
+        var first = await AddAsync(TestFixtures.CreateAppointment(patientId: patient.Id, doctorUserId: doctor.Id));
+        await AddAsync(TestFixtures.CreateAppointment(patientId: patient.Id, doctorUserId: doctor.Id));
+        var broken = TestFixtures.CreateAppointment(patientId: patient.Id, doctorUserId: doctor.Id);
+        broken.DurationMinutes = -10; // the old code checked nothing
+        await AddAsync(broken);
+
+        await StartAsync();
+        Assert.Equal(0, await context.Database.SqlQueryRaw<int>(constraints).SingleAsync());
+
+        // Once staff have sorted it out, the next start adds the rules.
+        await context.Appointments.Where(a => a.Id == first.Id).ExecuteUpdateAsync(a => a.SetProperty(x => x.Status, AppointmentStatus.Cancelled));
+        await StartAsync();
+        Assert.Equal(2, await context.Database.SqlQueryRaw<int>(constraints).SingleAsync());
+    }
+
+    [PostgresFact]
+    public async Task TwoPeople_ChangingOneAppointment_DoNotOverwriteEachOther()
+    {
+        var doctor = await AddAsync(TestFixtures.CreateUser(role: UserRoles.Doctor));
+        var patient = await AddAsync(TestFixtures.CreatePatient());
+        var appointment = TestFixtures.CreateAppointment(patientId: patient.Id, doctorUserId: doctor.Id);
+        appointment.ScheduledAtUtc = DateTime.UtcNow;
+        await AddAsync(appointment);
+
+        await using var first = _database.CreateContext();
+        await first.Appointments.SingleAsync(); // loaded before the other change
+        await using var second = _database.CreateContext();
+        await TestFixtures.AppointmentService(second).CancelAsync(appointment.Id, new("Patient called"));
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
+            TestFixtures.AppointmentService(first).PatchStatusAsync(appointment.Id, new(AppointmentStatus.CheckedIn)));
+    }
+
+    [PostgresFact]
+    public async Task Schedule_IsKeptAndRead()
+    {
+        var doctor = await AddAsync(TestFixtures.CreateUser(role: UserRoles.Doctor));
+        var day = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(3);
+        await using var context = _database.CreateContext();
+        var service = new DoctorScheduleService(context, HospitalMS.Business.HospitalTime.Utc);
+        await service.SetWorkingHoursAsync(doctor.Id, new([new(day.DayOfWeek, new(8, 0), new(12, 0))]));
+        var start = day.ToDateTime(new TimeOnly(9, 0), DateTimeKind.Utc);
+        await service.AddTimeOffAsync(doctor.Id, doctor.Id, new(start, start.AddHours(1), "Meeting"));
+
+        Assert.Equal("Meeting", Assert.Single((await service.GetAsync(doctor.Id))!.TimeOff).Reason);
+        Assert.Equal([start.AddHours(-1), start.AddHours(1), start.AddHours(2)],
+            Assert.Single((await service.GetAvailabilityAsync(doctor.Id, day, 1, 60))!.Days).FreeFromUtc);
     }
 
     [PostgresFact]

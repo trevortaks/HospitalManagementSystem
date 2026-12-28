@@ -4,7 +4,7 @@ namespace HospitalMS.Business.Services;
 
 public interface IAppointmentService
 {
-    Task<IReadOnlyList<AppointmentResponse>> GetAllAsync(Guid? patientId = null, Guid? doctorUserId = null, string? status = null, DateTime? fromUtc = null, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<AppointmentResponse>> GetAllAsync(Guid? patientId = null, Guid? doctorUserId = null, string? status = null, DateTime? fromUtc = null, DateTime? toUtc = null, CancellationToken cancellationToken = default);
     Task<AppointmentResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<AppointmentResponse> CreateAsync(CreateAppointmentRequest request, CancellationToken cancellationToken = default);
     Task<AppointmentResponse> UpdateAsync(Guid id, UpdateAppointmentRequest request, CancellationToken cancellationToken = default);

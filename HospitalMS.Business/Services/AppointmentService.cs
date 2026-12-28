@@ -5,13 +5,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HospitalMS.Business.Services;
 
-public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointmentService
+public sealed class AppointmentService(HospitalDbContext dbContext, IAppointmentBooking booking, HospitalTime time) : IAppointmentService
 {
     public async Task<IReadOnlyList<AppointmentResponse>> GetAllAsync(
         Guid? patientId = null,
         Guid? doctorUserId = null,
         string? status = null,
         DateTime? fromUtc = null,
+        DateTime? toUtc = null,
         CancellationToken cancellationToken = default)
     {
         var query = dbContext.Appointments
@@ -29,6 +30,8 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
             query = query.Where(a => a.Status == status);
         if (fromUtc.HasValue)
             query = query.Where(a => a.ScheduledAtUtc >= fromUtc.Value);
+        if (toUtc.HasValue)
+            query = query.Where(a => a.ScheduledAtUtc < toUtc.Value);
 
         var appointments = await query
             .OrderByDescending(a => a.ScheduledAtUtc)
@@ -55,7 +58,7 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
         {
             PatientId = request.PatientId,
             DoctorUserId = request.DoctorUserId,
-            ScheduledAtUtc = request.ScheduledAtUtc,
+            ScheduledAtUtc = AppointmentBooking.AsUtc(request.ScheduledAtUtc),
             DurationMinutes = request.DurationMinutes,
             Type = request.Type,
             Reason = request.Reason,
@@ -63,8 +66,9 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
             Status = AppointmentStatus.Scheduled
         };
 
+        await booking.CheckAsync(appointment, cancellationToken);
         dbContext.Appointments.Add(appointment);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await booking.SaveAsync(appointment, cancellationToken: cancellationToken);
 
         return await GetByIdAsync(appointment.Id, cancellationToken)
             ?? throw new InvalidOperationException("Appointment was not found after creation.");
@@ -75,14 +79,34 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
         var appointment = await dbContext.Appointments.FindAsync([id], cancellationToken)
             ?? throw new KeyNotFoundException($"Appointment '{id}' was not found.");
 
-        appointment.ScheduledAtUtc = request.ScheduledAtUtc;
-        appointment.DurationMinutes = request.DurationMinutes;
+        AppointmentBooking.CheckDetails(request.Type, request.Reason, request.Notes);
+        var scheduledAtUtc = AppointmentBooking.AsUtc(request.ScheduledAtUtc);
+        // Forms have no seconds, so a difference of less than a minute is not a move.
+        var moved = (scheduledAtUtc - appointment.ScheduledAtUtc).Duration() >= TimeSpan.FromMinutes(1)
+            || request.DurationMinutes != appointment.DurationMinutes;
+        if (moved && !AppointmentTransitions.IsBooked(appointment.Status))
+            throw new InvalidOperationException("The time can only change before the patient has arrived.");
+
+        if (moved)
+        {
+            appointment.ScheduledAtUtc = scheduledAtUtc;
+            appointment.DurationMinutes = request.DurationMinutes;
+        }
         appointment.Type = request.Type;
         appointment.Reason = request.Reason;
         appointment.Notes = request.Notes;
         appointment.UpdatedAtUtc = DateTime.UtcNow;
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        if (moved)
+        {
+            await booking.CheckAsync(appointment, cancellationToken);
+            await booking.SaveAsync(appointment, cancellationToken: cancellationToken);
+        }
+        else
+        {
+            // Correcting the reason or notes must stay possible for a visit that is over.
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
 
         return await GetByIdAsync(id, cancellationToken)
             ?? throw new InvalidOperationException("Appointment was not found after update.");
@@ -92,6 +116,11 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
     {
         var appointment = await dbContext.Appointments.FindAsync([id], cancellationToken)
             ?? throw new KeyNotFoundException($"Appointment '{id}' was not found.");
+
+        if (AppointmentTransitions.IsFinished(appointment.Status))
+            throw new InvalidOperationException("This appointment is already over or cancelled.");
+        if (request.Reason?.Length > 500)
+            throw new ArgumentException("The reason can be at most 500 characters long.");
 
         appointment.Status = AppointmentStatus.Cancelled;
         appointment.CancelledReason = request.Reason;
@@ -118,6 +147,17 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
         if (appointment.Status == AppointmentStatus.Cancelled)
             throw new InvalidOperationException("A cancelled appointment cannot change status.");
 
+        // "Open consultation" asks for the status the visit already has.
+        if (appointment.Status == request.Status)
+            return await GetByIdAsync(id, cancellationToken)
+                ?? throw new InvalidOperationException("Appointment was not found.");
+
+        if (!AppointmentTransitions.CanMove(appointment.Status, request.Status))
+            throw new InvalidOperationException($"An appointment cannot go from {appointment.Status} to {request.Status}.");
+        if (AppointmentTransitions.TooEarlyFor(request.Status, appointment.ScheduledAtUtc, time) is { } tooEarly)
+            throw new InvalidOperationException(tooEarly);
+
+        var returning = appointment.Status == AppointmentStatus.NoShow;
         appointment.Status = request.Status;
         appointment.UpdatedAtUtc = DateTime.UtcNow;
 
@@ -134,7 +174,11 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
             }
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        // Someone else may have been given the time of a patient who did not come.
+        if (returning)
+            await booking.SaveAsync(appointment, checkSchedule: false, cancellationToken: cancellationToken);
+        else
+            await dbContext.SaveChangesAsync(cancellationToken);
 
         return await GetByIdAsync(id, cancellationToken)
             ?? throw new InvalidOperationException("Appointment was not found after status patch.");
@@ -155,6 +199,9 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
     {
         var appointment = await dbContext.Appointments.FindAsync([appointmentId], cancellationToken)
             ?? throw new KeyNotFoundException($"Appointment '{appointmentId}' was not found.");
+
+        if (appointment.Status is AppointmentStatus.Cancelled or AppointmentStatus.NoShow)
+            throw new InvalidOperationException("This appointment was cancelled or missed, so it has no vitals to record.");
 
         var existing = await dbContext.AppointmentVitals
             .FirstOrDefaultAsync(v => v.AppointmentId == appointmentId, cancellationToken);
@@ -190,12 +237,15 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
                 Notes                 = request.Notes
             };
             dbContext.AppointmentVitals.Add(existing);
+        }
 
-            if (appointment.Status == AppointmentStatus.Scheduled || appointment.Status == AppointmentStatus.Confirmed)
-            {
-                appointment.Status = AppointmentStatus.InProgress;
-                appointment.UpdatedAtUtc = DateTime.UtcNow;
-            }
+        // Taking the vitals is the triage, so the doctor can see the patient now. Vitals entered before the day
+        // of the visit say nothing about where the patient is.
+        if (AppointmentTransitions.CanMove(appointment.Status, AppointmentStatus.WaitingForDoctor)
+            && AppointmentTransitions.TooEarlyFor(AppointmentStatus.WaitingForDoctor, appointment.ScheduledAtUtc, time) is null)
+        {
+            appointment.Status = AppointmentStatus.WaitingForDoctor;
+            appointment.UpdatedAtUtc = DateTime.UtcNow;
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);

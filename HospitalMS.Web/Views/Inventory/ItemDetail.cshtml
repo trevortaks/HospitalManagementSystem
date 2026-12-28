@@ -102,7 +102,7 @@
                                 <td class="text-muted">@(tx.ReferenceType ?? "—")</td>
                                 <td class="text-muted">@(tx.Notes ?? "—")</td>
                                 <td>@tx.PerformedByUsername</td>
-                                <td>@tx.TransactedAtUtc.ToString("dd MMM HH:mm")</td>
+                                <td>@HospitalTime.ToLocal(tx.TransactedAtUtc).ToString("dd MMM HH:mm")</td>
                             </tr>
                         }
                     </tbody>

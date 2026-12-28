@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using HospitalMS.Business;
 using HospitalMS.Business.Models;
 using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -27,13 +28,25 @@ public abstract class AppController(IHttpClientFactory httpClientFactory) : Cont
         return await response.Content.ReadFromJsonAsync<T>(cancellationToken);
     }
 
-    /// <summary>Reads the signed-in patient's own data: null when the account has no patient record yet.</summary>
-    protected static async Task<T?> GetLinkedAsync<T>(HttpClient client, string url, CancellationToken cancellationToken) where T : class
+    /// <summary>Null when the API does not have it.</summary>
+    protected static async Task<T?> GetIfFoundAsync<T>(HttpClient client, string url, CancellationToken cancellationToken) where T : class
     {
         using var response = await client.GetAsync(url, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound) return null;
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<T>(cancellationToken);
+    }
+
+    /// <summary>Reads the signed-in patient's own data: null when the account has no patient record yet.</summary>
+    protected static Task<T?> GetLinkedAsync<T>(HttpClient client, string url, CancellationToken cancellationToken) where T : class =>
+        GetIfFoundAsync<T>(client, url, cancellationToken);
+
+    /// <summary>Passes a doctor's availability on to js/free-times.js.</summary>
+    protected async Task<IActionResult> FreeTimesAsync(HttpResponseMessage response, HospitalTime time, CancellationToken cancellationToken)
+    {
+        if (!response.IsSuccessStatusCode) return StatusCode((int)response.StatusCode);
+        var availability = await response.Content.ReadFromJsonAsync<DoctorAvailabilityResponse>(cancellationToken);
+        return Json(FreeTimes.From(availability!, time));
     }
 
     /// <summary>Active staff for pick lists, optionally limited to some roles.</summary>

@@ -30,7 +30,7 @@
 {
     <div class="alert alert-light border mb-4" style="border-radius:10px;font-size:.875rem">
         <strong>@appointment.PatientName</strong> (@appointment.PatientMrn) &mdash; Dr. @appointment.DoctorName &mdash;
-        <span class="appt-status-badge appt-badge--@appointment.Status.ToLower()">@appointment.Status</span>
+        <span class="appt-status-badge @ViewHelpers.StatusClass(appointment.Status)">@ViewHelpers.StatusLabel(appointment.Status)</span>
     </div>
 }
 
@@ -119,5 +119,6 @@
 @section Scripts {
     @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
     <script src="~/js/search-pick.js" asp-append-version="true"></script>
+    <script src="~/js/free-times.js" asp-append-version="true"></script>
     <script src="~/js/pages/appointment-form.js" asp-append-version="true"></script>
 }

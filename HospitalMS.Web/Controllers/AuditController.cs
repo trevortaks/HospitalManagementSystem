@@ -1,3 +1,4 @@
+using HospitalMS.Business;
 using HospitalMS.Business.Models;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +7,7 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("audit")]
 [RequireSession]
-public sealed class AuditController(IHttpClientFactory f) : AppController(f)
+public sealed class AuditController(IHttpClientFactory f, HospitalTime time) : AppController(f)
 {
 
     [HttpGet("")]
@@ -24,8 +25,8 @@ public sealed class AuditController(IHttpClientFactory f) : AppController(f)
         if (!string.IsNullOrWhiteSpace(entityType)) qs.Add($"entityType={Uri.EscapeDataString(entityType)}");
         if (!string.IsNullOrWhiteSpace(action))     qs.Add($"action={Uri.EscapeDataString(action)}");
         if (userId.HasValue)                         qs.Add($"userId={userId}");
-        if (from.HasValue)                           qs.Add($"from={from.Value:o}");
-        if (to.HasValue)                             qs.Add($"to={to.Value:o}");
+        if (from.HasValue)                           qs.Add($"from={time.ToUtc(from.Value):o}");
+        if (to.HasValue)                             qs.Add($"to={time.ToUtc(to.Value):o}");
         qs.Add("limit=200");
 
         var url = "/api/audit-entries" + (qs.Any() ? "?" + string.Join("&", qs) : "");

@@ -79,7 +79,7 @@
                                 }
                             </td>
                             <td>@r.RequestedByName</td>
-                            <td>@r.RequestedAtUtc.ToString("MMM d, yyyy")</td>
+                            <td>@HospitalTime.ToLocal(r.RequestedAtUtc).ToString("MMM d, yyyy")</td>
                             <td>
                                 @if (r.Report is not null)
                                 {

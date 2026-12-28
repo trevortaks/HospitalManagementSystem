@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using HospitalMS.Business;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
@@ -18,9 +19,11 @@ public sealed class AppointmentsController(IAppointmentService appointmentServic
         [FromQuery] Guid? patientId,
         [FromQuery] Guid? doctorUserId,
         [FromQuery] string? status,
+        [FromQuery] DateTime? fromUtc,
+        [FromQuery] DateTime? toUtc,
         CancellationToken cancellationToken)
     {
-        var appointments = await appointmentService.GetAllAsync(patientId, doctorUserId, status, cancellationToken: cancellationToken);
+        var appointments = await appointmentService.GetAllAsync(patientId, doctorUserId, status, fromUtc, toUtc, cancellationToken);
         return Ok(appointments);
     }
 
@@ -35,8 +38,19 @@ public sealed class AppointmentsController(IAppointmentService appointmentServic
     [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Receptionist)]
     public async Task<IActionResult> Create([FromBody] CreateAppointmentRequest request, CancellationToken cancellationToken)
     {
-        var appointment = await appointmentService.CreateAsync(request, cancellationToken);
-        return CreatedAtAction(nameof(GetById), new { id = appointment.Id }, appointment);
+        try
+        {
+            var appointment = await appointmentService.CreateAsync(request, cancellationToken);
+            return CreatedAtAction(nameof(GetById), new { id = appointment.Id }, appointment);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
     }
 
     [HttpPut("{id:guid}")]
@@ -51,6 +65,14 @@ public sealed class AppointmentsController(IAppointmentService appointmentServic
         catch (KeyNotFoundException)
         {
             return NotFound();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
         }
     }
 
@@ -67,12 +89,24 @@ public sealed class AppointmentsController(IAppointmentService appointmentServic
         {
             return NotFound();
         }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
     }
 
+    /// <summary>Each status has its own roles; see <see cref="AppointmentTransitions.MaySet"/>.</summary>
     [HttpPatch("{id:guid}/status")]
-    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> PatchStatus(Guid id, [FromBody] PatchAppointmentStatusRequest request, CancellationToken cancellationToken)
     {
+        if (AppointmentStatus.All.Contains(request.Status)
+            && !UserRoles.All.Any(role => User.IsInRole(role) && AppointmentTransitions.MaySet(role, request.Status)))
+            return Forbid();
+
         try
         {
             var appointment = await appointmentService.PatchStatusAsync(id, request, cancellationToken);
@@ -136,6 +170,14 @@ public sealed class AppointmentsController(IAppointmentService appointmentServic
         catch (KeyNotFoundException)
         {
             return NotFound();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
         }
     }
 }

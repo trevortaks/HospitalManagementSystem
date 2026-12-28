@@ -3,15 +3,6 @@
 @{
     ViewData["Title"] = "My Appointments";
     ViewData["ActivePage"] = "Portal";
-
-    string StatusClass(string s) => s switch {
-        AppointmentStatus.Completed  => "appt-badge--completed",
-        AppointmentStatus.Cancelled  => "appt-badge--cancelled",
-        AppointmentStatus.NoShow     => "appt-badge--noshow",
-        AppointmentStatus.Confirmed  => "appt-badge--confirmed",
-        AppointmentStatus.InProgress => "appt-badge--inprogress",
-        _                             => "appt-badge--scheduled"
-    };
 }
 
 <div class="page-header">
@@ -80,12 +71,12 @@
                             <td><span class="pt-mrn-badge">@a.Type</span></td>
                             <td>@(a.Reason ?? "—")</td>
                             <td>@a.DurationMinutes min</td>
-                            <td><span class="appt-status-badge @StatusClass(a.Status)">@a.Status</span></td>
+                            <td><span class="appt-status-badge @ViewHelpers.StatusClass(a.Status)">@ViewHelpers.StatusLabel(a.Status)</span></td>
                             <td class="text-end text-nowrap">
                                 @if (a.CanChange)
                                 {
                                     <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#rescheduleModal"
-                                            data-action="@Url.Action("RescheduleAppointment", new { id = a.Id })" data-doctor="@a.DoctorName">Reschedule</button>
+                                            data-action="@Url.Action("RescheduleAppointment", new { id = a.Id })" data-id="@a.Id" data-doctor-id="@a.DoctorUserId" data-minutes="@a.DurationMinutes" data-doctor="@a.DoctorName">Reschedule</button>
                                     <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancelModal"
                                             data-action="@Url.Action("CancelAppointment", new { id = a.Id })" data-doctor="@a.DoctorName">Cancel</button>
                                 }
@@ -133,7 +124,7 @@
                             <td><span class="pt-mrn-badge">@a.Type</span></td>
                             <td>@(a.Reason ?? "—")</td>
                             <td>@a.DurationMinutes min</td>
-                            <td><span class="appt-status-badge @StatusClass(a.Status)">@a.Status</span></td>
+                            <td><span class="appt-status-badge @ViewHelpers.StatusClass(a.Status)">@ViewHelpers.StatusLabel(a.Status)</span></td>
                         </tr>
                     }
                 </tbody>
@@ -164,9 +155,17 @@
                                 }
                             </select>
                         </div>
+                        <div class="col-md-12">
+                            <div class="free-times" data-free-times="@Url.Action("FreeTimes")" data-browser-time="true">
+                                <label class="form-label" for="bookingDay">Show free times on</label>
+                                <input type="date" id="bookingDay" class="form-control" value="@HospitalTime.Today.AddDays(1).ToString("yyyy-MM-dd")" min="@HospitalTime.Today.ToString("yyyy-MM-dd")" data-free-times-day />
+                                <div role="status" class="form-text"></div>
+                                <div class="free-times-list" data-free-times-list></div>
+                            </div>
+                        </div>
                         <div class="col-md-6" data-utc-input>
                             <label class="form-label" for="bookingTime">Date &amp; Time <span class="text-danger">*</span></label>
-                            <input type="datetime-local" id="bookingTime" class="form-control" required />
+                            <input type="datetime-local" id="bookingTime" class="form-control" required data-free-times-target />
                             <input type="hidden" name="ScheduledAtUtc" value="@(Model.Booking.ScheduledAtUtc == default ? "" : Model.Booking.ScheduledAtUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"))" />
                             <div class="form-text">In your local time.</div>
                         </div>
@@ -212,11 +211,19 @@
                     <h5 class="modal-title" id="rescheduleModalLabel">Reschedule appointment with <span data-doctor-name></span></h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
-                <div class="modal-body" data-utc-input>
-                    <label class="form-label" for="rescheduleTime">New date &amp; time <span class="text-danger">*</span></label>
-                    <input type="datetime-local" id="rescheduleTime" class="form-control" required />
-                    <input type="hidden" name="ScheduledAtUtc" value="" />
-                    <div class="form-text">In your local time. The hospital confirms the new time.</div>
+                <div class="modal-body">
+                    <div class="free-times" data-free-times="@Url.Action("FreeTimes")" data-browser-time="true">
+                        <label class="form-label" for="rescheduleDay">Show free times on</label>
+                        <input type="date" id="rescheduleDay" class="form-control" value="@HospitalTime.Today.AddDays(1).ToString("yyyy-MM-dd")" min="@HospitalTime.Today.ToString("yyyy-MM-dd")" data-free-times-day />
+                        <div role="status" class="form-text"></div>
+                        <div class="free-times-list" data-free-times-list></div>
+                    </div>
+                    <div class="mt-3" data-utc-input>
+                        <label class="form-label" for="rescheduleTime">New date &amp; time <span class="text-danger">*</span></label>
+                        <input type="datetime-local" id="rescheduleTime" class="form-control" required data-free-times-target />
+                        <input type="hidden" name="ScheduledAtUtc" value="" />
+                        <div class="form-text">In your local time. The hospital confirms the new time.</div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="pf-back-btn" data-bs-dismiss="modal">Close</button>
@@ -250,5 +257,6 @@
 </div>
 
 @section Scripts {
+    <script src="~/js/free-times.js" asp-append-version="true"></script>
     <script src="~/js/pages/portal-appointments.js" asp-append-version="true"></script>
 }

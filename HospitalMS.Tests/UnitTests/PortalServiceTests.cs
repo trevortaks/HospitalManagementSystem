@@ -37,7 +37,7 @@ public sealed class PortalServiceTests : IntegrationTestBase
     public override async Task InitializeAsync()
     {
         await base.InitializeAsync();
-        _service = new PortalService(Context);
+        _service = TestFixtures.PortalService(Context);
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class PortalServiceTests : IntegrationTestBase
         await ctx.Users.AddAsync(unlinkedUser);
         await ctx.SaveChangesAsync();
 
-        var svc = new PortalService(ctx);
+        var svc = TestFixtures.PortalService(ctx);
         var result = await svc.GetProfileAsync(unlinkedUser.Id);
 
         Assert.Null(result);
@@ -68,7 +68,7 @@ public sealed class PortalServiceTests : IntegrationTestBase
     public async Task UpdateProfileAsync_UpdatesDemographics()
     {
         using var ctx = CreateContext();
-        var svc = new PortalService(ctx);
+        var svc = TestFixtures.PortalService(ctx);
 
         var request = new UpdatePortalProfileRequest(
             "+263771234567", "Female", "O+",
@@ -99,7 +99,7 @@ public sealed class PortalServiceTests : IntegrationTestBase
         await ctx.Prescriptions.AddAsync(rx);
         await ctx.SaveChangesAsync();
 
-        var svc = new PortalService(ctx);
+        var svc = TestFixtures.PortalService(ctx);
         var result = await svc.GetDashboardAsync(_userId);
 
         Assert.NotNull(result);
@@ -118,7 +118,7 @@ public sealed class PortalServiceTests : IntegrationTestBase
         await ctx.Appointments.AddRangeAsync(myAppt, otherAppt);
         await ctx.SaveChangesAsync();
 
-        var svc = new PortalService(ctx);
+        var svc = TestFixtures.PortalService(ctx);
         var result = await svc.GetAppointmentsAsync(_userId);
 
         Assert.Single(result);
@@ -136,7 +136,7 @@ public sealed class PortalServiceTests : IntegrationTestBase
         await ctx.Prescriptions.AddRangeAsync(myRx, otherRx);
         await ctx.SaveChangesAsync();
 
-        var svc = new PortalService(ctx);
+        var svc = TestFixtures.PortalService(ctx);
         var result = await svc.GetPrescriptionsAsync(_userId);
 
         Assert.Single(result);
@@ -151,7 +151,7 @@ public sealed class PortalServiceTests : IntegrationTestBase
         await ctx.ClinicalEncounters.AddRangeAsync(myEnc, otherEnc);
         await ctx.SaveChangesAsync();
 
-        var svc = new PortalService(ctx);
+        var svc = TestFixtures.PortalService(ctx);
         var result = await svc.GetEncountersAsync(_userId);
 
         Assert.Single(result);
@@ -161,7 +161,7 @@ public sealed class PortalServiceTests : IntegrationTestBase
     public async Task LogSessionAsync_CreatesSessionRecord()
     {
         using var ctx = CreateContext();
-        var svc = new PortalService(ctx);
+        var svc = TestFixtures.PortalService(ctx);
 
         await svc.LogSessionAsync(_userId, new LogPortalSessionRequest("10.0.0.1", "Mozilla/5.0"));
 
@@ -175,7 +175,7 @@ public sealed class PortalServiceTests : IntegrationTestBase
     public async Task BookAppointmentAsync_BooksForTheSignedInPatient()
     {
         using var ctx = CreateContext();
-        var id = await new PortalService(ctx).BookAppointmentAsync(
+        var id = await TestFixtures.PortalService(ctx).BookAppointmentAsync(
             _userId, new BookPortalAppointmentRequest(_doctorId, DateTime.UtcNow.AddDays(1), Reason: "Cough"));
 
         var appointment = await ctx.Appointments.SingleAsync(a => a.Id == id);
@@ -187,7 +187,7 @@ public sealed class PortalServiceTests : IntegrationTestBase
     public async Task BookAppointmentAsync_ReturnsNull_WhenAccountHasNoPatientRecord()
     {
         using var ctx = CreateContext();
-        Assert.Null(await new PortalService(ctx).BookAppointmentAsync(
+        Assert.Null(await TestFixtures.PortalService(ctx).BookAppointmentAsync(
             _doctorId, new BookPortalAppointmentRequest(_doctorId, DateTime.UtcNow.AddDays(1))));
     }
 
@@ -195,7 +195,7 @@ public sealed class PortalServiceTests : IntegrationTestBase
     public async Task BookAppointmentAsync_RefusesPastTimesBadDurationsAndNonDoctors()
     {
         using var ctx = CreateContext();
-        var svc = new PortalService(ctx);
+        var svc = TestFixtures.PortalService(ctx);
         var tomorrow = DateTime.UtcNow.AddDays(1);
 
         await Assert.ThrowsAsync<ArgumentException>(() => svc.BookAppointmentAsync(_userId, new(_doctorId, DateTime.UtcNow.AddDays(-1))));

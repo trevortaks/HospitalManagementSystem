@@ -17,6 +17,8 @@ x-app-env: &app-env
   ConnectionStrings__postgres: Host=postgres;Port=5432;Database=hospitalms;Username=hospitalms;Password=${POSTGRES_PASSWORD:?}
   JwtSettings__Secret: ${JWT_SECRET:?}
   Security__AllowedOrigins__0: https://${SITE_ADDRESS:?}
+  # Working hours and staff pages are in this zone, e.g. Africa/Harare. Empty means UTC.
+  Hospital__TimeZone: ${HOSPITAL_TIME_ZONE:-}
 
 services:
   postgres:

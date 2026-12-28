@@ -1,3 +1,4 @@
+using HospitalMS.Business;
 using HospitalMS.Business.Models;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +7,7 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("quality")]
 [RequireSession]
-public sealed class QualityController(IHttpClientFactory f) : AppController(f)
+public sealed class QualityController(IHttpClientFactory f, HospitalTime time) : AppController(f)
 {
 
     [HttpGet("")]
@@ -46,6 +47,8 @@ public sealed class QualityController(IHttpClientFactory f) : AppController(f)
     public async Task<IActionResult> CreateIncident([FromForm] CreateQualityIncidentRequest request, CancellationToken ct)
     {
         var client   = Api();
+        if (request.OccurredAtUtc is { } occurredAt) // typed in hospital time
+            request = request with { OccurredAtUtc = time.ToUtc(occurredAt) };
         var response = await client.PostAsJsonAsync("/api/quality/incidents", request, ct);
         return RedirectToAction(nameof(Incidents));
     }

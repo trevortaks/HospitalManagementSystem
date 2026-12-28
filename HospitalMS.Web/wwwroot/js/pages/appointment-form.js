@@ -1,6 +1,7 @@
 // Appointments/Create and Edit: the start / end times.
 
-// Start and end: moving the start keeps the length, and the hint shows length and local time.
+// Start and end: moving the start keeps the length, and the hint shows the length. The Z only makes the
+// arithmetic independent of the browser: both values are in hospital time.
 document.querySelectorAll('[data-time-range]').forEach(range => {
     const start = range.querySelector('[data-range-start]');
     const end   = range.querySelector('[data-range-end]');
@@ -13,9 +14,7 @@ document.querySelectorAll('[data-time-range]').forEach(range => {
         const from = read(start), to = read(end);
         if (Number.isNaN(from) || Number.isNaN(to)) { hint.textContent = ''; return; }
         if (to <= from) { hint.textContent = 'The end time must be after the start time.'; return; }
-        const local = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-        const zone  = Intl.DateTimeFormat().resolvedOptions().timeZone;
-        hint.textContent = `${(to - from) / MINUTE} minutes · ${local.formatRange(from, to)} your time (${zone})`;
+        hint.textContent = `${(to - from) / MINUTE} minutes.`;
     };
 
     start.addEventListener('change', () => {

@@ -38,14 +38,14 @@
         </div>
         <h1 class="page-header-title">@a.PatientName</h1>
         <div class="page-header-subtitle">
-            @a.PatientMrn · @a.ScheduledAtUtc.ToString("MMM d, yyyy h:mm tt") UTC · @a.DoctorName
+            @a.PatientMrn · @HospitalTime.ToLocal(a.ScheduledAtUtc).ToString("MMM d, yyyy h:mm tt") · @a.DoctorName
         </div>
     </div>
     @if (Model.Encounter is not null)
     {
         <a asp-controller="Encounters" asp-action="Detail" asp-route-id="@Model.Encounter.Id" class="pf-back-btn">Diagnoses &amp; Full Encounter</a>
     }
-    else if (a.Status is AppointmentStatus.Scheduled or AppointmentStatus.Confirmed or AppointmentStatus.InProgress)
+    else if (!HospitalMS.Business.AppointmentTransitions.IsFinished(a.Status))
     {
         <form asp-controller="Appointments" asp-action="SetStatus" asp-route-id="@a.Id" method="post">
             <input type="hidden" name="status" value="@AppointmentStatus.InProgress" />
