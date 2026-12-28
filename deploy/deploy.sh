@@ -73,8 +73,8 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/$1/privkey.pem;
     client_max_body_size 30m;
 
-    # Keep this password while /auth/register lets anonymous visitors create
-    # accounts with any role, including Admin.
+    # On a new database the first visitor to /auth/register becomes the Admin,
+    # so keep this password at least until that account exists.
     auth_basic "HospitalMS";
     auth_basic_user_file $GATE_FILE;
 

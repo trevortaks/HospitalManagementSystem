@@ -62,6 +62,37 @@ public sealed class UserServiceTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task RegisterFirstAdminAsync_AlwaysCreatesAnAdmin_EvenWhenOtherUsersExist()
+    {
+        Context.Users.Add(TestFixtures.CreateUser(username: "nurse", role: UserRoles.Nurse));
+        await Context.SaveChangesAsync();
+
+        await using var ctx = CreateContext();
+        var service = CreateService(ctx);
+        Assert.True(await service.IsSetupRequiredAsync());
+
+        var result = await service.RegisterFirstAdminAsync(
+            new RegisterRequest("boss", "b@test.com", "Password1!", UserRoles.Doctor));
+
+        Assert.Equal(UserRoles.Admin, result.Role);
+        Assert.False(await service.IsSetupRequiredAsync());
+    }
+
+    [Theory]
+    [InlineData(UserRoles.Admin)]
+    [InlineData(UserRoles.Nurse)]
+    public async Task RegisterFirstAdminAsync_IsRefused_OnceAnAdminExists(string requestedRole)
+    {
+        await using var ctx = CreateContext();
+        var service = CreateService(ctx);
+        await service.RegisterFirstAdminAsync(new RegisterRequest("boss", "b@test.com", "Password1!", UserRoles.Admin));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.RegisterFirstAdminAsync(new RegisterRequest("intruder", "i@test.com", "Password1!", requestedRole)));
+        Assert.DoesNotContain(await service.GetAllAsync(), u => u.Username == "intruder");
+    }
+
+    [Fact]
     public async Task LoginAsync_ThrowsUnauthorizedAccessException_WhenUserNotFound()
     {
         await using var ctx = CreateContext();

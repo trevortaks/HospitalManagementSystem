@@ -43,6 +43,17 @@ public sealed class UserService(
         return BuildAuthResponse(user);
     }
 
+    public async Task<bool> IsSetupRequiredAsync(CancellationToken cancellationToken = default) =>
+        !await dbContext.Users.AnyAsync(u => u.Role == UserRoles.Admin, cancellationToken);
+
+    public async Task<AuthResponse> RegisterFirstAdminAsync(RegisterRequest request, CancellationToken cancellationToken = default)
+    {
+        if (!await IsSetupRequiredAsync(cancellationToken))
+            throw new UnauthorizedAccessException("Accounts can only be created by an administrator.");
+
+        return await RegisterAsync(request with { Role = UserRoles.Admin }, cancellationToken);
+    }
+
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
     {
         var user = await dbContext.Users
