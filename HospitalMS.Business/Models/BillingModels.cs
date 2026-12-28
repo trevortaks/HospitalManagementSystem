@@ -28,7 +28,8 @@ public sealed record InvoiceLineItemResponse(
     string Description,
     int Quantity,
     decimal UnitPrice,
-    decimal TotalPrice);
+    decimal TotalPrice,
+    bool IsAutomatic = false);
 
 public sealed record AddLineItemRequest(
     Guid ChargeItemId,

@@ -1,0 +1,113 @@
+@model AutomaticPricesPage
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = "Automatic Charges";
+    ViewData["ActivePage"] = "AutomaticCharges";
+    var list = Model.Prices;
+    var canEdit = Context.Session.GetString("role") == "Admin";
+    var explain = Model.Source switch
+    {
+        ChargeSource.Consultation => "Charged when the visit is completed, once for each visit.",
+        ChargeSource.Lab => "Charged when the test is ordered. Cancelling the order takes it off again while the invoice is a draft.",
+        ChargeSource.Imaging => "Charged when the examination is requested. Cancelling the request takes it off again while the invoice is a draft.",
+        _ => "Charged when dispensed: the price times the quantity handed out."
+    };
+    string Label(string source) => source switch { ChargeSource.Consultation => "Consultations", ChargeSource.Lab => "Laboratory", ChargeSource.Medication => "Medications", _ => source };
+    string? Go(string source, int page = 1) => Url.Action("AutomaticCharges", new { source, text = source == Model.Source ? Model.Text : null, page });
+}
+
+<div class="page-header">
+    <div>
+        <div class="section-label">Finance</div>
+        <h1 class="page-header-title">Automatic Charges</h1>
+        <div class="page-header-subtitle">What goes on the draft invoice of a visit by itself</div>
+    </div>
+</div>
+
+<nav class="view-tabs" aria-label="Kind of charge">
+    @foreach (var source in ChargeSource.All)
+    {
+        <a href="@Go(source)" class="view-tab @(source == Model.Source ? "active" : "")" aria-current="@(source == Model.Source ? "page" : null)">@Label(source)</a>
+    }
+</nav>
+
+<div class="dash-card">
+    <div class="pf-body">
+        <p class="mb-2">@explain Accounts check the draft and issue it; until then the patient owes nothing.</p>
+        <p class="pf-hint mb-0">Without a charge item on this tab, nothing of this kind is charged. Once one has a charge item, those without are listed under To Invoice for a decision.</p>
+        @if (Model.Source is ChargeSource.Lab or ChargeSource.Medication)
+        {
+            <form method="get" asp-action="AutomaticCharges" class="d-flex gap-2 mt-3" role="search">
+                <input type="hidden" name="source" value="@Model.Source" />
+                <input name="text" value="@Model.Text" class="pf-input" placeholder="Search by name" aria-label="Search by name" />
+                <button class="btn btn-outline-primary">Search</button>
+            </form>
+        }
+    </div>
+    @if (Model.ChargeItems.Count == 0)
+    {
+        <div class="dash-card-note">There are no active charge items to choose from. <a asp-action="ChargeItems">Charge items</a> hold the prices.</div>
+    }
+    @if (list.Items.Count == 0)
+    {
+        <div class="dash-card-note">Nothing found.</div>
+    }
+    else
+    {
+        <form asp-action="AutomaticCharges" method="post">
+            <input type="hidden" name="source" value="@Model.Source" />
+            <input type="hidden" name="text" value="@Model.Text" />
+            <input type="hidden" name="page" value="@list.Page" />
+            <datalist id="chargeItems">
+                @foreach (var c in Model.ChargeItems) { <option value="@c.Code">@c.Description · @c.UnitPrice.ToString("N2")</option> }
+            </datalist>
+            <div class="table-responsive">
+                <table class="dash-table">
+                    <thead><tr><th>@(Model.Source switch { ChargeSource.Consultation => "Encounter type", ChargeSource.Lab => "Test", ChargeSource.Imaging => "Examination", _ => "Medication" })</th><th>Charge item</th><th>Price@(Model.Source == ChargeSource.Medication ? " for each unit" : "")</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in list.Items)
+                        {
+                            <tr>
+                                <td><span class="patient-name">@r.Name</span>@if (r.Detail is not null) { <div class="patient-mrn">@r.Detail</div> }</td>
+                                <td>
+                                    @if (canEdit)
+                                    {
+                                        <input type="hidden" name="keys" value="@r.SourceKey" />
+                                        <input type="hidden" name="previous" value="@r.ChargeItemCode" />
+                                        <input name="codes" value="@r.ChargeItemCode" list="chargeItems" class="form-control form-control-sm" maxlength="50" autocomplete="off" placeholder="Not charged" aria-label="Charge item code for @r.Name" />
+                                    }
+                                    else { @(r.ChargeItemCode ?? "Not charged") }
+                                </td>
+                                <td>
+                                    @if (r.UnitPrice is { } price)
+                                    {
+                                        <strong>@price.ToString("N2")</strong> <span class="patient-mrn">@r.ChargeItemDescription</span>
+                                        if (!r.ChargeItemActive) { <div class="text-danger small">This charge item is inactive, so nothing is charged.</div> }
+                                    }
+                                    else { <text>—</text> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (canEdit)
+            {
+                <div class="pf-footer">
+                    <span class="pf-hint me-auto">Type or choose the code of a charge item. Empty means not charged.</span>
+                    <button type="submit" class="btn-primary-dash">Save prices</button>
+                </div>
+            }
+        </form>
+        @if (list.Pages > 1)
+        {
+            <div class="patients-table-footer pager">
+                <span>Page @list.Page of @list.Pages</span>
+                <div class="d-flex gap-2">
+                    @if (list.Page > 1) { <a href="@Go(Model.Source, list.Page - 1)" class="pf-back-btn" rel="prev">Previous</a> }
+                    @if (list.Page < list.Pages) { <a href="@Go(Model.Source, list.Page + 1)" class="pf-back-btn" rel="next">Next</a> }
+                </div>
+            </div>
+        }
+    }
+</div>

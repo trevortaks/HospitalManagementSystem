@@ -86,7 +86,7 @@ public sealed class PrescriptionService(HospitalDbContext dbContext, HospitalClo
         if (reason?.Length > 500) throw new ArgumentException("The reason is too long (500 characters at most).");
 
         var itemId = await dbContext.Prescriptions.Where(p => p.Id == id).Select(p => p.Medication.InventoryItemId).SingleOrDefaultAsync(cancellationToken);
-        // The order, the stock and the shortage are saved together or not at all. A second click waits here and
+        // The order, the stock, the shortage and the charge are saved together or not at all. A second click waits here and
         // then finds the prescription dispensed.
         var keys = new List<string> { $"prescription:{id}" };
         if (itemId is { } linked) keys.Add(StockLedger.Key(linked));
@@ -103,6 +103,11 @@ public sealed class PrescriptionService(HospitalDbContext dbContext, HospitalClo
             prescription.DispensedByUserId = request.DispensedByUserId;
             prescription.DispensedAtUtc = clock.UtcNow;
             if (itemId is not null) await TakeFromStockAsync(prescription, itemId.Value, request, reason, ct);
+
+            var medication = await dbContext.Medications.Where(m => m.Id == prescription.MedicationId)
+                .Select(m => new { m.GenericName, m.Strength }).SingleAsync(ct);
+            await dbContext.ChargeAsync(ChargeSource.Medication, id, prescription.MedicationId.ToString(), prescription.EncounterId,
+                $"{medication.GenericName} {medication.Strength}".Trim(), request.QuantityDispensed, request.DispensedByUserId, ct);
 
             await dbContext.SaveChangesAsync(ct);
             if (transaction is not null) await transaction.CommitAsync(ct);

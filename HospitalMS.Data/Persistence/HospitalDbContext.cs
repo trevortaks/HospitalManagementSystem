@@ -50,6 +50,8 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
     public DbSet<PatientInsurance> PatientInsurances => Set<PatientInsurance>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceLineItem> InvoiceLineItems => Set<InvoiceLineItem>();
+    public DbSet<AutomaticPrice> AutomaticPrices => Set<AutomaticPrice>();
+    public DbSet<VisitCharge> VisitCharges => Set<VisitCharge>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<InsuranceClaim> InsuranceClaims => Set<InsuranceClaim>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
@@ -638,6 +640,32 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(li => li.InvoiceId);
+        });
+
+        modelBuilder.Entity<AutomaticPrice>(entity =>
+        {
+            entity.HasKey(p => p.Id);
+            entity.Property(p => p.Source).HasMaxLength(20);
+            entity.Property(p => p.SourceKey).HasMaxLength(50);
+            entity.HasOne(p => p.ChargeItem).WithMany().HasForeignKey(p => p.ChargeItemId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(p => new { p.Source, p.SourceKey }).IsUnique();
+        });
+
+        modelBuilder.Entity<VisitCharge>(entity =>
+        {
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.Version).IsRowVersion();
+            entity.Property(c => c.Source).HasMaxLength(20);
+            entity.Property(c => c.PriceKey).HasMaxLength(50);
+            entity.Property(c => c.Description).HasMaxLength(300);
+            entity.Property(c => c.Status).HasMaxLength(30);
+            entity.HasOne(c => c.Encounter).WithMany().HasForeignKey(c => c.EncounterId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(c => c.Patient).WithMany().HasForeignKey(c => c.PatientId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(c => c.Invoice).WithMany().HasForeignKey(c => c.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<InvoiceLineItem>().WithMany().HasForeignKey(c => c.InvoiceLineItemId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(c => c.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(c => new { c.Source, c.SourceId }).IsUnique();
+            entity.HasIndex(c => c.InvoiceId);
         });
 
         modelBuilder.Entity<Payment>(entity =>

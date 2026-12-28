@@ -1077,6 +1077,13 @@ public static class DataAccessExtensions
         INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
         VALUES ('20261229080000_AddMedicationStock', '10.0.16')
         ON CONFLICT ("MigrationId") DO NOTHING
+        """,
+
+        .. BillingSchema.VisitCharges,
+        """
+        INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+        VALUES ('20261229100000_AddVisitCharges', '10.0.16')
+        ON CONFLICT ("MigrationId") DO NOTHING
         """
     ];
 }

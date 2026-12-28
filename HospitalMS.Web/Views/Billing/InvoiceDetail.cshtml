@@ -138,7 +138,7 @@
                             {
                                 <tr>
                                     <td><span class="pt-mrn-badge">@li.ChargeItemCode</span></td>
-                                    <td>@li.Description</td>
+                                    <td>@li.Description@if (li.IsAutomatic) { <span class="patient-mrn no-print"> · added automatically</span> }</td>
                                     <td>@li.Quantity</td>
                                     <td>@li.UnitPrice.ToString("N2")</td>
                                     <td><strong>@li.TotalPrice.ToString("N2")</strong></td>

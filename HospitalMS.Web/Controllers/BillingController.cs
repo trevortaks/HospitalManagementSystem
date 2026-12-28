@@ -1,6 +1,8 @@
 using HospitalMS.Business.Models;
 using HospitalMS.Common.Constants;
+using HospitalMS.Data.Persistence.Entities;
 using HospitalMS.Web.Filters;
+using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers;
@@ -73,11 +75,68 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
         return View(invoice);
     }
 
-    /// <summary>Finished visits without an invoice. Making one stays a decision of the accounts staff.</summary>
+    /// <summary>Finished visits without an invoice, and automatic charges that need a decision of the accounts staff.</summary>
     [HttpGet("unbilled")]
     [RequireSession(UserRoles.Admin, UserRoles.AccountsManager)]
-    public async Task<IActionResult> Unbilled(CancellationToken cancellationToken) =>
-        View(await Api().GetFromJsonAsync<IReadOnlyList<UnbilledVisit>>("/api/visits/unbilled", cancellationToken) ?? []);
+    public async Task<IActionResult> Unbilled(CancellationToken cancellationToken)
+    {
+        var client = Api();
+        var visits = client.GetFromJsonAsync<IReadOnlyList<UnbilledVisit>>("/api/visits/unbilled", cancellationToken);
+        var charges = client.GetFromJsonAsync<IReadOnlyList<OpenChargeResponse>>("/api/automatic-charges/open", cancellationToken);
+        return View(new ToInvoicePage(await visits ?? [], await charges ?? []));
+    }
+
+    [HttpPost("charges/{id:guid}/bill")]
+    [RequireSession(UserRoles.Admin, UserRoles.AccountsManager)]
+    public Task<IActionResult> BillCharge(Guid id, CancellationToken cancellationToken) => DecideChargeAsync(id, "bill", "Added to the draft invoice of the visit.", cancellationToken);
+
+    [HttpPost("charges/{id:guid}/dismiss")]
+    [RequireSession(UserRoles.Admin, UserRoles.AccountsManager)]
+    public Task<IActionResult> DismissCharge(Guid id, CancellationToken cancellationToken) => DecideChargeAsync(id, "dismiss", "Taken off the list.", cancellationToken);
+
+    private async Task<IActionResult> DecideChargeAsync(Guid id, string action, string done, CancellationToken cancellationToken)
+    {
+        using var response = await Api().PostAsync($"/api/automatic-charges/open/{id}/{action}", null, cancellationToken);
+        if (response.IsSuccessStatusCode) TempData["SuccessMessage"] = done;
+        else TempData["Error"] = await ApiErrorAsync(response, "The charge could not be changed.", cancellationToken);
+        return RedirectToAction(nameof(Unbilled));
+    }
+
+    // ── Automatic charges ────────────────────────────────────────────────────
+
+    [HttpGet("automatic-charges")]
+    [RequireSession(UserRoles.Admin, UserRoles.AccountsManager)]
+    public async Task<IActionResult> AutomaticCharges([FromQuery] string source = ChargeSource.Consultation, [FromQuery] string? text = null, [FromQuery] int page = 1, CancellationToken cancellationToken = default)
+    {
+        if (!ChargeSource.All.Contains(source)) return NotFound();
+        var client = Api();
+        var prices = client.GetFromJsonAsync<PagedResult<AutomaticPriceRow>>(
+            $"/api/automatic-charges/prices/{source}{BuildQueryString(("text", text), ("page", page.ToString()))}", cancellationToken);
+        var items = client.GetFromJsonAsync<IReadOnlyList<ChargeItemResponse>>("/api/charge-items?activeOnly=true", cancellationToken);
+        return View(new AutomaticPricesPage(source, text, (await prices)!, await items ?? []));
+    }
+
+    [HttpPost("automatic-charges")]
+    [RequireSession(UserRoles.Admin)]
+    public async Task<IActionResult> AutomaticCharges([FromForm] string source, [FromForm] string? text, [FromForm] int page,
+        [FromForm] List<string> keys, [FromForm] List<string?> codes, [FromForm] List<string?> previous, CancellationToken cancellationToken)
+    {
+        // Only what was changed on this page, so that two people can work on different prices.
+        var changes = keys.Select((key, i) => new AutomaticPriceChange(key, codes.ElementAtOrDefault(i)?.Trim(), previous.ElementAtOrDefault(i)))
+            .Where(c => (c.ChargeItemCode ?? "") != (c.Previous ?? "")).ToList();
+        if (!ChargeSource.All.Contains(source)) return NotFound();
+        if (changes.Count == 0)
+        {
+            TempData["SuccessMessage"] = "Nothing was changed.";
+        }
+        else
+        {
+            using var response = await Api().PutAsJsonAsync($"/api/automatic-charges/prices/{source}", changes, cancellationToken);
+            if (response.IsSuccessStatusCode) TempData["SuccessMessage"] = "Prices saved. They count for what is done from now on.";
+            else TempData["Error"] = await ApiErrorAsync(response, "The prices could not be saved.", cancellationToken);
+        }
+        return RedirectToAction(nameof(AutomaticCharges), new { source, text, page });
+    }
 
     [HttpGet("invoices/create")]
     [RequireSession(UserRoles.Admin, UserRoles.AccountsManager, UserRoles.Receptionist)]

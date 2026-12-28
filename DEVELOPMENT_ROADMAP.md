@@ -103,14 +103,13 @@ Baseline when this work began: 386 tests, 374 passing and 12 skipped without Pos
 - Without a locale on the server, amounts show the sign `¤`. That was so before; a currency setting belongs to Phase 6.
 
 ### Resume here
-Phase 6, next task: automatic charges into one draft invoice per visit.
-- Decided: accounts check and issue the draft; laboratory and imaging are charged when ordered and removed when cancelled, consultations when the visit is completed, medications when dispensed
-- Done when: nothing is charged twice even with simultaneous requests, nothing is charged without a price an Admin set, and tests on PostgreSQL cover this
+Phase 6, next task: payment receipts that can be printed, and payments signed by the signed-in user.
 
 ### Phase 6: pharmacy, inventory and billing
 - [x] Dispensing takes from stock, once, in the same transaction (`StockLedger`). The pharmacy links a medication to a stock item on its Stock item page; without a link, dispensing works as before. When the records have too little, a reason is required and the shortage is listed under Stock to Check. Recorded stock goes below zero until it is corrected, so a delivery entered late makes it right by itself
 - [x] Batches with expiry date: entered with a delivery or stock-in, used first to expire first or as chosen, never after they expire. Stock from before has no batch number and stays usable
-- [ ] Automatic consultation, lab, imaging and medication charges, with protection against duplicates
+- [x] Automatic charges (`VisitCharging`): one draft invoice per visit, in the transaction that records the care. Laboratory and imaging when ordered, medications when dispensed, the consultation when the visit is completed. The database allows one charge per order, prescription and visit. An Admin chooses the charge items under Automatic Charges; without them nothing is charged. A cancelled order comes off a draft; after issuing, accounts are told under To Invoice, as they are about missing prices and voided invoices
+- [x] Dashboards no longer count draft invoices as outstanding
 - [ ] Payment receipts (partial payments and concurrent payments already work)
 
 ### Phase 7: inpatient

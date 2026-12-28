@@ -46,7 +46,11 @@ public sealed class ImagingService(HospitalDbContext dbContext) : IImagingServic
             Priority = request.Priority
         };
         dbContext.ImagingRequests.Add(entity);
+        await using var transaction = await dbContext.BeginLockedAsync([], cancellationToken);
+        await dbContext.ChargeAsync(ChargeSource.Imaging, entity.Id, entity.Modality, entity.EncounterId,
+            entity.Modality, 1, entity.RequestedByUserId, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return ToResponse(await LoadRequestAsync(entity.Id, cancellationToken)!);
     }
 
@@ -59,7 +63,7 @@ public sealed class ImagingService(HospitalDbContext dbContext) : IImagingServic
             throw new InvalidOperationException("Cannot update status of a cancelled request.");
 
         request.Status = status;
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await SaveStatusAsync(request, cancellationToken);
         return ToResponse(await LoadRequestAsync(id, cancellationToken)!);
     }
 
@@ -72,8 +76,17 @@ public sealed class ImagingService(HospitalDbContext dbContext) : IImagingServic
             throw new InvalidOperationException("Cannot cancel a request that has already been reported.");
 
         request.Status = ImagingRequestStatus.Cancelled;
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await SaveStatusAsync(request, cancellationToken);
         return ToResponse(await LoadRequestAsync(id, cancellationToken)!);
+    }
+
+    private async Task SaveStatusAsync(ImagingRequest request, CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.BeginLockedAsync([], cancellationToken);
+        if (request.Status == ImagingRequestStatus.Cancelled)
+            await dbContext.RemoveChargeAsync(ChargeSource.Imaging, request.Id, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task<ImagingRequestResponse> CreateReportAsync(Guid requestId, CreateImagingReportRequest request, CancellationToken cancellationToken = default)

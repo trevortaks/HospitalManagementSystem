@@ -185,6 +185,9 @@ public sealed class EncounterService(HospitalDbContext dbContext, HospitalClock 
 
     public async Task<EncounterResponse> CloseAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        var visitId = await dbContext.ClinicalEncounters.Where(e => e.Id == id).Select(e => e.AppointmentId).SingleOrDefaultAsync(cancellationToken);
+        await using var transaction = await dbContext.BeginLockedAsync(
+            [visitId is null ? $"encounter:{id}" : AppointmentService.VisitKey(visitId.Value)], cancellationToken);
         var encounter = await dbContext.ClinicalEncounters.FindAsync([id], cancellationToken)
             ?? throw new KeyNotFoundException($"Encounter '{id}' was not found.");
 
@@ -196,12 +199,15 @@ public sealed class EncounterService(HospitalDbContext dbContext, HospitalClock 
         encounter.UpdatedAtUtc = DateTime.UtcNow;
 
         // The visit is over once its encounter is closed. A cancelled or missed appointment stays as it is.
-        if (encounter.AppointmentId is { } appointmentId
-            && await dbContext.Appointments.FindAsync([appointmentId], cancellationToken) is { } appointment
-            && !AppointmentStatus.IsFinal(appointment.Status))
+        var appointment = encounter.AppointmentId is { } appointmentId
+            ? await dbContext.Appointments.FindAsync([appointmentId], cancellationToken) : null;
+        if (appointment is not null && !AppointmentStatus.IsFinal(appointment.Status))
             dbContext.RecordStatus(appointment, AppointmentStatus.Completed, currentUser, "The encounter was closed", clock.UtcNow);
+        if (appointment?.Status is null or AppointmentStatus.Completed)
+            await dbContext.ChargeConsultationAsync(encounter, currentUser.Id, cancellationToken);
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
 
         return await GetByIdAsync(id, cancellationToken)
             ?? throw new InvalidOperationException("Encounter was not found after close.");

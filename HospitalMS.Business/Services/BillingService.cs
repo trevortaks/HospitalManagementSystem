@@ -81,15 +81,18 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
     public async Task<InvoiceResponse?> GetInvoiceByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var invoice = await LoadInvoiceAsync(id, cancellationToken);
-        return invoice is null ? null : ToInvoiceResponse(invoice);
+        if (invoice is null) return null;
+        var automatic = await dbContext.VisitCharges.Where(c => c.InvoiceId == id && c.InvoiceLineItemId != null)
+            .Select(c => c.InvoiceLineItemId!.Value).ToListAsync(cancellationToken);
+        var response = ToInvoiceResponse(invoice);
+        return response with { LineItems = [.. response.LineItems.Select(l => l with { IsAutomatic = automatic.Contains(l.Id) })] };
     }
 
     public async Task<InvoiceResponse> CreateInvoiceAsync(CreateInvoiceRequest request, CancellationToken cancellationToken = default)
     {
-        var invoiceNumber = $"INV-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid():N}"[..22].ToUpperInvariant();
         var invoice = new Invoice
         {
-            InvoiceNumber = invoiceNumber,
+            InvoiceNumber = NewInvoiceNumber(),
             PatientId = request.PatientId,
             EncounterId = request.EncounterId,
             CreatedByUserId = request.CreatedByUserId,
@@ -103,7 +106,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
 
     public async Task<InvoiceResponse> UpdateInvoiceAsync(Guid id, UpdateInvoiceRequest request, CancellationToken cancellationToken = default)
     {
-        var invoice = await dbContext.Invoices.FindAsync([id], cancellationToken)
+        var invoice = await dbContext.Invoices.Include(i => i.LineItems).FirstOrDefaultAsync(i => i.Id == id, cancellationToken)
             ?? throw new KeyNotFoundException($"Invoice '{id}' not found.");
 
         if (invoice.Status != InvoiceStatus.Draft)
@@ -150,6 +153,8 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
 
     public async Task<InvoiceResponse> RemoveLineItemAsync(Guid invoiceId, Guid lineItemId, CancellationToken cancellationToken = default)
     {
+        await using var transaction = await dbContext.BeginLockedAsync([], cancellationToken);
+        await dbContext.LockInvoiceAsync(invoiceId, cancellationToken);
         var invoice = await dbContext.Invoices
             .Include(i => i.LineItems)
             .FirstOrDefaultAsync(i => i.Id == invoiceId, cancellationToken)
@@ -163,9 +168,13 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
 
         dbContext.InvoiceLineItems.Remove(lineItem);
         invoice.LineItems.Remove(lineItem);
+        // Accounts decided not to charge it, so it does not come back.
+        if (await dbContext.VisitCharges.FirstOrDefaultAsync(c => c.InvoiceLineItemId == lineItemId, cancellationToken) is { } charge)
+            (charge.Status, charge.InvoiceLineItemId) = (VisitChargeStatus.Removed, null);
         RecalculateTotals(invoice);
         invoice.UpdatedAtUtc = DateTime.UtcNow;
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return ToInvoiceResponse(await LoadInvoiceAsync(invoiceId, cancellationToken)!);
     }
 
@@ -190,6 +199,8 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
 
     public async Task<InvoiceResponse> VoidInvoiceAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        await using var transaction = await dbContext.BeginLockedAsync([], cancellationToken);
+        await dbContext.LockInvoiceAsync(id, cancellationToken);
         var invoice = await dbContext.Invoices.FindAsync([id], cancellationToken)
             ?? throw new KeyNotFoundException($"Invoice '{id}' not found.");
 
@@ -200,8 +211,15 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
             throw new InvalidOperationException("Invoice is already voided.");
 
         invoice.Status = InvoiceStatus.Voided;
+        // What was done is still to be paid, unless accounts decide otherwise.
+        foreach (var charge in await dbContext.VisitCharges.Where(c => c.InvoiceId == id && c.InvoiceLineItemId != null).ToListAsync(cancellationToken))
+        {
+            charge.Status = charge.Status == VisitChargeStatus.Billed ? VisitChargeStatus.Open : VisitChargeStatus.Removed;
+            charge.InvoiceLineItemId = null;
+        }
         invoice.UpdatedAtUtc = DateTime.UtcNow;
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return ToInvoiceResponse(await LoadInvoiceAsync(id, cancellationToken)!);
     }
 
@@ -246,7 +264,9 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private static void RecalculateTotals(Invoice invoice)
+    internal static string NewInvoiceNumber() => $"INV-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid():N}"[..22].ToUpperInvariant();
+
+    internal static void RecalculateTotals(Invoice invoice)
     {
         invoice.SubtotalAmount = invoice.LineItems.Sum(li => li.TotalPrice);
         invoice.TotalAmount = invoice.SubtotalAmount - invoice.DiscountAmount + invoice.TaxAmount;
