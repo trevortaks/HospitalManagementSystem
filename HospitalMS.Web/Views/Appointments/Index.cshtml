@@ -225,7 +225,8 @@
                                                     <form asp-action="SetStatus" asp-route-id="@a.Id" method="post" class="m-0">
                                                         <input type="hidden" name="status" value="@target" />
                                                         <input type="hidden" name="returnUrl" value="@returnUrl" />
-                                                        <button type="submit" class="dropdown-item pt-dropdown-item">@label</button>
+                                                        <button type="submit" class="dropdown-item pt-dropdown-item"
+                                                                data-confirm="@(target == AppointmentStatus.Completed ? "Complete this appointment? Its encounter will be closed too, which cannot be undone." : null)">@label</button>
                                                     </form>
                                                 </li>
                                             }

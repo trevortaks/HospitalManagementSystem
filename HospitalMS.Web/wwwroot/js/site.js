@@ -6,10 +6,10 @@
 // The Content-Security-Policy (default-src 'self') blocks inline <script> blocks and
 // on* attributes, so page behaviour lives here and is wired up through data attributes.
 
-// <button data-confirm="Are you sure?"> — asks before submitting / following the click.
+// <button data-confirm="Are you sure?"> — asks before submitting / following the click; an empty value does not ask.
 document.addEventListener('click', e => {
     const el = e.target.closest('[data-confirm]');
-    if (el && !window.confirm(el.dataset.confirm)) {
+    if (el?.dataset.confirm && !window.confirm(el.dataset.confirm)) {
         e.preventDefault();
         e.stopImmediatePropagation();
     }
