@@ -209,32 +209,38 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
 
     public async Task<InvoiceResponse> RecordPaymentAsync(RecordPaymentRequest request, CancellationToken cancellationToken = default)
     {
-        var invoice = await dbContext.Invoices.FindAsync([request.InvoiceId], cancellationToken)
-            ?? throw new KeyNotFoundException($"Invoice '{request.InvoiceId}' not found.");
-
-        if (invoice.Status is InvoiceStatus.Voided or InvoiceStatus.Draft)
-            throw new InvalidOperationException($"Cannot record payment on a {invoice.Status.ToLowerInvariant()} invoice.");
-
         if (request.Amount <= 0)
             throw new ArgumentException("Payment amount must be greater than zero.");
 
-        var payment = new Payment
+        // Two payments recorded at once must both count: the invoice's concurrency token makes the
+        // second save fail on the stale PaidAmount, and the retry re-reads it.
+        await dbContext.SaveWithRetryAsync(async ct =>
         {
-            InvoiceId = request.InvoiceId,
-            RecordedByUserId = request.RecordedByUserId,
-            Amount = request.Amount,
-            Method = request.Method,
-            ReferenceNumber = request.ReferenceNumber,
-            Notes = request.Notes
-        };
-        dbContext.Payments.Add(payment);
+            var invoice = await dbContext.Invoices.FindAsync([request.InvoiceId], ct)
+                ?? throw new KeyNotFoundException($"Invoice '{request.InvoiceId}' not found.");
 
-        invoice.PaidAmount += request.Amount;
-        invoice.Status = invoice.PaidAmount >= invoice.TotalAmount
-            ? InvoiceStatus.Paid
-            : InvoiceStatus.PartiallyPaid;
-        invoice.UpdatedAtUtc = DateTime.UtcNow;
-        await dbContext.SaveChangesAsync(cancellationToken);
+            if (invoice.Status is InvoiceStatus.Voided or InvoiceStatus.Draft)
+                throw new InvalidOperationException($"Cannot record payment on a {invoice.Status.ToLowerInvariant()} invoice.");
+
+            var payment = new Payment
+            {
+                InvoiceId = request.InvoiceId,
+                RecordedByUserId = request.RecordedByUserId,
+                Amount = request.Amount,
+                Method = request.Method,
+                ReferenceNumber = request.ReferenceNumber,
+                Notes = request.Notes
+            };
+            dbContext.Payments.Add(payment);
+
+            invoice.PaidAmount += request.Amount;
+            invoice.Status = invoice.PaidAmount >= invoice.TotalAmount
+                ? InvoiceStatus.Paid
+                : InvoiceStatus.PartiallyPaid;
+            invoice.UpdatedAtUtc = DateTime.UtcNow;
+            await dbContext.SaveChangesAsync(ct);
+            return true;
+        }, cancellationToken);
         return ToInvoiceResponse(await LoadInvoiceAsync(request.InvoiceId, cancellationToken)!);
     }
 
