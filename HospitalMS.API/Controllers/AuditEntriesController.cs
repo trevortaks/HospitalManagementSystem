@@ -1,3 +1,4 @@
+using HospitalMS.API.Infrastructure;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
@@ -37,7 +38,13 @@ public sealed class AuditEntriesController(IAuditService auditService) : Control
     [HttpPost]
     public async Task<IActionResult> CreateEntry([FromBody] CreateAuditEntryRequest request, CancellationToken cancellationToken)
     {
-        var result = await auditService.LogAsync(request, cancellationToken);
+        // An audit entry must name who really made it, whatever the request says.
+        var result = await auditService.LogAsync(request with
+        {
+            PerformedByUserId = User.GetUserId(),
+            PerformedByUsername = User.Identity?.Name,
+            IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString()
+        }, cancellationToken);
         return CreatedAtAction(nameof(GetEntries), new { }, result);
     }
 }

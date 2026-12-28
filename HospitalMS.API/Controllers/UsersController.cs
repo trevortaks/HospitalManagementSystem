@@ -51,5 +51,6 @@ public sealed class UsersController(IUserService userService) : ControllerBase
     {
         try { return Ok(await userService.ToggleActiveAsync(id, cancellationToken)); }
         catch (KeyNotFoundException) { return NotFound(); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
     }
 }

@@ -23,12 +23,7 @@ public sealed class UserService(
         if (!UserRoles.IsValid(request.Role))
             throw new ArgumentException($"'{request.Role}' is not a valid role.", nameof(request));
 
-        var existing = await dbContext.Users
-            .AsNoTracking()
-            .SingleOrDefaultAsync(u => u.Username == request.Username, cancellationToken);
-
-        if (existing is not null)
-            throw new InvalidOperationException($"Username '{request.Username}' is already taken.");
+        var username = await CheckNewAccountAsync(request.Username, request.Email, request.Password, cancellationToken);
 
         // A patient login shows one patient's records, so it must name that patient.
         Guid? linkedPatientId = null;
@@ -45,19 +40,50 @@ public sealed class UserService(
                 throw new InvalidOperationException("That patient already has an account.");
         }
 
+        // Keep one spelling: every role check in the application compares exactly.
+        var role = UserRoles.All.First(r => string.Equals(r, request.Role, StringComparison.OrdinalIgnoreCase));
+        return await CreateAsync(username, request.Email, request.Password, role, linkedPatientId, cancellationToken);
+    }
+
+    public async Task<AuthResponse> SignUpPatientAsync(PatientSignUpRequest request, CancellationToken cancellationToken = default)
+    {
+        var username = await CheckNewAccountAsync(request.Username, request.Email, request.Password, cancellationToken);
+        return await CreateAsync(username, request.Email, request.Password, UserRoles.Patient, null, cancellationToken);
+    }
+
+    /// <summary>Applies the account rules and returns the username to store.</summary>
+    private async Task<string> CheckNewAccountAsync(string? username, string? email, string? password, CancellationToken cancellationToken)
+    {
+        username = username?.Trim();
+        AccountRules.Check(username, email?.Trim(), password);
+
+        // "Admin" next to "admin" would let one person pass for another.
+        var lowered = username!.ToLower();
+        if (await dbContext.Users.AnyAsync(u => u.Username.ToLower() == lowered, cancellationToken))
+            throw new InvalidOperationException($"Username '{username}' is already taken.");
+
+        return username;
+    }
+
+    private async Task<AuthResponse> CreateAsync(
+        string username, string email, string password, string role, Guid? linkedPatientId, CancellationToken cancellationToken)
+    {
         var user = new User
         {
-            Username = request.Username,
-            Email = request.Email,
-            Role = request.Role,
+            Username = username,
+            Email = email.Trim(),
+            Role = role,
             LinkedPatientId = linkedPatientId,
-            PasswordHash = passwordHasher.HashPassword(request.Password),
+            PasswordHash = passwordHasher.HashPassword(password),
             IsActive = true
         };
 
         await repository.AddAsync(user, cancellationToken);
         return BuildAuthResponse(user);
     }
+
+    public Task<bool> IsActiveInRoleAsync(Guid userId, string role, CancellationToken cancellationToken = default) =>
+        dbContext.Users.AnyAsync(u => u.Id == userId && u.IsActive && u.Role == role, cancellationToken);
 
     public async Task<bool> IsSetupRequiredAsync(CancellationToken cancellationToken = default) =>
         !await dbContext.Users.AnyAsync(u => u.Role == UserRoles.Admin, cancellationToken);
@@ -143,6 +169,12 @@ public sealed class UserService(
     {
         var user = await dbContext.Users.FindAsync([id], cancellationToken)
             ?? throw new KeyNotFoundException($"User {id} not found.");
+
+        // Setup only runs while no Admin account exists at all, so this could not be undone from the site.
+        if (user is { IsActive: true, Role: UserRoles.Admin }
+            && !await dbContext.Users.AnyAsync(u => u.Id != id && u.IsActive && u.Role == UserRoles.Admin, cancellationToken))
+            throw new InvalidOperationException("This is the only active administrator, so it cannot be deactivated.");
+
         user.IsActive = !user.IsActive;
         await dbContext.SaveChangesAsync(cancellationToken);
         return ToSummary(user);

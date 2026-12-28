@@ -154,8 +154,8 @@ configure_nginx() {
       --register-unsafely-without-email --deploy-hook "nginx -s reload" </dev/null ||
       die "No HTTPS certificate for $site. Check that its DNS A record points to this server."
   fi
-  # On a new database the first visitor to /auth/register becomes the Admin,
-  # so the site only opens to everyone once that account exists.
+  # The first Admin account is created at /auth/register, which asks for the site password too.
+  # The site only opens to everyone once that account exists.
   if admin_exists; then
     access=open
     echo "The site is open to everyone."
@@ -179,6 +179,8 @@ release() {
 
   [ ! -f .release ] || previous=$(cat .release)
   export SITE_ADDRESS=$site IMAGE_TAG=$tag
+  # The API asks for this password again before it creates the first Admin account.
+  export SETUP_TOKEN=$password
 
   if [ -n "$(docker ps -q --filter name='^hospitalms-postgres-1$')" ]; then
     echo "Backing up the database..."

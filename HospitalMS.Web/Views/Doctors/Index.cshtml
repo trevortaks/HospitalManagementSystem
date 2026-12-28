@@ -143,7 +143,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Password *</label>
-                        <input name="Password" type="password" class="form-control" required minlength="8" />
+                        <input name="Password" type="password" class="form-control" required minlength="@HospitalMS.Business.AccountRules.MinPasswordLength" />
                         <div class="form-text">Minimum 8 characters.</div>
                     </div>
                     <input type="hidden" name="Role" value="Doctor" />

@@ -29,12 +29,17 @@
             </div>
             <div class="mb-3">
                 <label asp-for="Password" class="form-label"></label>
-                <input asp-for="Password" type="password" class="form-control" minlength="8" autocomplete="new-password" />
+                <input asp-for="Password" type="password" class="form-control" minlength="@HospitalMS.Business.AccountRules.MinPasswordLength" autocomplete="new-password" />
                 <span asp-validation-for="Password" class="text-danger"></span>
             </div>
             @if (isSetup)
             {
                 <input type="hidden" asp-for="Role" />
+                <div class="mb-3">
+                    <label for="SetupToken" class="form-label">Setup password</label>
+                    <input id="SetupToken" name="setupToken" type="password" class="form-control" autocomplete="off" />
+                    <div class="form-text">Set by whoever installed the server. Leave empty on a development machine.</div>
+                </div>
             }
             else
             {

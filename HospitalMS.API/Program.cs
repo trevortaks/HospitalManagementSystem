@@ -2,6 +2,7 @@ using System.Linq;
 using System.Threading.RateLimiting;
 using HospitalMS.API.Infrastructure;
 using HospitalMS.Business;
+using HospitalMS.Common.Auth;
 using HospitalMS.Common.Extensions;
 using HospitalMS.Common.RateLimiting;
 using HospitalMS.Data.Extensions;
@@ -15,7 +16,9 @@ builder.AddServiceDefaults();
 
 builder.Services.AddControllers(options => options.Filters.Add<ConcurrentUpdateFilter>());
 builder.Services.AddHospitalDataAccess(builder.Configuration);
-builder.Services.AddHospitalSecurity(builder.Configuration);
+builder.Services.AddHospitalSecurity(builder.Configuration, builder.Environment);
+builder.Services.AddCurrentAccountCheck();
+builder.Services.AddSingleton<AdminSetupGate>();
 builder.Services.AddHospitalBusinessServices();
 
 // The API only ever sees the web app's address, so sign-ins are limited per username here and
@@ -30,6 +33,13 @@ builder.Services.AddRateLimiter(opts =>
         limiter.PermitLimit = 10;
         limiter.Window = TimeSpan.FromMinutes(1);
         limiter.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+        limiter.QueueLimit = 0;
+    });
+    // Everyone shares this one; HospitalMS.Web also limits each address.
+    opts.AddFixedWindowLimiter("sign-up", limiter =>
+    {
+        limiter.PermitLimit = 60;
+        limiter.Window = TimeSpan.FromMinutes(1);
         limiter.QueueLimit = 0;
     });
     opts.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -92,7 +102,8 @@ if (HasHttpsEndpoint(builder.Configuration))
 app.UseRouting();
 app.UseRateLimiter();
 app.UseHospitalSecurity();
-app.MapControllers();
+// Signed-in users only, unless an endpoint says [AllowAnonymous].
+app.MapControllers().RequireAuthorization();
 app.MapDefaultHealthChecks();
 
 await app.Services.InitializeHospitalDatabaseAsync();

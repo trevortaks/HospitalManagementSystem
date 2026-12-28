@@ -64,7 +64,7 @@ public sealed class DoctorsController(IHttpClientFactory f) : AppController(f)
         var response = await client.PostAsJsonAsync("/api/users", payload, ct);
 
         if (!response.IsSuccessStatusCode)
-            TempData["Error"] = "Failed to create doctor account. Username may already be taken.";
+            TempData["Error"] = await ApiErrorAsync(response, "The doctor account could not be created.", ct);
         else
             TempData["SuccessMessage"] = "Doctor account created successfully.";
 

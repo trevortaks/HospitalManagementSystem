@@ -1,3 +1,5 @@
+using HospitalMS.Common.Auth;
+using HospitalMS.Common.Constants;
 using HospitalMS.Data.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -6,6 +8,7 @@ namespace HospitalMS.API.Controllers;
 
 [ApiController]
 [Route("diagnostics")]
+[RoleBasedAuth(UserRoles.Admin)]
 public sealed class DiagnosticsController(HospitalDbContext dbContext, IHttpClientFactory httpClientFactory) : ControllerBase
 {
     [HttpGet("database")]

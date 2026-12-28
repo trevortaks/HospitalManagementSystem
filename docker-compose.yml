@@ -37,7 +37,7 @@ services:
       ASPNETCORE_URLS: http://+:5001
       CONNECTION_STRING: ${CONNECTION_STRING}
       ConnectionStrings__postgres: ${CONNECTION_STRING}
-      JwtSettings__Secret: ${JWT_SECRET}
+      JwtSettings__Secret: ${JWT_SECRET:?Set JWT_SECRET in .env, see .env.example}
     ports:
       - "5001:5001"
     healthcheck:
@@ -63,7 +63,8 @@ services:
       ASPNETCORE_URLS: http://+:5002
       CONNECTION_STRING: ${CONNECTION_STRING}
       ConnectionStrings__postgres: ${CONNECTION_STRING}
-      JwtSettings__Secret: ${JWT_SECRET}
+      JwtSettings__Secret: ${JWT_SECRET:?Set JWT_SECRET in .env, see .env.example}
+      Setup__AdminToken: ${SETUP_TOKEN:-}
       APP_DLL: HospitalMS.API.dll
     ports:
       - "5002:5002"

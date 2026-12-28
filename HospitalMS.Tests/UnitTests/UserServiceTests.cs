@@ -44,7 +44,7 @@ public sealed class UserServiceTests : IntegrationTestBase
         var service = CreateService(ctx);
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
-            service.RegisterAsync(new RegisterRequest("user", "u@test.com", "Pass1!", "InvalidRole")));
+            service.RegisterAsync(new RegisterRequest("user", "u@test.com", "Pass1!Pass1!", "InvalidRole")));
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class UserServiceTests : IntegrationTestBase
         var service = CreateService(ctx);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.RegisterAsync(new RegisterRequest("taken", "new@test.com", "Pass1!", UserRoles.Nurse)));
+            service.RegisterAsync(new RegisterRequest("taken", "new@test.com", "Pass1!Pass1!", UserRoles.Nurse)));
     }
 
     [Fact]
