@@ -2,10 +2,14 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Bed Occupancy";
+    ViewData["ActivePage"] = "Reports";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="fw-bold">Bed Occupancy</h2>
+<div class="page-header">
+    <div>
+        <div class="section-label">Reports</div>
+        <h1 class="page-header-title">Bed Occupancy</h1>
+    </div>
     <a asp-controller="Reports" asp-action="Dashboard" class="btn btn-outline-secondary btn-sm">&larr; Dashboard</a>
 </div>
 
@@ -14,34 +18,34 @@ else
 {
     <div class="row g-3 mb-4">
         <div class="col-md-3 col-sm-6">
-            <div class="card border-0 shadow-sm h-100">
+            <div class="card stat-tile border-0 shadow-sm h-100">
                 <div class="card-body">
-                    <div class="text-muted small mb-1">Total Beds</div>
-                    <div class="fs-2 fw-bold">@Model.TotalBeds</div>
+                    <div class="stat-label mb-1">Total Beds</div>
+                    <div class="stat-value">@Model.TotalBeds</div>
                 </div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6">
-            <div class="card border-0 shadow-sm h-100">
+            <div class="card stat-tile border-0 shadow-sm h-100">
                 <div class="card-body">
-                    <div class="text-muted small mb-1">Occupied</div>
-                    <div class="fs-2 fw-bold text-danger">@Model.OccupiedBeds</div>
+                    <div class="stat-label mb-1">Occupied</div>
+                    <div class="stat-value text-danger">@Model.OccupiedBeds</div>
                 </div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6">
-            <div class="card border-0 shadow-sm h-100">
+            <div class="card stat-tile border-0 shadow-sm h-100">
                 <div class="card-body">
-                    <div class="text-muted small mb-1">Available</div>
-                    <div class="fs-2 fw-bold text-success">@Model.AvailableBeds</div>
+                    <div class="stat-label mb-1">Available</div>
+                    <div class="stat-value text-success">@Model.AvailableBeds</div>
                 </div>
             </div>
         </div>
         <div class="col-md-3 col-sm-6">
-            <div class="card border-0 shadow-sm h-100">
+            <div class="card stat-tile border-0 shadow-sm h-100">
                 <div class="card-body">
-                    <div class="text-muted small mb-1">Occupancy Rate</div>
-                    <div class="fs-2 fw-bold">@Model.OccupancyRate%</div>
+                    <div class="stat-label mb-1">Occupancy Rate</div>
+                    <div class="stat-value">@Model.OccupancyRate%</div>
                     <div class="progress mt-2" style="height:6px;">
                         <div class="progress-bar @(Model.OccupancyRate > 90 ? "bg-danger" : Model.OccupancyRate > 70 ? "bg-warning" : "bg-success")"
                              style="width:@Model.OccupancyRate%"></div>

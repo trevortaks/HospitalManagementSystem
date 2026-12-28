@@ -3,6 +3,7 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Leave Requests";
+    ViewData["ActivePage"] = "HR";
     var currentStatus = ViewData["CurrentStatus"] as string ?? "";
 
     string StatusBadge(string s) => s switch {
@@ -13,8 +14,11 @@
     };
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="fw-bold">Leave Requests</h2>
+<div class="page-header">
+    <div>
+        <div class="section-label">Human resources</div>
+        <h1 class="page-header-title">Leave Requests</h1>
+    </div>
     <div class="d-flex gap-2">
         <a asp-action="Employees" class="btn btn-outline-secondary btn-sm">&larr; Employees</a>
         <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createModal">+ Request Leave</button>

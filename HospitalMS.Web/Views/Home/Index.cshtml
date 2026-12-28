@@ -1,3 +1,107 @@
 @{
+    Layout = "_AuthLayout";
     ViewData["Title"] = "Home";
+    ViewData["ActivePage"] = "Home";
 }
+
+<section class="hero home-hero">
+    <partial name="_HeroMark" />
+    <div class="site-wrap">
+        <div>
+            <div class="section-label">Hospital Management System</div>
+            <h1>One system for the whole hospital</h1>
+            <p class="home-hero-text">Patient records, appointments, clinical work, wards and billing in one secure place, for staff and for patients.</p>
+            <div class="hero-actions">
+                <a class="btn-gold" asp-controller="Auth" asp-action="Login"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg> Log in</a>
+                <a class="btn-ghost" href="#how-it-works">See how it works</a>
+            </div>
+            <ul class="hero-ticks">
+                <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Secure sign-in</li>
+                <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Access by role</li>
+                <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Full audit log</li>
+            </ul>
+        </div>
+        <div class="glass-card">
+            <h2>Built around the people who give care</h2>
+            <div class="glass-item">
+                <span class="icon-tile"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+                <div><strong>Role-based access</strong><span>Each role sees only the areas it works in.</span></div>
+            </div>
+            <div class="glass-item">
+                <span class="icon-tile"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
+                <div><strong>One patient record</strong><span>Visits, prescriptions, lab and imaging together.</span></div>
+            </div>
+            <div class="glass-item">
+                <span class="icon-tile"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg></span>
+                <div><strong>Accountable by design</strong><span>An audit log keeps a record of activity.</span></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="home-section">
+    <div class="site-wrap">
+        <div class="section-label">About the system</div>
+        <h2>Overview</h2>
+        <div class="home-split">
+            <div class="home-card">
+                <span class="icon-tile"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
+                <h3>For hospital teams</h3>
+                <p>HospitalMS connects the front desk, clinicians, pharmacy, laboratory, imaging, wards, finance and human resources. Information entered once is there for the next person who needs it, from registration through to the final invoice.</p>
+            </div>
+            <div class="home-card home-card--gold">
+                <span class="icon-tile icon-tile--gold"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                <h3>For patients</h3>
+                <p>Patients with an account can book and follow their appointments, see their prescriptions and check the details the hospital holds for them.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="home-section home-section--band" id="how-it-works">
+    <div class="site-wrap home-split--even home-split">
+        <div>
+            <div class="section-label">How it works</div>
+            <h2>From arrival to follow-up</h2>
+            <p>Each visit moves through the same clear steps. Every team picks up where the last one finished, and the patient's record stays up to date along the way.</p>
+        </div>
+        <ol class="steps">
+            <li><strong>Register</strong><span>Find or add the patient and book the appointment.</span></li>
+            <li><strong>Treat</strong><span>Record vitals, the encounter, tests and prescriptions.</span></li>
+            <li><strong>Complete</strong><span>Dispense medication, prepare the invoice and plan follow-up.</span></li>
+        </ol>
+    </div>
+</section>
+
+<section class="home-section" id="features">
+    <div class="site-wrap">
+        <div class="section-label">What it covers</div>
+        <h2>Key features</h2>
+        <ul class="feature-grid">
+            <li><span class="icon-tile"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span> Patient registration and records</li>
+            <li><span class="icon-tile icon-tile--sky"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span> Appointments and scheduling</li>
+            <li><span class="icon-tile icon-tile--gold"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span> Triage, vitals and encounters</li>
+            <li><span class="icon-tile"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span> Prescriptions and dispensing queue</li>
+            <li><span class="icon-tile icon-tile--sky"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><line x1="7.5" y1="15" x2="16.5" y2="15"/></svg></span> Lab orders, results and imaging</li>
+            <li><span class="icon-tile icon-tile--gold"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18v-9"/><path d="M2 14h20v4"/><path d="M22 14v-2a4 4 0 0 0-4-4h-7v6"/><circle cx="6.5" cy="10.5" r="1.8"/></svg></span> Wards, beds and admissions</li>
+            <li><span class="icon-tile"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span> Invoices, payments and insurance claims</li>
+            <li><span class="icon-tile icon-tile--sky"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><line x1="12" y1="13" x2="12" y2="21"/></svg></span> Inventory, suppliers and purchase orders</li>
+            <li><span class="icon-tile icon-tile--gold"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span> Reports and predictive insights</li>
+            <li><span class="icon-tile"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span> Patient portal for appointments and prescriptions</li>
+        </ul>
+    </div>
+</section>
+
+<section class="home-section pt-0">
+    <div class="site-wrap">
+        <div class="hero cta">
+            <partial name="_HeroMark" />
+            <div>
+                <div class="section-label">Get started</div>
+                <h2>Ready to sign in?</h2>
+                <p>Use your hospital account. If you need one, ask your administrator.</p>
+            </div>
+            <a class="btn-gold" asp-controller="Auth" asp-action="Login">Log in</a>
+        </div>
+    </div>
+</section>

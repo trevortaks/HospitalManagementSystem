@@ -2,10 +2,14 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Inventory Categories";
+    ViewData["ActivePage"] = "Inventory";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="fw-bold">Inventory Categories</h2>
+<div class="page-header">
+    <div>
+        <div class="section-label">Inventory</div>
+        <h1 class="page-header-title">Inventory Categories</h1>
+    </div>
     <div class="d-flex gap-2">
         <a asp-controller="Inventory" asp-action="Items" class="btn btn-outline-primary">View All Items</a>
         <a asp-controller="Inventory" asp-action="CreateCategory" class="btn btn-primary">+ New Category</a>

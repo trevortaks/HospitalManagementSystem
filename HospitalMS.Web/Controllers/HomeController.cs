@@ -6,7 +6,11 @@ namespace HospitalMS.Web.Controllers;
 
 public class HomeController : Controller
 {
-    public IActionResult Index() => RedirectToAction("Index", "Dashboard");
+    /// <summary>Visitors get the public home page; signed-in users go straight to their dashboard.</summary>
+    public IActionResult Index()
+        => string.IsNullOrEmpty(HttpContext.Session.GetString("jwt_token"))
+            ? View()
+            : RedirectToAction("Index", "Dashboard");
 
     public IActionResult Privacy() => View();
 

@@ -2,6 +2,7 @@
 @using HospitalMS.Business.Models
 @{
     Layout = "_Layout";
+    ViewData["ActivePage"] = "Beds";
     var ward = (WardResponse)ViewBag.Ward;
     var allocations = (IReadOnlyList<BedAllocationResponse>)ViewBag.Allocations;
 }
@@ -10,44 +11,45 @@
     <a asp-controller="BedManagement" asp-action="Wards" class="text-decoration-none">&larr; Back to Wards</a>
 </div>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="page-header">
     <div>
-        <h2 class="fw-bold mb-0">@ward.Name</h2>
+        <div class="section-label">Wards &amp; beds</div>
+        <h1 class="page-header-title">@ward.Name</h1>
         <span class="text-muted small">@ward.WardType &bull; Floor @ward.FloorNumber</span>
     </div>
     <a asp-roles="Admin" asp-controller="BedManagement" asp-action="CreateBed" asp-route-wardId="@ward.Id" class="btn btn-primary">+ Add Bed</a>
 </div>
 
-<div class="row mb-4">
+<div class="row g-3 mb-4">
     <div class="col-md-3">
-        <div class="card text-center">
+        <div class="card stat-tile text-center">
             <div class="card-body">
-                <div class="fs-3 fw-bold">@ward.TotalBeds</div>
-                <div class="text-muted small">Total Beds</div>
+                <div class="stat-value">@ward.TotalBeds</div>
+                <div class="stat-label">Total Beds</div>
             </div>
         </div>
     </div>
     <div class="col-md-3">
-        <div class="card text-center border-danger">
+        <div class="card stat-tile text-center border-danger">
             <div class="card-body">
-                <div class="fs-3 fw-bold text-danger">@ward.OccupiedBeds</div>
-                <div class="text-muted small">Occupied</div>
+                <div class="stat-value text-danger">@ward.OccupiedBeds</div>
+                <div class="stat-label">Occupied</div>
             </div>
         </div>
     </div>
     <div class="col-md-3">
-        <div class="card text-center border-success">
+        <div class="card stat-tile text-center border-success">
             <div class="card-body">
-                <div class="fs-3 fw-bold text-success">@ward.AvailableBeds</div>
-                <div class="text-muted small">Available</div>
+                <div class="stat-value text-success">@ward.AvailableBeds</div>
+                <div class="stat-label">Available</div>
             </div>
         </div>
     </div>
     <div class="col-md-3">
-        <div class="card text-center">
+        <div class="card stat-tile text-center">
             <div class="card-body">
-                <div class="fs-3 fw-bold">@Model.Count</div>
-                <div class="text-muted small">Beds Created</div>
+                <div class="stat-value">@Model.Count</div>
+                <div class="stat-label">Beds Created</div>
             </div>
         </div>
     </div>

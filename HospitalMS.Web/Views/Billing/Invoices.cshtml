@@ -17,6 +17,7 @@
 
 <div class="page-header">
     <div>
+        <div class="section-label">Finance</div>
         <h1 class="page-header-title">Invoices</h1>
         <div class="page-header-subtitle">Total: <strong>@Model.Count</strong></div>
     </div>
@@ -82,11 +83,11 @@
                             <td>
                                 @if (inv.BalanceDue > 0)
                                 {
-                                    <span style="color:#dc2626;font-weight:600">@inv.BalanceDue.ToString("N2")</span>
+                                    <span style="color:var(--danger);font-weight:600">@inv.BalanceDue.ToString("N2")</span>
                                 }
                                 else
                                 {
-                                    <span style="color:#16a34a">0.00</span>
+                                    <span style="color:var(--success)">0.00</span>
                                 }
                             </td>
                             <td>@(inv.DueDate?.ToString("MMM d, yyyy") ?? "—")</td>

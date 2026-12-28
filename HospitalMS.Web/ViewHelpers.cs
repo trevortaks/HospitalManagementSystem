@@ -3,7 +3,7 @@ namespace HospitalMS.Web;
 public static class ViewHelpers
 {
     private static readonly string[] AvatarPalette =
-        ["#6366f1", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6"];
+        ["#07385c", "#1a77a6", "#17694a", "#7a5600", "#9a3d52", "#4c5a9e"];
 
     public static string AvatarColor(string name)
     {

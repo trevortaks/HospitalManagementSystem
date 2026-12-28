@@ -2,6 +2,7 @@
 @using HospitalMS.Business.Models
 @{
     Layout = "_Layout";
+    ViewData["ActivePage"] = "Inventory";
     var txs = (IReadOnlyList<StockTransactionResponse>)ViewBag.Transactions;
     var staff = (IReadOnlyList<StaffMember>)ViewBag.Staff;
 }
@@ -10,9 +11,10 @@
     <a asp-controller="Inventory" asp-action="Items" class="text-decoration-none">&larr; Back to Items</a>
 </div>
 
-<div class="d-flex justify-content-between align-items-start mb-4">
+<div class="page-header">
     <div>
-        <h2 class="fw-bold mb-0">@Model.Name</h2>
+        <div class="section-label">Inventory</div>
+        <h1 class="page-header-title">@Model.Name</h1>
         <p class="text-muted mb-0"><code>@Model.Code</code> &bull; @Model.CategoryName &bull; @Model.Unit</p>
     </div>
     <div class="d-flex gap-2">
@@ -26,35 +28,35 @@
 
 <div class="row g-3 mb-4">
     <div class="col-md-3">
-        <div class="card text-center @(Model.IsLowStock ? "border-danger" : "")">
+        <div class="card stat-tile text-center @(Model.IsLowStock ? "border-danger" : "")">
             <div class="card-body">
-                <div class="fs-3 fw-bold @(Model.IsLowStock ? "text-danger" : "")">@Model.CurrentStock</div>
-                <div class="text-muted small">Current Stock</div>
+                <div class="stat-value @(Model.IsLowStock ? "text-danger" : "")">@Model.CurrentStock</div>
+                <div class="stat-label">Current Stock</div>
                 @if (Model.IsLowStock) { <span class="badge bg-danger">Low Stock</span> }
             </div>
         </div>
     </div>
     <div class="col-md-3">
-        <div class="card text-center">
+        <div class="card stat-tile text-center">
             <div class="card-body">
-                <div class="fs-3 fw-bold">@Model.ReorderLevel</div>
-                <div class="text-muted small">Reorder Level</div>
+                <div class="stat-value">@Model.ReorderLevel</div>
+                <div class="stat-label">Reorder Level</div>
             </div>
         </div>
     </div>
     <div class="col-md-3">
-        <div class="card text-center">
+        <div class="card stat-tile text-center">
             <div class="card-body">
-                <div class="fs-3 fw-bold">$@Model.UnitCost.ToString("0.00")</div>
-                <div class="text-muted small">Unit Cost</div>
+                <div class="stat-value">$@Model.UnitCost.ToString("0.00")</div>
+                <div class="stat-label">Unit Cost</div>
             </div>
         </div>
     </div>
     <div class="col-md-3">
-        <div class="card text-center">
+        <div class="card stat-tile text-center">
             <div class="card-body">
-                <div class="fs-3 fw-bold">$@((Model.UnitCost * Model.CurrentStock).ToString("0.00"))</div>
-                <div class="text-muted small">Total Value</div>
+                <div class="stat-value">$@((Model.UnitCost * Model.CurrentStock).ToString("0.00"))</div>
+                <div class="stat-label">Total Value</div>
             </div>
         </div>
     </div>

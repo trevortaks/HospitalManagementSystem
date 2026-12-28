@@ -1,17 +1,14 @@
-/* Billing/InvoiceDetail: print layout */
+/* Billing/InvoiceDetail: the printed invoice. dashboard.css hides the shell itself. */
+.print-header { display: none; }
+.print-brand { display: flex; justify-content: space-between; align-items: flex-start; }
+.print-brand-name { font-size: 1.4rem; font-weight: 700; color: var(--navy-700); }
+
 @media print {
-    .dash-sidebar, .dash-topbar, .no-print, .pf-breadcrumb,
-    form[method="post"], .add-line-item-form, .record-payment-form { display: none !important; }
-    .dash-content { margin: 0 !important; padding: 0 !important; }
-    .dash-body { display: block !important; }
-    .print-header { display: block !important; }
+    .page-header, form[method="post"] { display: none !important; }
+    .print-header { display: block !important; border-bottom: 3px solid var(--gold); }
     .col-md-3 { width: 25% !important; float: left; }
-    .col-md-8 { width: 100% !important; }
-    .col-md-4 { display: none !important; }
-    body { background: white !important; }
-    .dash-card { box-shadow: none !important; border: 1px solid #e5e7eb !important; }
-    .page-header { border-bottom: 2px solid #111 !important; margin-bottom: 1rem !important; }
-    .page-header-title { font-size: 1.4rem !important; }
+    .col-lg-8 { width: 100% !important; }
+    .col-lg-4 { display: none !important; }
+    .dash-card { border: 1px solid var(--border-color) !important; }
     a[href] { text-decoration: none !important; color: inherit !important; }
 }
-.print-header { display: none; }

@@ -38,15 +38,15 @@
     };
 }
 
-<div class="print-header mb-3 pb-2" style="border-bottom:2px solid #111">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start">
+<div class="print-header mb-3 pb-2">
+    <div class="print-brand">
         <div>
-            <div style="font-size:1.4rem;font-weight:700">Hospital Management System</div>
-            <div style="color:#6b7280;font-size:.85rem">Tax Invoice</div>
+            <div class="print-brand-name">Hospital Management System</div>
+            <div style="color:var(--text-muted);font-size:.85rem">Tax Invoice</div>
         </div>
         <div style="text-align:right">
             <div style="font-size:1.1rem;font-weight:600">@Model.InvoiceNumber</div>
-            <div style="color:#6b7280;font-size:.8rem">@Model.CreatedAtUtc.ToString("dd MMM yyyy")</div>
+            <div style="color:var(--text-muted);font-size:.8rem">@Model.CreatedAtUtc.ToString("dd MMM yyyy")</div>
         </div>
     </div>
     <div style="margin-top:.5rem;font-size:.85rem"><strong>Patient:</strong> @Model.PatientName (@Model.PatientMrn)</div>
@@ -72,7 +72,7 @@
         {
             <form asp-action="IssueInvoice" asp-route-id="@Model.Id" method="post" class="d-inline">
                 @Html.AntiForgeryToken()
-                <button type="submit" class="btn-primary-dash" style="background:#16a34a">
+                <button type="submit" class="btn-primary-dash btn-confirm">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
                     Issue
                 </button>
@@ -107,12 +107,12 @@
     </div>
     <div class="col-md-3">
         <div class="dash-card stat-card">
-            <div><div class="stat-label">Paid</div><div class="pt-fullname mt-1" style="color:#16a34a">@Model.PaidAmount.ToString("N2")</div></div>
+            <div><div class="stat-label">Paid</div><div class="pt-fullname mt-1" style="color:var(--success)">@Model.PaidAmount.ToString("N2")</div></div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="dash-card stat-card">
-            <div><div class="stat-label">Balance Due</div><div class="pt-fullname mt-1" style="color:@(Model.BalanceDue > 0 ? "#dc2626" : "#16a34a")">@Model.BalanceDue.ToString("N2")</div></div>
+            <div><div class="stat-label">Balance Due</div><div class="pt-fullname mt-1" style="color:@(Model.BalanceDue > 0 ? "var(--danger)" : "var(--success)")">@Model.BalanceDue.ToString("N2")</div></div>
         </div>
     </div>
 </div>
@@ -121,12 +121,12 @@
     <!-- Line items -->
     <div class="col-lg-8">
         <div class="dash-card mb-4">
-            <div class="d-flex justify-content-between align-items-center" style="padding:1.25rem 1.5rem .75rem">
-                <h6 class="mb-0" style="color:#1e293b">Line Items (@Model.LineItems.Count)</h6>
+            <div class="dash-card-header">
+                <h2 class="dash-card-title">Line Items (@Model.LineItems.Count)</h2>
             </div>
             @if (!Model.LineItems.Any())
             {
-                <div style="padding:.75rem 1.5rem 1.5rem;color:#94a3b8;font-size:.875rem">No line items yet. Add items below.</div>
+                <div class="dash-card-note">No line items yet. Add items below.</div>
             }
             else
             {
@@ -161,7 +161,7 @@
 
             @if (Model.Status == InvoiceStatus.Draft && chargeItems.Any())
             {
-                <div class="pf-body" style="border-top:1px solid #f1f5f9;margin-top:.5rem">
+                <div class="pf-body no-print" style="border-top:1px solid var(--border-color);margin-top:.5rem">
                     <div class="pf-section-title mb-3" style="font-size:.85rem">Add Line Item</div>
                     <form asp-action="AddLineItem" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 align-items-end flex-wrap">
                         @Html.AntiForgeryToken()
@@ -187,8 +187,8 @@
 
         <!-- Payments -->
         <div class="dash-card">
-            <div class="d-flex justify-content-between align-items-center" style="padding:1.25rem 1.5rem .75rem">
-                <h6 class="mb-0" style="color:#1e293b">Payments (@Model.Payments.Count)</h6>
+            <div class="dash-card-header">
+                <h2 class="dash-card-title">Payments (@Model.Payments.Count)</h2>
             </div>
             @if (Model.Payments.Any())
             {
@@ -212,12 +212,12 @@
             }
             else
             {
-                <div style="padding:.75rem 1.5rem 1rem;color:#94a3b8;font-size:.875rem">No payments recorded.</div>
+                <div class="dash-card-note">No payments recorded.</div>
             }
 
             @if (Model.Status is InvoiceStatus.Issued or InvoiceStatus.PartiallyPaid or InvoiceStatus.Overdue)
             {
-                <div class="pf-body" style="border-top:1px solid #f1f5f9;margin-top:.5rem">
+                <div class="pf-body no-print" style="border-top:1px solid var(--border-color);margin-top:.5rem">
                     <div class="pf-section-title mb-3" style="font-size:.85rem">Record Payment</div>
                     <form asp-action="RecordPayment" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 align-items-end flex-wrap">
                         @Html.AntiForgeryToken()
@@ -258,32 +258,32 @@
     <!-- Insurance claims -->
     <div class="col-lg-4">
         <div class="dash-card">
-            <div class="d-flex justify-content-between align-items-center" style="padding:1.25rem 1.5rem .75rem">
-                <h6 class="mb-0" style="color:#1e293b">Claims (@claims.Count)</h6>
+            <div class="dash-card-header">
+                <h2 class="dash-card-title">Claims (@claims.Count)</h2>
             </div>
             @foreach (var c in claims)
             {
                 var next = canManageClaims ? NextClaimStatuses(c.Status) : [];
-                <div style="padding:.6rem 1.5rem;border-bottom:1px solid #f1f5f9">
+                <div style="padding:.6rem 1.5rem;border-bottom:1px solid var(--border-color)">
                     <div class="d-flex justify-content-between align-items-start gap-2">
                         <div>
-                            <div style="font-size:.85rem;font-weight:600;color:#1e293b">@c.ClaimNumber</div>
-                            <div style="font-size:.78rem;color:#64748b">@c.ProviderName · @c.PolicyNumber</div>
+                            <div style="font-size:.85rem;font-weight:600;color:var(--text-primary)">@c.ClaimNumber</div>
+                            <div style="font-size:.78rem;color:var(--text-muted)">@c.ProviderName · @c.PolicyNumber</div>
                         </div>
                         <span class="appt-status-badge @ClaimClass(c.Status)" style="font-size:.7rem">@c.Status</span>
                     </div>
-                    <div style="font-size:.78rem;color:#64748b" class="mt-1">
+                    <div style="font-size:.78rem;color:var(--text-muted)" class="mt-1">
                         Filed @c.SubmittedAtUtc.ToString("dd MMM yyyy")
                         @if (c.ApprovedAmount.HasValue) { <text> · Approved: <strong>@c.ApprovedAmount.Value.ToString("N2")</strong></text> }
                     </div>
                     @if (!string.IsNullOrWhiteSpace(c.RejectionReason))
                     {
-                        <div style="font-size:.78rem;color:#dc2626">Rejected: @c.RejectionReason</div>
+                        <div style="font-size:.78rem;color:var(--danger)">Rejected: @c.RejectionReason</div>
                     }
                     @if (next.Length > 0)
                     {
                         <details class="mt-2 no-print">
-                            <summary style="font-size:.78rem;color:#2563eb;cursor:pointer">Update status</summary>
+                            <summary style="font-size:.78rem;color:var(--navy-500);cursor:pointer">Update status</summary>
                             <form asp-action="UpdateClaimStatus" asp-route-id="@Model.Id" asp-route-claimId="@c.Id" method="post"
                                   class="mt-2 claim-status-form">
                                 <select name="status" class="form-select form-select-sm mb-2 claim-status-select" aria-label="New status">
@@ -306,14 +306,14 @@
             }
             @if (!claims.Any())
             {
-                <div style="padding:.75rem 1.5rem 1rem;color:#94a3b8;font-size:.875rem">No claims filed.</div>
+                <div class="dash-card-note">No claims filed.</div>
             }
             @if (canFileClaim)
             {
-                <div class="no-print" style="padding:1rem 1.5rem 1.25rem;border-top:1px solid #f1f5f9">
+                <div class="no-print" style="padding:1rem 1.5rem 1.25rem;border-top:1px solid var(--border-color)">
                     @if (!policies.Any())
                     {
-                        <div style="font-size:.85rem;color:#64748b">
+                        <div style="font-size:.85rem;color:var(--text-muted)">
                             No active insurance on file for this patient.
                             <a asp-controller="InsuranceWeb" asp-action="PatientCoverage" asp-route-patientId="@Model.PatientId">Add coverage</a>
                         </div>
@@ -321,7 +321,7 @@
                     else
                     {
                         <form asp-action="FileClaim" asp-route-id="@Model.Id" method="post">
-                            <div style="font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#64748b;margin-bottom:.5rem">File a Claim</div>
+                            <div class="section-label mb-1">File a Claim</div>
                             <label class="form-label small fw-semibold mb-1" for="claimPolicy">Policy</label>
                             <select id="claimPolicy" name="patientInsuranceId" class="form-select form-select-sm mb-2" required>
                                 @foreach (var p in policies)

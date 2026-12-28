@@ -3,13 +3,17 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Inventory Items";
+    ViewData["ActivePage"] = "Inventory";
     var categories = (IReadOnlyList<InventoryCategoryResponse>)ViewBag.Categories;
     var categoryId = (Guid?)ViewBag.CategoryId;
     var lowStockOnly = (bool?)ViewBag.LowStockOnly;
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="fw-bold">Inventory Items</h2>
+<div class="page-header">
+    <div>
+        <div class="section-label">Inventory</div>
+        <h1 class="page-header-title">Inventory Items</h1>
+    </div>
     <a asp-roles="Admin,Pharmacist" asp-controller="Inventory" asp-action="CreateItem" class="btn btn-primary">+ New Item</a>
 </div>
 

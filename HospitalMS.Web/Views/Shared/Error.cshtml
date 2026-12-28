@@ -1,10 +1,13 @@
-﻿@model ErrorViewModel
+@model ErrorViewModel
 @{
+    Layout = "_AuthLayout";
     ViewData["Title"] = "Error";
 }
 
-<h1 class="text-danger">Error.</h1>
-<h2 class="text-danger">An error occurred while processing your request.</h2>
+<div class="site-wrap plain-page">
+<div class="home-card">
+<div class="section-label">Error</div>
+<h1 class="h2 mb-3">An error occurred while processing your request.</h1>
 
 @if (Model.ShowRequestId)
 {
@@ -13,7 +16,7 @@
     </p>
 }
 
-<h3>Development Mode</h3>
+<h2 class="h5 mt-4">Development Mode</h2>
 <p>
     Swapping to <strong>Development</strong> environment will display more detailed information about the error that occurred.
 </p>
@@ -23,3 +26,5 @@
     For local debugging, enable the <strong>Development</strong> environment by setting the <strong>ASPNETCORE_ENVIRONMENT</strong> environment variable to <strong>Development</strong>
     and restarting the app.
 </p>
+</div>
+</div>

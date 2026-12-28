@@ -2,6 +2,7 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Audit Log";
+    ViewData["ActivePage"] = "Audit";
     var currentEntityType = (string?)ViewBag.EntityType;
     var currentAction     = (string?)ViewBag.Action;
     var currentUserId     = (Guid?)ViewBag.UserId;
@@ -12,8 +13,11 @@
     var actions     = new[] { "Created", "Updated", "Deleted", "StatusChanged", "LoggedIn", "LoggedOut", "Viewed", "Exported" };
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="fw-bold">Audit Log</h2>
+<div class="page-header">
+    <div>
+        <div class="section-label">Administration</div>
+        <h1 class="page-header-title">Audit Log</h1>
+    </div>
     <span class="text-muted small">Showing up to 200 most recent events</span>
 </div>
 

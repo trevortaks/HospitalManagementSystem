@@ -2,14 +2,16 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Create Purchase Order";
+    ViewData["ActivePage"] = "SupplyChain";
     var suppliers = (IReadOnlyList<SupplierResponse>)ViewBag.Suppliers;
     var items = (IReadOnlyList<InventoryItemResponse>)ViewBag.Items;
     var staff = (IReadOnlyList<StaffMember>)ViewBag.Staff;
 }
 
-<div class="mb-4">
-    <a asp-controller="SupplyChain" asp-action="PurchaseOrders" class="text-decoration-none">&larr; Back to Orders</a>
-    <h2 class="fw-bold mt-2">Create Purchase Order</h2>
+<div class="page-header page-header--stack">
+    <a asp-controller="SupplyChain" asp-action="PurchaseOrders" class="page-back">&larr; Back to Orders</a>
+    <div class="section-label">Supply chain</div>
+    <h1 class="page-header-title">Create Purchase Order</h1>
 </div>
 
 @if (ViewData["Error"] is string error)

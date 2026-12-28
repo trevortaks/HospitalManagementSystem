@@ -25,6 +25,10 @@
                 <span class="pf-breadcrumb-current">Prescriptions — @patient.FirstName @patient.LastName</span>
             </div>
         }
+        else
+        {
+            <div class="section-label">Pharmacy</div>
+        }
         <h1 class="page-header-title">Prescriptions</h1>
         <div class="page-header-subtitle">Total: <strong>@Model.Count</strong></div>
     </div>
@@ -88,7 +92,7 @@
                                     @rx.MedicationGenericName
                                     @if (rx.IsControlled)
                                     {
-                                        <span class="appt-status-badge" style="background:#fef3c7;color:#b45309;font-size:.68rem;margin-left:.3rem">Ctrl</span>
+                                        <span class="appt-status-badge badge-controlled">Ctrl</span>
                                     }
                                 </div>
                                 @if (!string.IsNullOrEmpty(rx.MedicationBrandName))
