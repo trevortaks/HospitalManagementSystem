@@ -6,7 +6,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HospitalMS.Business.Services;
 
-public sealed class PortalService(HospitalDbContext dbContext, IAppointmentScheduler scheduler) : IPortalService
+public sealed class PortalService(
+    HospitalDbContext dbContext, IAppointmentScheduler scheduler, IAvailabilityService availability) : IPortalService
 {
     /// <summary>How long before the start a patient may still cancel or move an appointment online.</summary>
     public static readonly TimeSpan ChangeNotice = TimeSpan.FromHours(2);
@@ -113,7 +114,7 @@ public sealed class PortalService(HospitalDbContext dbContext, IAppointmentSched
             .ToListAsync(cancellationToken);
 
         return doctors
-            .Select(u => new PortalDoctorResponse(u.Id, DisplayName(u), u.Specialization))
+            .Select(u => new PortalDoctorResponse(u.Id, PersonName.Of(u), u.Specialization))
             .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
@@ -161,6 +162,31 @@ public sealed class PortalService(HospitalDbContext dbContext, IAppointmentSched
         appointment.Status = AppointmentStatus.Scheduled;
         appointment.UpdatedAtUtc = DateTime.UtcNow;
         await scheduler.SaveAsync(appointment, SchedulingPolicy.Portal, cancellationToken: cancellationToken);
+    }
+
+    public async Task<AvailableDay?> GetAvailableTimesAsync(
+        Guid userId, Guid doctorUserId, DateOnly date, int? durationMinutes, Guid? exceptAppointmentId, CancellationToken cancellationToken = default)
+    {
+        var query = await ToQueryAsync(userId, doctorUserId, durationMinutes, exceptAppointmentId, cancellationToken);
+        return query is null ? null : await availability.GetDayAsync(query, date, SchedulingPolicy.Portal, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<AvailableDaySummary>?> GetAvailableDaysAsync(
+        Guid userId, Guid doctorUserId, DateOnly from, int days, int? durationMinutes, Guid? exceptAppointmentId, CancellationToken cancellationToken = default)
+    {
+        var query = await ToQueryAsync(userId, doctorUserId, durationMinutes, exceptAppointmentId, cancellationToken);
+        return query is null ? null : await availability.GetDaysAsync(query, from, days, SchedulingPolicy.Portal, cancellationToken);
+    }
+
+    private async Task<AvailabilityQuery?> ToQueryAsync(
+        Guid userId, Guid doctorUserId, int? durationMinutes, Guid? exceptAppointmentId, CancellationToken cancellationToken)
+    {
+        if (await ResolvePatientIdAsync(userId, cancellationToken) is not { } patientId) return null;
+
+        // Leaving out someone else's appointment would show when it is, so only the patient's own counts.
+        if (exceptAppointmentId is { } id && !await dbContext.Appointments.AnyAsync(a => a.Id == id && a.PatientId == patientId, cancellationToken))
+            throw new KeyNotFoundException($"Appointment '{id}' was not found.");
+        return new AvailabilityQuery(doctorUserId, durationMinutes, patientId, exceptAppointmentId);
     }
 
     private async Task<Appointment> GetChangeableAsync(Guid userId, Guid appointmentId, CancellationToken cancellationToken)
@@ -227,9 +253,6 @@ public sealed class PortalService(HospitalDbContext dbContext, IAppointmentSched
 
     private static string? Truncate(string? value, int maxLength) => value?.Length > maxLength ? value[..maxLength] : value;
 
-    private static string DisplayName(User user) =>
-        $"{user.FirstName} {user.LastName}".Trim() is { Length: > 0 } fullName ? fullName : user.Username;
-
     private async Task<Guid?> ResolvePatientIdAsync(Guid userId, CancellationToken cancellationToken)
     {
         var linkedPatientId = await dbContext.Users
@@ -248,12 +271,12 @@ public sealed class PortalService(HospitalDbContext dbContext, IAppointmentSched
 
     private static PortalAppointmentResponse ToAppointmentResponse(Appointment a) => new(
         a.Id, a.ScheduledAtUtc, a.DurationMinutes, a.Status, a.Type,
-        a.Reason, DisplayName(a.DoctorUser), CanChange(a));
+        a.Reason, PersonName.Of(a.DoctorUser), CanChange(a));
 
     private static PortalEncounterResponse ToEncounterResponse(ClinicalEncounter e) => new(
         e.Id, e.StartedAtUtc, e.EndedAtUtc, e.EncounterType,
         e.ChiefComplaint, e.Assessment, e.Plan, e.FollowUpNotes,
-        e.IsClosed, DisplayName(e.AttendingDoctor));
+        e.IsClosed, PersonName.Of(e.AttendingDoctor));
 
     private static PortalPrescriptionResponse ToPrescriptionResponse(Prescription p) => new(
         p.Id, p.Medication.GenericName, p.Medication.BrandName, p.Medication.Form,

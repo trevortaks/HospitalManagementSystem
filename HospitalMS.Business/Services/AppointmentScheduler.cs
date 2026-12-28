@@ -26,7 +26,8 @@ public interface IAppointmentScheduler
     Task SaveAsync(Appointment appointment, SchedulingPolicy policy, bool allowPast = false, CancellationToken cancellationToken = default);
 }
 
-public sealed class AppointmentScheduler(HospitalDbContext dbContext, HospitalClock clock) : IAppointmentScheduler
+public sealed class AppointmentScheduler(
+    HospitalDbContext dbContext, IAvailabilityService availability, HospitalClock clock) : IAppointmentScheduler
 {
     public const int MaxReasonLength = 500;
     public const int MaxNotesLength = 2000;
@@ -46,6 +47,7 @@ public sealed class AppointmentScheduler(HospitalDbContext dbContext, HospitalCl
             [appointment.DoctorUserId.ToString(), appointment.PatientId.ToString()], cancellationToken);
 
         await CheckPeopleAsync(appointment, policy, cancellationToken);
+        await CheckHoursAsync(appointment, policy, cancellationToken);
         await CheckOverlapAsync(appointment, policy, cancellationToken);
 
         try
@@ -103,6 +105,19 @@ public sealed class AppointmentScheduler(HospitalDbContext dbContext, HospitalCl
 
         if (!await dbContext.Patients.AnyAsync(p => p.Id == appointment.PatientId, cancellationToken))
             throw new ArgumentException("Choose a patient from the list.");
+    }
+
+    /// <summary>A date change is how staff allow a time outside the usual hours, so there is no way around this check.</summary>
+    private async Task CheckHoursAsync(Appointment appointment, SchedulingPolicy policy, CancellationToken cancellationToken)
+    {
+        var reason = await availability.CheckAsync(
+            appointment.DoctorUserId, appointment.ScheduledAtUtc, appointment.EndsAtUtc, cancellationToken);
+        if (reason == AwayReason.None) return;
+
+        // Patients are not told why: leave is the doctor's own business.
+        throw new InvalidOperationException(policy.ForPatient
+            ? "The doctor is not available at that time. Please choose another."
+            : $"{AvailabilityService.Describe(reason)} Choose another time, or change the doctor's hours for that date.");
     }
 
     private async Task CheckOverlapAsync(Appointment appointment, SchedulingPolicy policy, CancellationToken cancellationToken)

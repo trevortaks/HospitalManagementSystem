@@ -20,12 +20,18 @@ public sealed class FixedTime(DateTime utcNow) : TimeProvider
 /// <summary>The services with their real parts, as dependency injection puts them together.</summary>
 public static class TestServices
 {
+    public static AvailabilityService Availability(HospitalDbContext context, HospitalClock? clock = null) =>
+        new(context, clock ?? new HospitalClock(), new SchedulingOptions());
+
+    public static DoctorScheduleService Schedules(HospitalDbContext context, ICurrentUser? user = null, HospitalClock? clock = null) =>
+        new(context, Availability(context, clock), clock ?? new HospitalClock(), user ?? TestUser.Admin);
+
     public static AppointmentScheduler Scheduler(HospitalDbContext context, HospitalClock? clock = null) =>
-        new(context, clock ?? new HospitalClock());
+        new(context, Availability(context, clock), clock ?? new HospitalClock());
 
     public static AppointmentService Appointments(HospitalDbContext context, HospitalClock? clock = null) =>
         new(context, Scheduler(context, clock));
 
     public static PortalService Portal(HospitalDbContext context, HospitalClock? clock = null) =>
-        new(context, Scheduler(context, clock));
+        new(context, Scheduler(context, clock), Availability(context, clock));
 }

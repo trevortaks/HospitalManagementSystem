@@ -52,6 +52,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
         services.AddScoped<IPatientService, PatientService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddSingleton(sp => SchedulingOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>()));
+        services.AddScoped<IAvailabilityService, AvailabilityService>();
+        services.AddScoped<IDoctorScheduleService, DoctorScheduleService>();
         services.AddScoped<IAppointmentScheduler, AppointmentScheduler>();
         services.AddScoped<AppointmentOverlapGuard>();
         services.AddScoped<IAppointmentService, AppointmentService>();

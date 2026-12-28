@@ -141,8 +141,8 @@ public sealed class HRService(HospitalDbContext dbContext) : IHRService
         {
             EmployeeRecordId = request.EmployeeRecordId,
             LeaveType        = request.LeaveType,
-            StartDate        = request.StartDate.ToUniversalTime(),
-            EndDate          = request.EndDate.ToUniversalTime(),
+            StartDate        = ToUtcDate(request.StartDate),
+            EndDate          = ToUtcDate(request.EndDate),
             Reason           = request.Reason,
             Status           = LeaveRequestStatus.Pending,
             RequestedAtUtc   = DateTime.UtcNow
@@ -241,6 +241,13 @@ public sealed class HRService(HospitalDbContext dbContext) : IHRService
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The form sends a calendar day without a zone. It is stored as midnight UTC of that day, whatever the
+    /// zone of the server, because doctors' availability reads the day back from it.
+    /// </summary>
+    private static DateTime ToUtcDate(DateTime value) =>
+        value.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : value.ToUniversalTime();
 
     private async Task<string> GenerateEmployeeNumberAsync(CancellationToken ct)
     {
