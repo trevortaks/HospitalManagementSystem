@@ -139,7 +139,7 @@
                             </td>
                             <td>
                                 <div class="pt-fullname">@a.ScheduledAtUtc.ToString("MMM d, yyyy")</div>
-                                <div class="pt-mrn-sub">@a.ScheduledAtUtc.ToString("h:mm tt") UTC</div>
+                                <div class="pt-mrn-sub">@a.ScheduledAtUtc.ToString("h:mm tt") – @a.EndsAtUtc.ToString("h:mm tt") UTC</div>
                             </td>
                             <td>@a.DurationMinutes min</td>
                             <td><span class="pt-mrn-badge">@a.Type</span></td>
@@ -216,6 +216,14 @@
                                                 Open Encounter
                                             </a>
                                         </li>
+                                        @if (a.Status is AppointmentStatus.Scheduled or AppointmentStatus.Confirmed)
+                                        {
+                                            <li><hr class="dropdown-divider my-1"></li>
+                                            <li><h6 class="dropdown-header">Add to calendar</h6></li>
+                                            <li><a class="dropdown-item pt-dropdown-item" href="@AppointmentCalendar.GoogleUrl(a)" target="_blank" rel="noopener noreferrer">Google Calendar</a></li>
+                                            <li><a class="dropdown-item pt-dropdown-item" href="@AppointmentCalendar.OutlookUrl(a)" target="_blank" rel="noopener noreferrer">Outlook</a></li>
+                                            <li><a class="dropdown-item pt-dropdown-item" asp-action="CalendarFile" asp-route-id="@a.Id">Download .ics file</a></li>
+                                        }
                                         @if (canSetStatus && NextStatuses(a.Status).Length > 0)
                                         {
                                             <li><hr class="dropdown-divider my-1"></li>

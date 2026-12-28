@@ -1019,6 +1019,20 @@ select.pf-input {
 
 .order-panel-list { max-height: 14rem; overflow-y: auto; }
 
+/* ─── Search-as-you-type pickers ───────────────────────────────────────────── */
+.search-pick { position: relative; }
+.search-pick-list,
+.search-pick-status { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; margin: 0; padding: 0.35rem; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 9px; box-shadow: var(--shadow-raised); }
+.search-pick-list { max-height: 15rem; overflow-y: auto; list-style: none; }
+.search-pick-list[hidden],
+.search-pick-status[hidden] { display: none; }
+.search-pick-status { padding: 0.65rem 0.9rem; font-size: 0.85rem; color: var(--text-muted); }
+.search-pick-option { padding: 0.5rem 0.6rem; border-radius: 6px; font-size: 0.88rem; color: var(--text-primary); cursor: pointer; }
+.search-pick-option small { display: block; color: var(--text-muted); }
+.search-pick-option:hover,
+.search-pick-option[aria-selected="true"] { background: var(--row-hover); box-shadow: inset 0 0 0 1px var(--border-color); }
+.pf-range-hint { grid-column: 1 / -1; margin-top: -0.75rem; }
+
 /* ─── Print ────────────────────────────────────────────────────────────────── */
 @media print {
     /* Release the full-height, scrolling shell so every page of a long record prints. */

@@ -70,3 +70,5 @@ public sealed record PatientResponse(
     string? Notes,
     DateTime CreatedAtUtc,
     DateTime? UpdatedAtUtc);
+
+public sealed record PatientSearchResult(Guid Id, string Name, string MedicalRecordNumber, DateTime DateOfBirth);

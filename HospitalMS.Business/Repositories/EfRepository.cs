@@ -12,6 +12,9 @@ public sealed class EfRepository<TEntity>(HospitalDbContext dbContext) : IReposi
     public async Task<IReadOnlyList<TEntity>> GetAllAsync(CancellationToken cancellationToken = default)
         => await dbContext.Set<TEntity>().ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<TEntity>> ListAsync(Func<IQueryable<TEntity>, IQueryable<TEntity>> query, CancellationToken cancellationToken = default)
+        => await query(dbContext.Set<TEntity>().AsNoTracking()).ToListAsync(cancellationToken);
+
     public async Task AddAsync(TEntity entity, CancellationToken cancellationToken = default)
     {
         await dbContext.Set<TEntity>().AddAsync(entity, cancellationToken);
