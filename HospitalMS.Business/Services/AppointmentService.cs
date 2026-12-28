@@ -38,8 +38,8 @@ public sealed class AppointmentService(
         page = Math.Max(1, page);
         var query = Filter(search);
         var total = await query.CountAsync(cancellationToken);
-        var items = await query
-            .OrderByDescending(a => a.ScheduledAtUtc).ThenBy(a => a.Id)
+        var ordered = search.OldestFirst ? query.OrderBy(a => a.ScheduledAtUtc) : query.OrderByDescending(a => a.ScheduledAtUtc);
+        var items = await ordered.ThenBy(a => a.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(ToResponse)
             .ToListAsync(cancellationToken);
@@ -52,6 +52,7 @@ public sealed class AppointmentService(
         if (search.PatientId is { } patientId) query = query.Where(a => a.PatientId == patientId);
         if (search.DoctorUserId is { } doctorUserId) query = query.Where(a => a.DoctorUserId == doctorUserId);
         if (!string.IsNullOrWhiteSpace(search.Status)) query = query.Where(a => a.Status == search.Status);
+        if (!string.IsNullOrWhiteSpace(search.Type)) query = query.Where(a => a.Type == search.Type);
         if (search.FromUtc is { } fromUtc) query = query.Where(a => a.ScheduledAtUtc >= fromUtc);
         if (search.ToUtc is { } toUtc) query = query.Where(a => a.ScheduledAtUtc < toUtc);
         foreach (var word in (search.Text ?? "").ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries))

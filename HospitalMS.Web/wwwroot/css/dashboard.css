@@ -965,6 +965,8 @@
 .appt-badge--completed  { background: var(--tint-green); color: var(--success); }
 .appt-badge--cancelled  { background: var(--tint-red); color: var(--danger); }
 .appt-badge--noshow     { background: var(--tint-grey); color: #45586a; }
+.appt-badge--checkedin, .appt-badge--intriage { background: #e9e6f7; color: #4b3b8f; }
+.appt-badge--waitingfordoctor { background: #fbe9d7; color: #8a4b08; }
 
 /* textarea inside pf-input */
 textarea.pf-input {
@@ -1043,4 +1045,128 @@ select.pf-input {
     .dash-card, .card { box-shadow: none !important; }
     tr { break-inside: avoid; }
     .pt-avatar, .staff-avatar, .profile-avatar, .progress-bar, .hero { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+
+/* ── Outpatient visits: boards, calendar, schedules, timeline ── */
+.filter-bar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; margin-bottom: 1.25rem; }
+.filter-field { flex: 1 1 150px; max-width: 230px; }
+.filter-field--wide { flex-grow: 2; max-width: 340px; }
+.filter-actions { display: flex; gap: .5rem; align-items: center; }
+.pager { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+
+.view-tabs { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); }
+.view-tab { padding: .55rem 1rem; color: var(--text-muted); text-decoration: none; font-weight: 600; font-size: .9rem; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.view-tab:hover { color: var(--navy-700); }
+.view-tab.active { color: var(--navy-900); border-bottom-color: var(--gold); }
+
+.count-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: .75rem; margin: 0 0 1.25rem; }
+.count-row > div { background: #fff; border: 1px solid var(--border-color); border-radius: 10px; padding: .7rem .9rem; display: flex; flex-direction: column-reverse; }
+.count-row dt { font-size: .78rem; font-weight: 500; color: var(--text-muted); }
+.count-row dd { margin: 0; font-size: 1.5rem; font-weight: 700; line-height: 1.2; color: var(--navy-900); }
+
+.visit-table td { vertical-align: top; }
+.visit-number { font-weight: 700; color: var(--navy-700); }
+.visit-reason { max-width: 220px; overflow-wrap: anywhere; }
+.visit-actions { display: flex; gap: .4rem; align-items: center; justify-content: flex-end; }
+.visit-actions form { margin: 0; }
+
+.detail-list { display: grid; grid-template-columns: max-content 1fr; gap: .6rem 1.25rem; margin: 0; padding: 1rem 1.25rem; }
+.detail-list dt { color: var(--text-muted); font-weight: 500; }
+.detail-list dd { margin: 0; overflow-wrap: anywhere; }
+.history-list { list-style: none; margin: 0; padding: 1rem 1.25rem; display: grid; gap: 1rem; }
+.history-list li { border-left: 3px solid var(--gold); padding-left: .85rem; }
+
+.time-zone { color: var(--text-muted); font-size: .8em; font-weight: 400; }
+.own-time { display: block; color: var(--text-muted); font-size: .8em; font-weight: 400; }
+
+/* Free times */
+.slot-panel { margin-top: 1rem; padding: .85rem 1rem; border: 1px solid var(--border-color); border-radius: 10px; }
+.slot-panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: .6rem; }
+.slot-nav { width: 32px; height: 32px; border: 1px solid var(--border-color); border-radius: 8px; background: #fff; color: var(--navy-700); }
+.slot-times { display: flex; flex-wrap: wrap; gap: .4rem; }
+.slot-chip { border: 1px solid var(--navy-500); border-radius: 8px; background: #fff; color: var(--navy-700); padding: .3rem .65rem; font-size: .85rem; font-weight: 600; text-decoration: none; }
+.slot-chip:hover { background: var(--tint-blue); color: var(--navy-900); }
+.slot-chip[aria-pressed="true"] { background: var(--navy-700); border-color: var(--navy-700); color: #fff; }
+.slot-chip--plain { border-color: var(--border-color); color: var(--text-muted); }
+.slot-chip:focus-visible, .slot-nav:focus-visible, .cal-entry:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+
+/* Calendar */
+.cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .5rem; }
+.cal-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--border-color); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; }
+.cal-weekday { background: var(--navy-900); color: #fff; font-size: .78rem; font-weight: 600; padding: .4rem .6rem; }
+.cal-cell { background: #fff; padding: .55rem; min-width: 0; }
+.cal-week .cal-cell { border: 1px solid var(--border-color); border-radius: 10px; }
+.cal-month .cal-cell { min-height: 108px; }
+.cal-cell--outside { background: #f6f8fb; }
+.cal-cell--today { box-shadow: inset 0 3px 0 var(--gold); }
+.cal-date { display: flex; justify-content: space-between; gap: .4rem; font-size: .85rem; font-weight: 700; margin: 0 0 .5rem; }
+.cal-date a { color: var(--navy-900); text-decoration: none; }
+.cal-date a:hover { text-decoration: underline; }
+.cal-count { color: var(--success); font-weight: 600; font-size: .72rem; }
+.cal-entry { display: block; margin-bottom: .35rem; padding: .35rem .5rem; border-radius: 6px; border-left: 3px solid var(--navy-500); background: var(--tint-blue); color: var(--navy-900); font-size: .78rem; text-decoration: none; overflow-wrap: anywhere; }
+.cal-entry:hover { filter: brightness(.97); color: var(--navy-900); }
+.cal-entry--inprogress, .cal-entry--waitingfordoctor, .cal-entry--checkedin, .cal-entry--intriage { border-left-color: var(--gold-dark); background: var(--tint-gold); }
+.cal-entry--completed { border-left-color: var(--success); background: var(--tint-green); }
+.cal-entry--cancelled, .cal-entry--noshow { border-left-color: #7b8a98; background: var(--tint-grey); }
+.cal-entry--cancelled .cal-name { text-decoration: line-through; }
+.cal-time { display: block; font-weight: 700; }
+.cal-name { display: block; }
+.cal-meta { display: block; color: #4a5c6d; font-size: .92em; }
+.cal-away { margin-bottom: .35rem; padding: .35rem .5rem; border-radius: 6px; border: 1px dashed #9aa8b5; background: repeating-linear-gradient(135deg, #f4f6f9 0 8px, #ebeff4 8px 16px); color: #45586a; font-size: .78rem; }
+.cal-none { color: var(--text-muted); font-size: .8rem; margin-bottom: .5rem; }
+.cal-more { font-size: .78rem; font-weight: 600; }
+.cal-free { margin-top: .6rem; }
+.cal-free-label { color: var(--success); font-size: .75rem; font-weight: 700; margin-bottom: .3rem; }
+.cal-week .slot-chip { padding: .15rem .4rem; font-size: .75rem; }
+.cal-day { padding: 1rem 1.25rem; }
+.cal-day .cal-entry, .cal-day .cal-away { font-size: .9rem; padding: .55rem .8rem; }
+.cal-doctors { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
+
+/* Doctor schedules */
+.week-hours { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.week-day { padding: .85rem 1rem; border-left: 1px solid var(--border-color); font-size: .87rem; }
+.week-day:first-child { border-left: 0; }
+.week-day--today { box-shadow: inset 0 3px 0 var(--gold); }
+.week-work { color: var(--navy-700); font-weight: 600; }
+.week-off { color: var(--text-muted); }
+.schedule-block { padding: 1rem 1.25rem; border-top: 1px solid var(--border-color); }
+.hours-table th { padding: .2rem 1.25rem .2rem 0; font-weight: 500; vertical-align: top; }
+.hours { display: inline-block; margin: 0 .35rem .25rem 0; padding: .1rem .55rem; border-radius: 6px; background: var(--tint-blue); color: var(--navy-900); font-size: .84rem; font-weight: 600; }
+.hours--break { background: var(--tint-grey); color: #45586a; }
+.change-list { list-style: none; margin: 0; padding: 0 1.25rem 1rem; display: grid; gap: .75rem; }
+.change-list li { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; }
+.schedule-basics { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; }
+.day-row { display: grid; grid-template-columns: 110px 1fr auto; gap: .75rem 1rem; align-items: start; padding: .85rem 1.25rem; border-top: 1px solid var(--border-color); }
+.day-row legend { float: left; font-size: .95rem; font-weight: 600; margin: .35rem 0 0; }
+.period-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+.period-row .pf-input { width: auto; }
+
+/* Patient timeline */
+.timeline { list-style: none; margin: 0; padding: 1.25rem; }
+.timeline-item { display: grid; grid-template-columns: 105px 1fr; gap: 0 1.5rem; }
+.timeline-item:focus { outline: none; }
+.timeline-when { font-size: .85rem; font-weight: 600; color: var(--navy-900); text-align: right; }
+.timeline-when span { display: block; color: var(--text-muted); font-weight: 400; }
+.timeline-what { position: relative; min-width: 0; border-left: 2px solid var(--border-color); padding: 0 0 1.35rem 1.35rem; overflow-wrap: anywhere; }
+.timeline-what::before { content: ""; position: absolute; left: -7px; top: .35rem; width: 12px; height: 12px; border-radius: 50%; background: var(--navy-500); border: 2px solid #fff; }
+.timeline-item--lab .timeline-what::before, .timeline-item--imaging .timeline-what::before { background: var(--sky-600); }
+.timeline-item--prescription .timeline-what::before, .timeline-item--billing .timeline-what::before { background: var(--success); }
+.timeline-item--encounter .timeline-what::before, .timeline-item--diagnosis .timeline-what::before { background: var(--gold); }
+.timeline-more { text-align: center; padding: 0 1rem 1.25rem; }
+
+@media (max-width: 991.98px) {
+    .cal-week, .week-hours { grid-template-columns: 1fr; }
+    .week-day { border-left: 0; border-top: 1px solid var(--border-color); display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+    /* A month on a small screen is a list of its days. */
+    .cal-month { grid-template-columns: 1fr; }
+    .cal-weekday, .cal-month .cal-cell--outside { display: none; }
+    .cal-month .cal-cell { min-height: 0; }
+}
+@media (max-width: 575.98px) {
+    .filter-field, .filter-field--wide { flex-basis: 100%; max-width: none; }
+    .day-row { grid-template-columns: 1fr; }
+    .timeline-item { grid-template-columns: 1fr; }
+    .timeline-when { text-align: left; }
+    .timeline-when span { display: inline; margin-left: .4rem; }
+    .timeline-what { margin-left: 6px; }
 }

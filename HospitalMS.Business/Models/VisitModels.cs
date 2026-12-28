@@ -8,8 +8,13 @@ public sealed record VisitItem(
     string? Reason, bool IsWalkIn, DateTime? ArrivedAtUtc, int? QueueNumber, DateTime? StatusSinceUtc,
     AppointmentVitalsResponse? Vitals, Guid? OpenEncounterId, int PendingResults, int ResultsToReview);
 
-/// <param name="Counts">How many visits of the day have each status, whatever the filters.</param>
-public sealed record VisitBoard(DateOnly Date, IReadOnlyDictionary<string, int> Counts, IReadOnlyList<VisitItem> Visits);
+/// <param name="Counts">How many visits of the day have each status, whatever is searched for.</param>
+/// <param name="Arrived">How many of them have checked in, whatever happened since.</param>
+public sealed record VisitBoard(
+    DateOnly Date, IReadOnlyDictionary<string, int> Counts, int Arrived, int WalkIns, IReadOnlyList<VisitItem> Visits)
+{
+    public int Count(params string[] statuses) => statuses.Sum(s => Counts.GetValueOrDefault(s));
+}
 
 public static class ResultKind
 {

@@ -32,7 +32,8 @@ public sealed record RegisterWalkInRequest(
 /// <param name="Text">Words from the patient's name, record number or phone number.</param>
 public sealed record AppointmentSearch(
     Guid? PatientId = null, Guid? DoctorUserId = null, string? Status = null,
-    DateTime? FromUtc = null, DateTime? ToUtc = null, string? Text = null);
+    DateTime? FromUtc = null, DateTime? ToUtc = null, string? Text = null,
+    string? Type = null, bool OldestFirst = false);
 
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize)
 {

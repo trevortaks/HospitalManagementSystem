@@ -117,8 +117,6 @@ public sealed class LabController(IHttpClientFactory f) : AppController(f)
         var order = await client.GetFromJsonAsync<LabOrderResponse>($"/api/lab-orders/{id}", cancellationToken);
         if (order is null) return NotFound();
 
-        var users = await GetStaffAsync(client, cancellationToken);
-        ViewBag.LabTechnicians = users.Where(u => u.Role is "LabTechnician" or "Radiologist" or "Administrator").ToList();
         return View(order);
     }
 
@@ -142,7 +140,8 @@ public sealed class LabController(IHttpClientFactory f) : AppController(f)
     public async Task<IActionResult> AddResult(Guid id, AddLabResultRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
-        await client.PostAsJsonAsync($"/api/lab-orders/{id}/results", request, cancellationToken);
+        using var response = await client.PostAsJsonAsync($"/api/lab-orders/{id}/results", request, cancellationToken);
+        if (!response.IsSuccessStatusCode) TempData["Error"] = await ApiErrorAsync(response, "The result could not be saved.", cancellationToken);
         return RedirectToAction(nameof(OrderDetail), new { id });
     }
 

@@ -1,0 +1,15 @@
+@model (string Index, PeriodForm Period)
+@using HospitalMS.Data.Persistence.Entities
+@{ var name = $"Form.Periods[{Model.Index}]"; var p = Model.Period; }
+<div class="period-row" data-period>
+    <input type="hidden" name="Form.Periods.Index" value="@Model.Index" />
+    <input type="hidden" name="@(name).DayOfWeek" value="@p.DayOfWeek" />
+    <select name="@(name).Kind" class="pf-input" aria-label="@p.DayOfWeek: kind">
+        <option value="@SchedulePeriodKind.Work" selected="@(p.Kind == SchedulePeriodKind.Work)">Works</option>
+        <option value="@SchedulePeriodKind.Break" selected="@(p.Kind == SchedulePeriodKind.Break)">Break</option>
+    </select>
+    <input type="time" name="@(name).Start" value="@p.Start?.ToString("HH:mm")" class="pf-input" aria-label="@p.DayOfWeek: from" />
+    <span aria-hidden="true">–</span>
+    <input type="time" name="@(name).End" value="@p.End?.ToString("HH:mm")" class="pf-input" aria-label="@p.DayOfWeek: until" />
+    <button type="button" class="btn btn-sm btn-outline-danger" data-remove-period aria-label="Remove this line">Remove</button>
+</div>

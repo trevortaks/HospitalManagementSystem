@@ -80,7 +80,7 @@
         <div class="dash-card">
             <div class="dash-card-header">
                 <h2 class="dash-card-title">Upcoming Appointments</h2>
-                <a asp-action="Appointments" class="dash-card-action">View all</a>
+                <a asp-action="Timeline" class="dash-card-action me-3">My visits</a><a asp-action="Appointments" class="dash-card-action">View all</a>
             </div>
             @if (!Model.UpcomingAppointments.Any())
             {
@@ -99,7 +99,7 @@
                                         <div class="pt-mrn-sub">@a.DoctorName</div>
                                     </td>
                                     <td><span class="pt-mrn-badge">@a.Type</span></td>
-                                    <td><span class="appt-status-badge @StatusClass(a.Status)">@a.Status</span></td>
+                                    <td><partial name="_StatusBadge" model="a.Status" /></td>
                                 </tr>
                             }
                         </tbody>

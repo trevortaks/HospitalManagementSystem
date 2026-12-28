@@ -80,8 +80,8 @@
                             <td>@e.AttendingDoctorName</td>
                             <td><span class="pt-mrn-badge">@e.EncounterType</span></td>
                             <td>
-                                <div class="pt-fullname">@e.StartedAtUtc.ToString("MMM d, yyyy")</div>
-                                <div class="pt-mrn-sub">@e.StartedAtUtc.ToString("h:mm tt") UTC</div>
+                                <div class="pt-fullname">@Clock.ToLocal(e.StartedAtUtc).ToString("MMM d, yyyy")</div>
+                                <div class="pt-mrn-sub">@Clock.ToLocal(e.StartedAtUtc).ToString("h:mm tt") @Clock.ZoneName</div>
                             </td>
                             <td class="text-truncate" style="max-width:200px">
                                 @(string.IsNullOrEmpty(e.ChiefComplaint) ? "—" : e.ChiefComplaint)

@@ -1,0 +1,70 @@
+@model ResultsPage
+@using HospitalMS.Business.Models
+@{
+    ViewData["Title"] = "Results";
+    ViewData["ActivePage"] = "Results";
+    var role = Context.Session.GetString("role");
+    var f = Model.Filter;
+    var list = Model.Worklist.Page;
+    var states = new (string? State, string Label)[]
+    {
+        (ResultState.AwaitingProcessing, "Awaiting processing"), (ResultState.InProgress, "In progress"),
+        (ResultState.AwaitingReview, "Awaiting review"), (ResultState.Reviewed, "Reviewed"), ("", "All")
+    };
+    string? Go(string? state, int page = 1) => Url.Action("Index", new { f.Kind, State = state, f.Mine, f.PatientId, page }) + (string.IsNullOrEmpty(state) ? "&State=" : "");
+}
+
+<div class="page-header">
+    <div>
+        <div class="section-label">Lab and imaging</div>
+        <h1 class="page-header-title">Results</h1>
+        <div class="page-header-subtitle">Orders of the last 90 days@(Model.Patient?.Label is null ? "" : $" for {Model.Patient.Label}")</div>
+    </div>
+    @if (f.PatientId is not null) { <a asp-action="Index" class="pf-back-btn">All patients</a> }
+</div>
+
+<nav class="view-tabs" aria-label="Progress">
+    @foreach (var (state, label) in states)
+    {
+        var active = (f.State ?? "") == state;
+        <a href="@Go(state)" class="view-tab @(active ? "active" : "")" aria-current="@(active ? "page" : null)">@label (@(state == "" ? Model.Worklist.Counts.Values.Sum() : Model.Worklist.Counts.GetValueOrDefault(state!)))</a>
+    }
+</nav>
+
+@if (role is "Admin" or "Doctor" or "Nurse")
+{
+    <form method="get" class="filter-bar">
+        <input type="hidden" name="State" value="@f.State" />
+        <input type="hidden" name="PatientId" value="@f.PatientId" />
+        <div class="filter-field">
+            <label class="pf-label" for="Kind">Kind</label>
+            <select id="Kind" name="Kind" class="pf-input" data-autosubmit>
+                <option value="">Lab and imaging</option>
+                @foreach (var k in ResultKind.All) { <option value="@k" selected="@(k == f.Kind)">@k</option> }
+            </select>
+        </div>
+        <div asp-roles="Doctor" class="form-check align-self-center mt-3">
+            <input class="form-check-input" type="checkbox" id="Mine" name="Mine" value="true" checked="@f.Mine" data-autosubmit />
+            <label class="form-check-label" for="Mine">Only what I ordered</label>
+        </div>
+        <noscript><button type="submit" class="btn-primary-dash">Show</button></noscript>
+    </form>
+}
+
+<div class="dash-card">
+    @if (list.Items.Count == 0)
+    {
+        <div class="dash-card-note">Nothing here right now.</div>
+    }
+    else
+    {
+        <partial name="_ResultTable" model="list.Items" />
+        <div class="patients-table-footer pager">
+            <span>Page @list.Page of @list.Pages</span>
+            <span class="d-flex gap-2">
+                @if (list.Page > 1) { <a href="@Go(f.State, list.Page - 1)" class="pf-back-btn" rel="prev">Previous</a> }
+                @if (list.Page < list.Pages) { <a href="@Go(f.State, list.Page + 1)" class="pf-back-btn" rel="next">Next</a> }
+            </span>
+        </div>
+    }
+</div>

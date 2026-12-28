@@ -138,7 +138,7 @@ public sealed class DoctorAvailabilityTests : IntegrationTestBase
     {
         _clock = new(TimeZoneInfo.FindSystemTimeZoneById("America/New_York"), new FixedTime(Now));
         await using var context = CreateContext();
-        var hr = new HRService(context);
+        var hr = new HRService(context, _clock);
         var employee = await hr.CreateEmployeeRecordAsync(new(_doctor.Id, "Doctor", EmploymentType.FullTime, Now, 1));
         // The browser sends a date without a time zone.
         var leave = await hr.CreateLeaveRequestAsync(new(employee.Id, LeaveType.Annual, new DateTime(2027, 1, 4), new DateTime(2027, 1, 4)));

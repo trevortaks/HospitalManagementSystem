@@ -1,0 +1,26 @@
+@model BoardPage
+@{ var withDate = ViewData["WithDate"] is true; }
+<form method="get" class="filter-bar" role="search">
+    <div class="filter-field filter-field--wide">
+        <label class="pf-label" for="text">Patient</label>
+        <input id="text" name="text" type="search" class="pf-input" value="@Model.Text" maxlength="100" placeholder="Name, MRN or phone…" />
+    </div>
+    <div class="filter-field">
+        <label class="pf-label" for="doctorUserId">Doctor</label>
+        <select id="doctorUserId" name="doctorUserId" class="pf-input" data-autosubmit>
+            <option value="">All doctors</option>
+            @foreach (var d in Model.Doctors) { <option value="@d.Id" selected="@(d.Id == Model.DoctorUserId)">@d.Name</option> }
+        </select>
+    </div>
+    @if (withDate)
+    {
+        <div class="filter-field">
+            <label class="pf-label" for="date">Date</label>
+            <input id="date" name="date" type="date" class="pf-input" value="@Model.Board.Date.ToString("yyyy-MM-dd")" />
+        </div>
+    }
+    <div class="filter-actions">
+        <button type="submit" class="btn-primary-dash">Show</button>
+        @if (Model.Text is not null || Model.DoctorUserId is not null || (withDate && Model.Board.Date != Clock.Today)) { <a href="@Context.Request.Path" class="pf-btn-cancel">Clear</a> }
+    </div>
+</form>

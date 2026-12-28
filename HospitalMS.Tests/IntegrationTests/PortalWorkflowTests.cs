@@ -3,52 +3,13 @@ using System.Text.RegularExpressions;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
 using HospitalMS.Data.Persistence.Entities;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using ApiAuthController = HospitalMS.API.Controllers.AuthController;
-using WebAuthController = HospitalMS.Web.Controllers.AuthController;
 
 namespace HospitalMS.Tests.IntegrationTests;
 
-/// <summary>Follows people through the real web app, API and PostgreSQL, submitting the forms the pages show.</summary>
-public sealed class PortalWorkflowTests : IAsyncLifetime
+/// <summary>Follows patients and the front desk through the portal, submitting the forms the pages show.</summary>
+public sealed class PortalWorkflowTests : WebWorkflow
 {
-    private const string Password = "a-long-password";
-    private const string SetupPassword = "only-the-operator-knows";
-    private static readonly string PasswordHash = new PasswordHasher().HashPassword(Password);
-
-    private readonly PostgresDatabase _database = new();
-    private WebApplicationFactory<ApiAuthController> _api = null!;
-    private WebApplicationFactory<WebAuthController> _web = null!;
-
-    public async Task InitializeAsync()
-    {
-        await _database.InitializeAsync();
-        _api = new WebApplicationFactory<ApiAuthController>().WithWebHostBuilder(host =>
-        {
-            host.UseSetting("ConnectionStrings:hospitalms", _database.ConnectionString);
-            host.UseSetting(AdminSetupGate.SettingName, SetupPassword);
-        });
-        _web = new WebApplicationFactory<WebAuthController>().WithWebHostBuilder(host =>
-        {
-            host.UseEnvironment("Production");
-            host.UseSetting(JwtSecret.SettingName, "test-only-secret-of-at-least-32-characters");
-            host.UseSetting("RateLimiting:SignUpsPerMinutePerAddress", "100");
-            host.ConfigureTestServices(services => services.AddHttpClient("HospitalAPI")
-                .ConfigurePrimaryHttpMessageHandler(() => _api.Server.CreateHandler()));
-        });
-    }
-
-    public async Task DisposeAsync()
-    {
-        await _web.DisposeAsync();
-        await _api.DisposeAsync();
-        await _database.DisposeAsync();
-    }
-
     [PostgresFact]
     public async Task Patient_SignsUp_IsLinkedByTheFrontDesk_Books_Moves_AndCancels()
     {
@@ -130,7 +91,7 @@ public sealed class PortalWorkflowTests : IAsyncLifetime
             ("DoctorUserId", doctor.Id.ToString()), ("ScheduledAtUtc", Iso(DateTime.UtcNow.Date.AddDays(4))), ("DurationMinutes", "30"),
             ("Type", "General"), ("PatientId", john.Id.ToString()));
 
-        await using var context = _database.CreateContext();
+        await using var context = CreateContext();
         var appointments = await context.Appointments.AsNoTracking().ToListAsync();
         Assert.Equal(2, appointments.Count);
         Assert.Equal(theirs.Id, Assert.Single(appointments, a => a.PatientId == john.Id).Id);
@@ -182,7 +143,7 @@ public sealed class PortalWorkflowTests : IAsyncLifetime
 
         // Setup is over: the page sends visitors to the login form.
         Assert.Contains("name=\"Password\"", await Browser().OpenAsync("/auth/register"));
-        await using var context = _database.CreateContext();
+        await using var context = CreateContext();
         Assert.Equal([("boss", UserRoles.Admin), ("nurse.one", UserRoles.Nurse)],
             (await context.Users.OrderBy(u => u.Username).ToListAsync()).Select(u => (u.Username, u.Role)));
         await SignInAsync("nurse.one");
@@ -196,75 +157,14 @@ public sealed class PortalWorkflowTests : IAsyncLifetime
         Assert.Contains("Log in", await jane.OpenAsync("/portal"));
 
         jane = await SignInAsync("jane");
-        await using (var context = _database.CreateContext())
+        await using (var context = CreateContext())
             await context.Users.ExecuteUpdateAsync(u => u.SetProperty(x => x.IsActive, false));
         Assert.DoesNotContain("My Health Portal", await jane.OpenAsync("/portal"));
     }
 
-    private static string Iso(DateTime utc) => utc.ToString("yyyy-MM-ddTHH:mm:ssZ");
-
-    private async Task<T> AddAsync<T>(T entity) where T : class
-    {
-        _ = _api.Server; // starting the API creates the tables
-        await using var context = _database.CreateContext();
-        context.Add(entity);
-        await context.SaveChangesAsync();
-        return entity;
-    }
-
-    private Task<User> AddStaffAsync(string username, string role, Guid? patientId = null)
-    {
-        var user = TestFixtures.CreateUser(username: username, role: role);
-        user.PasswordHash = PasswordHash;
-        user.LinkedPatientId = patientId;
-        return AddAsync(user);
-    }
-
-    private async Task<(Patient Record, PageBrowser Browser)> AddPatientAccountAsync(string username, string firstName)
-    {
-        var record = await AddAsync(TestFixtures.CreatePatient(firstName: firstName));
-        await AddStaffAsync(username, UserRoles.Patient, record.Id);
-        return (record, await SignInAsync(username));
-    }
-
     private async Task<Appointment> SingleAppointmentAsync()
     {
-        await using var context = _database.CreateContext();
+        await using var context = CreateContext();
         return await context.Appointments.AsNoTracking().SingleAsync();
-    }
-
-    private PageBrowser Browser() => new(_web.CreateClient(
-        new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") })); // the session cookie is Secure
-
-    private async Task<PageBrowser> SignInAsync(string username)
-    {
-        var browser = Browser();
-        var page = await browser.SubmitAsync("/auth/login", "/auth/login", ("Username", username), ("Password", Password));
-        Assert.DoesNotContain("Invalid username or password", page);
-        return browser;
-    }
-
-    private sealed class PageBrowser(HttpClient client)
-    {
-        public async Task<HttpStatusCode> StatusAsync(string url) => (await client.GetAsync(url)).StatusCode;
-
-        public async Task<string> OpenAsync(string url) => await ReadAsync(await client.GetAsync(url));
-
-        /// <summary>Opens a page for its form token, posts to <paramref name="action"/> and follows the redirect.</summary>
-        public async Task<string> SubmitAsync(string page, string action, params (string Name, string Value)[] fields)
-        {
-            var token = Regex.Match(await OpenAsync(page), "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
-            Assert.NotEmpty(token);
-            var form = fields.Append(("__RequestVerificationToken", token))
-                .Select(f => new KeyValuePair<string, string>(f.Item1, f.Item2));
-            return await ReadAsync(await client.PostAsync(action, new FormUrlEncodedContent(form)));
-        }
-
-        private static async Task<string> ReadAsync(HttpResponseMessage response)
-        {
-            var body = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
-            Assert.True(response.IsSuccessStatusCode, $"{response.RequestMessage!.RequestUri}: {(int)response.StatusCode}");
-            return body;
-        }
     }
 }

@@ -36,7 +36,8 @@ public sealed record PortalAppointmentResponse(
     string Type,
     string? Reason,
     string DoctorName,
-    bool CanChange = false);
+    bool CanChange = false,
+    Guid DoctorUserId = default);
 
 /// <summary>What patients may know about a doctor when choosing one.</summary>
 public sealed record PortalDoctorResponse(Guid Id, string Name, string? Specialization);

@@ -278,7 +278,7 @@ public sealed class PortalService(
 
     private static PortalAppointmentResponse ToAppointmentResponse(Appointment a, DateTime nowUtc) => new(
         a.Id, a.ScheduledAtUtc, a.DurationMinutes, a.Status, a.Type,
-        a.Reason, PersonName.Of(a.DoctorUser), CanChange(a, nowUtc));
+        a.Reason, PersonName.Of(a.DoctorUser), CanChange(a, nowUtc), a.DoctorUserId);
 
     private static PortalEncounterResponse ToEncounterResponse(ClinicalEncounter e) => new(
         e.Id, e.StartedAtUtc, e.EndedAtUtc, e.EncounterType,

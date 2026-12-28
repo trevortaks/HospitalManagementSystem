@@ -1,5 +1,7 @@
 using System.Net;
 using HospitalMS.Business.Models;
+using HospitalMS.Business.Services;
+using HospitalMS.Common.Time;
 using HospitalMS.Web.Filters;
 using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +10,7 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("portal")]
 [RequireSession]
-public sealed class PortalController(IHttpClientFactory f) : AppController(f)
+public sealed class PortalController(IHttpClientFactory f, HospitalClock clock) : AppController(f)
 {
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
@@ -59,6 +61,25 @@ public sealed class PortalController(IHttpClientFactory f) : AppController(f)
     [HttpGet("doctors")]
     public async Task<IActionResult> Doctors(CancellationToken cancellationToken) =>
         View(await GetDoctorsAsync(Api(), cancellationToken));
+
+    /// <summary>A doctor's free times on a day, for the booking and rescheduling dialogs. The API leaves out whose the others are.</summary>
+    [HttpGet("doctors/{doctorId:guid}/times")]
+    public Task<IActionResult> FreeTimes(Guid doctorId, DateOnly date, int? duration, Guid? exceptId, CancellationToken cancellationToken) =>
+        PassOnAsync($"/api/portal/doctors/{doctorId}/times" + BuildQueryString(
+            ("date", date.ToString("yyyy-MM-dd")), ("duration", duration?.ToString()), ("exceptAppointmentId", exceptId?.ToString())), cancellationToken);
+
+    [HttpGet("doctors/{doctorId:guid}/days")]
+    public Task<IActionResult> FreeDays(Guid doctorId, DateOnly from, int? duration, Guid? exceptId, CancellationToken cancellationToken) =>
+        PassOnAsync($"/api/portal/doctors/{doctorId}/days" + BuildQueryString(
+            ("from", from.ToString("yyyy-MM-dd")), ("duration", duration?.ToString()), ("exceptAppointmentId", exceptId?.ToString()),
+            ("days", AvailabilityService.MaxDays.ToString())), cancellationToken);
+
+    [HttpGet("visits")]
+    public async Task<IActionResult> Timeline(string? type, DateOnly? from, DateOnly? to, DateTime? before, CancellationToken cancellationToken)
+    {
+        var timeline = await GetLinkedAsync<PatientTimeline>(Api(), $"/api/portal/timeline{TimelineQuery(clock, type, from, to, before)}", cancellationToken);
+        return timeline is null ? RedirectToAction(nameof(Link)) : View(new TimelinePage(timeline, null, null, type, from, to));
+    }
 
     [HttpGet("appointments")]
     public async Task<IActionResult> Appointments(Guid? doctorId, CancellationToken cancellationToken) =>

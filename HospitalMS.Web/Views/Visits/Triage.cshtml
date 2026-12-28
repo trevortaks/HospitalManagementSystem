@@ -1,0 +1,46 @@
+@model BoardPage
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = "Triage";
+    ViewData["ActivePage"] = "Triage";
+    var board = Model.Board;
+    var counts = new (string Label, int Count)[]
+    {
+        ("Awaiting triage", board.Count(AppointmentStatus.CheckedIn)), ("In triage", board.Count(AppointmentStatus.InTriage)),
+        ("Waiting for doctor", board.Count(AppointmentStatus.WaitingForDoctor)),
+        ("Still expected", board.Count(AppointmentStatus.Scheduled, AppointmentStatus.Confirmed))
+    };
+}
+
+<div class="page-header" data-refresh="60">
+    <div>
+        <div class="section-label">Nursing</div>
+        <h1 class="page-header-title">Triage</h1>
+        <div class="page-header-subtitle">Today, @board.Date.ToString("dddd d MMMM yyyy") · Times in @Clock.ZoneName</div>
+    </div>
+</div>
+
+<dl class="count-row">
+    @foreach (var c in counts) { <div><dt>@c.Label</dt><dd>@c.Count</dd></div> }
+</dl>
+
+<partial name="_BoardFilter" model="Model" />
+
+<section class="dash-card mb-4">
+    <div class="dash-card-header"><h2 class="dash-card-title">In triage</h2></div>
+    <partial name="_VisitTable" model="@(new VisitTable(Model.In(AppointmentStatus.InTriage), "Nobody is in triage.", ShowVitals: true))" />
+</section>
+<section class="dash-card mb-4">
+    <div class="dash-card-header"><h2 class="dash-card-title">Awaiting triage</h2></div>
+    <partial name="_VisitTable" model="@(new VisitTable(Model.In(AppointmentStatus.CheckedIn), "Nobody is waiting for triage.", ShowVitals: true))" />
+</section>
+<section class="dash-card">
+    <div class="dash-card-header"><h2 class="dash-card-title">With the doctor next</h2></div>
+    <partial name="_VisitTable" model="@(new VisitTable(Model.In(AppointmentStatus.WaitingForDoctor, AppointmentStatus.InProgress), "Nobody is waiting for a doctor.", ShowVitals: true))" />
+</section>
+
+<partial name="_VisitDialogs" />
+
+@section Scripts {
+    <script src="~/js/pages/vitals-modal.js" asp-append-version="true"></script>
+}

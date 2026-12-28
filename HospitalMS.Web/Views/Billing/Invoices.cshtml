@@ -92,7 +92,7 @@
                             </td>
                             <td>@(inv.DueDate?.ToString("MMM d, yyyy") ?? "—")</td>
                             <td><span class="appt-status-badge @StatusClass(inv.Status)">@inv.Status</span></td>
-                            <td>@inv.CreatedAtUtc.ToString("MMM d, yyyy")</td>
+                            <td>@Clock.ToLocal(inv.CreatedAtUtc).ToString("MMM d, yyyy")</td>
                             <td class="col-actions">
                                 <a asp-action="InvoiceDetail" asp-route-id="@inv.Id" class="pf-back-btn" style="font-size:.8rem;padding:.3rem .7rem">View</a>
                             </td>

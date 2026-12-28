@@ -57,6 +57,7 @@ public sealed class LabService(HospitalDbContext dbContext) : ILabService
             .AsNoTracking()
             .Include(o => o.Patient)
             .Include(o => o.OrderedByUser)
+            .Include(o => o.ReviewedByUser)
             .Include(o => o.Panel)
             .Include(o => o.Results).ThenInclude(r => r.RecordedByUser)
             .AsQueryable();
@@ -154,6 +155,7 @@ public sealed class LabService(HospitalDbContext dbContext) : ILabService
             .AsNoTracking()
             .Include(o => o.Patient)
             .Include(o => o.OrderedByUser)
+            .Include(o => o.ReviewedByUser)
             .Include(o => o.Panel)
             .Include(o => o.Results).ThenInclude(r => r.RecordedByUser)
             .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
@@ -170,5 +172,8 @@ public sealed class LabService(HospitalDbContext dbContext) : ILabService
         o.OrderedAtUtc, o.CollectedAtUtc, o.ResultedAtUtc, o.Notes,
         o.Results.Select(r => new LabResultResponse(
             r.Id, r.OrderId, r.AnalyteName, r.Value, r.Unit, r.ReferenceRange,
-            r.Flag, r.RecordedByUser.Username, r.RecordedAtUtc)).ToArray());
+            r.Flag, r.RecordedByUser.Username, r.RecordedAtUtc)).ToArray(),
+        // Results that came in after the review have not been seen yet.
+        o.ReviewedAtUtc >= o.ResultedAtUtc ? o.ReviewedAtUtc : null,
+        o.ReviewedAtUtc >= o.ResultedAtUtc && o.ReviewedByUser is not null ? PersonName.Of(o.ReviewedByUser) : null);
 }

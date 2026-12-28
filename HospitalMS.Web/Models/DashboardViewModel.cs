@@ -17,17 +17,9 @@ public sealed class DashboardViewModel
 public sealed class DoctorDashboardViewModel
 {
     public StaffMember Doctor { get; init; } = null!;
-    public IReadOnlyList<AppointmentResponse> TodayAppointments { get; init; } = [];
+    public required VisitBoard Today { get; init; }
     public IReadOnlyList<EncounterResponse> OpenEncounters { get; init; } = [];
     public int TotalPatientsSeen { get; init; }
-    public int CompletedToday { get; init; }
-}
-
-public sealed class NurseDashboardViewModel
-{
-    public IReadOnlyList<AppointmentResponse> TriageQueue { get; init; } = [];
-    public int VitalsRecordedToday { get; init; }
-    public int PendingTriage { get; init; }
 }
 
 public sealed class PatientDashboardViewModel

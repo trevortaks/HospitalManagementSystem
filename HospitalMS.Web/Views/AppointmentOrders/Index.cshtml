@@ -1,8 +1,9 @@
 @model AppointmentOrdersViewModel
+@using HospitalMS.Business.Models
 @using HospitalMS.Data.Persistence.Entities
 @{
     ViewData["Title"] = "Consultation";
-    ViewData["ActivePage"] = "Appointments";
+    ViewData["ActivePage"] = "DoctorQueue";
     var a = Model.Appointment;
     var canOrder = a.Status is not (AppointmentStatus.Cancelled or AppointmentStatus.NoShow);
     var isEmpty = Model.LabOrders.Count + Model.ImagingRequests.Count + Model.Prescriptions.Count == 0;
@@ -38,20 +39,26 @@
         </div>
         <h1 class="page-header-title">@a.PatientName</h1>
         <div class="page-header-subtitle">
-            @a.PatientMrn · @a.ScheduledAtUtc.ToString("MMM d, yyyy h:mm tt") UTC · @a.DoctorName
+            @a.PatientMrn · @Clock.ToLocal(a.ScheduledAtUtc).ToString("ddd d MMM yyyy, HH:mm") (@Clock.ZoneName) · @a.DoctorName
         </div>
     </div>
-    @if (Model.Encounter is not null)
-    {
-        <a asp-controller="Encounters" asp-action="Detail" asp-route-id="@Model.Encounter.Id" class="pf-back-btn">Diagnoses &amp; Full Encounter</a>
-    }
-    else if (a.Status is AppointmentStatus.Scheduled or AppointmentStatus.Confirmed or AppointmentStatus.InProgress)
-    {
-        <form asp-controller="Appointments" asp-action="SetStatus" asp-route-id="@a.Id" method="post">
-            <input type="hidden" name="status" value="@AppointmentStatus.InProgress" />
-            <button type="submit" class="btn-primary-dash">Start Consultation</button>
-        </form>
-    }
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <partial name="_StatusBadge" model="a.Status" />
+        <a asp-controller="Patients" asp-action="Timeline" asp-route-id="@a.PatientId" class="pf-back-btn">Patient timeline</a>
+        @if (Model.Encounter is not null)
+        {
+            <a asp-controller="Encounters" asp-action="Detail" asp-route-id="@Model.Encounter.Id" class="pf-back-btn">Diagnoses &amp; Full Encounter</a>
+        }
+        <a asp-controller="Appointments" asp-action="Create" asp-route-followUpOf="@a.Id" class="pf-back-btn">Book a follow-up</a>
+        @foreach (var step in VisitActions.For(a.Status, Context.Session.GetString("role")).Where(x => x.Target is AppointmentStatus.InProgress or AppointmentStatus.Completed && !x.NeedsReason))
+        {
+            <form asp-controller="Appointments" asp-action="SetStatus" asp-route-id="@a.Id" method="post" data-order-form>
+                <input type="hidden" name="status" value="@step.Target" />
+                <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+                <button type="submit" class="btn-primary-dash" data-confirm="@step.Confirm">@(step.Target == AppointmentStatus.Completed ? "Complete visit" : step.Label)</button>
+            </form>
+        }
+    </div>
 </div>
 
 @if (!string.IsNullOrWhiteSpace(Model.Patient?.Allergies))
@@ -60,7 +67,9 @@
 }
 @if (a.PreConsultVitals is not null)
 {
-    <div class="mb-4"><partial name="_VitalsBadges" model="a" /></div>
+    <div class="mb-4"><partial name="_VitalsBadges" model="new VitalsView(a.PreConsultVitals, a.PatientDateOfBirth)" />
+        @if (!string.IsNullOrWhiteSpace(a.PreConsultVitals.Notes)) { <div class="small mt-2"><strong>Nurse:</strong> @a.PreConsultVitals.Notes</div> }
+    </div>
 }
 
 @if (canOrder && Model.Encounter is { } e)
@@ -80,7 +89,7 @@
                 }
             </div>
             <button type="submit" class="btn-primary-dash">Save Notes</button>
-            <span class="text-muted small ms-2">Unsaved notes are also saved when you place an order.</span>
+            <span class="text-muted small ms-2">Unsaved notes are also saved when you place an order or complete the visit.</span>
         </div>
     </form>
 }
@@ -209,16 +218,23 @@ else
     {
         <div class="table-responsive">
             <table class="dash-table">
-                <thead><tr><th>Type</th><th>Order</th><th>Details</th><th>Ordered by</th><th>Status</th></tr></thead>
+                <thead><tr><th>Type</th><th>Order</th><th>Details</th><th>Ordered by</th><th>Status</th><th>Review</th></tr></thead>
                 <tbody>
                     @foreach (var o in Model.LabOrders)
                     {
                         <tr>
                             <td>Lab</td>
                             <td><a asp-controller="Lab" asp-action="OrderDetail" asp-route-id="@o.Id" class="fw-semibold">@o.PanelName</a></td>
-                            <td>@o.Priority</td>
+                            <td>
+                                @o.Priority
+                                @foreach (var r in o.Results)
+                                {
+                                    <div class="small @(r.Flag == LabResultFlag.Normal ? "" : "text-danger fw-semibold")">@r.AnalyteName: @r.Value @r.Unit@(r.Flag == LabResultFlag.Normal ? "" : $" ({r.Flag})")</div>
+                                }
+                            </td>
                             <td>@o.OrderedByName</td>
                             <td><span class="pt-mrn-badge">@o.Status</span></td>
+                            <td><partial name="_ReviewCell" model="new ResultReview(ResultKind.Lab, o.Id, o.Status == LabOrderStatus.Resulted, o.ReviewedAtUtc, o.ReviewedByName)" /></td>
                         </tr>
                     }
                     @foreach (var r in Model.ImagingRequests)
@@ -226,9 +242,10 @@ else
                         <tr>
                             <td>Imaging</td>
                             <td><a asp-controller="Imaging" asp-action="RequestDetail" asp-route-id="@r.Id" class="fw-semibold">@r.Modality @r.BodyPart</a></td>
-                            <td>@r.Priority</td>
+                            <td>@r.Priority@if (r.Report is not null) { <div class="small">@(r.Report.Impression ?? r.Report.ReportText)</div> }</td>
                             <td>@r.RequestedByName</td>
                             <td><span class="pt-mrn-badge">@r.Status</span></td>
+                            <td><partial name="_ReviewCell" model="new ResultReview(ResultKind.Imaging, r.Id, r.Report is not null, r.ReviewedAtUtc, r.ReviewedByName)" /></td>
                         </tr>
                     }
                     @foreach (var p in Model.Prescriptions)
@@ -239,6 +256,7 @@ else
                             <td>@p.Dose, @p.Frequency@(p.DurationDays is null ? "" : $", {p.DurationDays} days")</td>
                             <td>@p.PrescribedByName</td>
                             <td><span class="pt-mrn-badge">@p.Status</span></td>
+                            <td class="text-muted">—</td>
                         </tr>
                     }
                 </tbody>

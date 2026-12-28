@@ -118,7 +118,19 @@ public sealed class HRController(IHttpClientFactory f) : AppController(f)
     public async Task<IActionResult> ReviewLeave(Guid id, [FromForm] ReviewLeaveRequestRequest request, CancellationToken ct)
     {
         var client = Api();
-        await client.PostAsJsonAsync($"/api/hr/leave-requests/{id}/review", request, ct);
+        using var response = await client.PostAsJsonAsync($"/api/hr/leave-requests/{id}/review", request, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            TempData["Error"] = await ApiErrorAsync(response, "The leave request could not be reviewed.", ct);
+            return RedirectToAction(nameof(Leave));
+        }
+        var leave = (await response.Content.ReadFromJsonAsync<LeaveRequestResponse>(ct))!;
+        TempData["SuccessMessage"] = (request.Approved ? "Leave approved." : "Leave rejected.") + (leave.AffectedAppointments switch
+        {
+            0 => "",
+            1 => " 1 booked appointment falls in this time. It stays booked; reception can reschedule it under Doctor Schedules.",
+            var n => $" {n} booked appointments fall in this time. They stay booked; reception can reschedule them under Doctor Schedules."
+        });
         return RedirectToAction(nameof(Leave));
     }
 

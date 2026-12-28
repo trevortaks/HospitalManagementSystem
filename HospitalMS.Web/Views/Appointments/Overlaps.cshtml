@@ -1,0 +1,90 @@
+@model HospitalMS.Business.Services.AppointmentOverlapReport
+@{
+    ViewData["Title"] = "Overlap Report";
+    ViewData["ActivePage"] = "Appointments";
+}
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-action="Index" class="pf-breadcrumb-link">Appointments</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="pf-breadcrumb-current">Overlap report</span>
+        </div>
+        <h1 class="page-header-title">Overlap Report</h1>
+        <div class="page-header-subtitle">Appointments that use the same doctor or patient at the same time. Nothing here is changed for you.</div>
+    </div>
+</div>
+
+@if (!Model.Supported)
+{
+    <div class="alert alert-info">This report needs PostgreSQL.</div>
+}
+else
+{
+    <div class="alert @(Model.ConstraintActive ? "alert-success" : Model.Ready ? "alert-info" : "alert-warning")">
+        @if (Model.ConstraintActive)
+        {
+            <text><strong>The database protection is on.</strong> PostgreSQL itself refuses overlapping appointments.</text>
+        }
+        else if (Model.Ready)
+        {
+            <text><strong>Ready.</strong> No upcoming appointment is in the way, so the database protection can be turned on. DEPLOYMENT.md says how.</text>
+        }
+        else
+        {
+            <text><strong>Not ready.</strong> Reschedule or cancel the upcoming appointments below before you turn on the database protection.</text>
+        }
+        @if (!Model.ConstraintActive && !Model.ExtensionAvailable) { <div>The PostgreSQL extension btree_gist is not available on this server.</div> }
+    </div>
+
+    <div class="dash-card mb-4">
+        <div class="dash-card-header"><h2 class="dash-card-title">Overlaps: @Model.UpcomingOverlaps upcoming, @Model.PastOverlaps past</h2></div>
+        @if (Model.Overlaps.Count == 0)
+        {
+            <div class="dash-card-note">No overlapping appointments.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="dash-table">
+                    <thead><tr><th>Shared</th><th>Doctor</th><th>Patient</th><th>First</th><th>Second</th></tr></thead>
+                    <tbody>
+                        @foreach (var o in Model.Overlaps)
+                        {
+                            <tr>
+                                <td>@o.SharedBy@if (!o.IsUpcoming) { <span class="patient-mrn"> (past)</span> }</td>
+                                <td>@o.DoctorName</td>
+                                <td>@o.PatientName</td>
+                                <td><a asp-action="Details" asp-route-id="@o.FirstId">@Clock.ToLocal(o.FirstStartUtc).ToString("d MMM yyyy HH:mm")</a>, @o.FirstMinutes min</td>
+                                <td><a asp-action="Details" asp-route-id="@o.SecondId">@Clock.ToLocal(o.SecondStartUtc).ToString("d MMM yyyy HH:mm")</a>, @o.SecondMinutes min</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    @if (Model.InvalidDurations.Count > 0)
+    {
+        <div class="dash-card">
+            <div class="dash-card-header"><h2 class="dash-card-title">Unusual lengths: @Model.UpcomingInvalidDurations upcoming, @Model.PastInvalidDurations past</h2></div>
+            <div class="table-responsive">
+                <table class="dash-table">
+                    <thead><tr><th>Start</th><th>Minutes</th><th>Status</th></tr></thead>
+                    <tbody>
+                        @foreach (var d in Model.InvalidDurations)
+                        {
+                            <tr>
+                                <td><a asp-action="Details" asp-route-id="@d.Id">@Clock.ToLocal(d.ScheduledAtUtc).ToString("d MMM yyyy HH:mm")</a></td>
+                                <td>@d.DurationMinutes</td>
+                                <td><partial name="_StatusBadge" model="d.Status" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}

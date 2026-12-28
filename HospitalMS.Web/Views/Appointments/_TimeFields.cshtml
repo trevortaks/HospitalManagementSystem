@@ -1,15 +1,26 @@
 @model AppointmentForm
-
-<div class="pf-grid-2 mb-4" data-time-range>
-    <div class="pf-field">
-        <label asp-for="StartsAtUtc" class="pf-label">Start (UTC) <span class="pf-required">*</span></label>
-        <input asp-for="StartsAtUtc" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="pf-input" data-range-start />
-        <span asp-validation-for="StartsAtUtc" class="pf-error"></span>
+@* Start and end in hospital time, and the doctor's free times to choose from (js/pages/appointment-form.js). *@
+<div class="mb-4" data-time-range data-except="@ViewData["AppointmentId"]">
+    <div class="pf-grid-2">
+        <div class="pf-field">
+            <label asp-for="StartsAt" class="pf-label">Start (@Clock.ZoneName) <span class="pf-required">*</span></label>
+            <input asp-for="StartsAt" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="pf-input" data-range-start />
+            <span asp-validation-for="StartsAt" class="pf-error"></span>
+        </div>
+        <div class="pf-field">
+            <label asp-for="EndsAt" class="pf-label">End (@Clock.ZoneName) <span class="pf-required">*</span></label>
+            <input asp-for="EndsAt" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="pf-input" data-range-end />
+            <span asp-validation-for="EndsAt" class="pf-error"></span>
+        </div>
     </div>
-    <div class="pf-field">
-        <label asp-for="EndsAtUtc" class="pf-label">End (UTC) <span class="pf-required">*</span></label>
-        <input asp-for="EndsAtUtc" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="pf-input" data-range-end />
-        <span asp-validation-for="EndsAtUtc" class="pf-error"></span>
+    <div class="slot-panel">
+        <div class="slot-panel-head">
+            <button type="button" class="slot-nav" data-day="-1" aria-label="Day before">‹</button>
+            <span class="fw-semibold" data-slot-date></span>
+            <button type="button" class="slot-nav" data-day="1" aria-label="Next day">›</button>
+            <span class="pf-hint m-0" data-range-hint aria-live="polite"></span>
+        </div>
+        <div class="slot-times" data-slot-times role="group" aria-label="Free times"></div>
+        <div class="pf-hint" data-slot-status role="status"></div>
     </div>
-    <div class="pf-hint pf-range-hint" data-range-hint aria-live="polite"></div>
 </div>

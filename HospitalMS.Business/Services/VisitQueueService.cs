@@ -30,6 +30,8 @@ public sealed class VisitQueueService(HospitalDbContext dbContext, HospitalClock
         if (doctorUserId is { } doctorId) ofTheDay = ofTheDay.Where(a => a.DoctorUserId == doctorId);
         var counts = await ofTheDay.GroupBy(a => a.Status).Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
+        var arrived = await ofTheDay.CountAsync(a => a.ArrivedAtUtc != null, cancellationToken);
+        var walkIns = await ofTheDay.CountAsync(a => a.IsWalkIn, cancellationToken);
 
         var query = ofTheDay;
         if (statuses.Count > 0) query = query.Where(a => statuses.Contains(a.Status));
@@ -68,7 +70,7 @@ public sealed class VisitQueueService(HospitalDbContext dbContext, HospitalClock
                         && r.Status == ImagingRequestStatus.Reported && r.ReviewedAtUtc == null)))
             .ToListAsync(cancellationToken);
 
-        return new VisitBoard(day, counts, visits);
+        return new VisitBoard(day, counts, arrived, walkIns, visits);
     }
 
     public async Task<IReadOnlyList<UnbilledVisit>> GetUnbilledAsync(int days, CancellationToken cancellationToken = default)

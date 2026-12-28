@@ -38,7 +38,7 @@ document.querySelectorAll('#vitalsForm, form[data-vital-ranges]').forEach(functi
     checkVitals(form);
 });
 
-// Pre-consult dialog (Dashboard/NurseIndex, Appointments/Index): fill it from the clicked appointment.
+// Pre-consult dialog (Shared/_VisitDialogs): fill it from the clicked appointment.
 document.getElementById('vitalsModal')?.addEventListener('show.bs.modal', function (e) {
     var btn = e.relatedTarget;
     var apptId   = btn.dataset.apptId;
@@ -46,8 +46,6 @@ document.getElementById('vitalsModal')?.addEventListener('show.bs.modal', functi
 
     document.getElementById('vitalsPatientName').textContent = name;
     document.getElementById('vitalsForm').action = '/appointments/' + apptId + '/vitals';
-    // Without data-return-url the page's own default stays in place.
-    if (btn.dataset.returnUrl) document.querySelector('#vitalsForm input[name="returnUrl"]').value = btn.dataset.returnUrl;
 
     document.getElementById('fHeight').value  = btn.dataset.existingHeight  || '';
     document.getElementById('fWeight').value  = btn.dataset.existingWeight  || '';

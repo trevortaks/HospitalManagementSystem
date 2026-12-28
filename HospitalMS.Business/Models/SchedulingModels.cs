@@ -17,8 +17,12 @@ public sealed record AvailableDaySummary(DateOnly Date, int FreeTimes);
 /// <summary>A stretch of a day in which a doctor cannot be booked, for the staff calendar.</summary>
 public sealed record UnavailablePeriod(DateTime StartUtc, DateTime EndUtc, string Label);
 
+public sealed record WorkingTime(DateTime StartUtc, DateTime EndUtc);
+
+/// <param name="Work">When the doctor works, without breaks and time off; the whole day when no hours are set.</param>
 public sealed record DoctorDayResponse(
-    DateOnly Date, bool HasHours, IReadOnlyList<UnavailablePeriod> Unavailable, IReadOnlyList<AvailableTime> FreeTimes);
+    DateOnly Date, bool HasHours, IReadOnlyList<UnavailablePeriod> Unavailable, IReadOnlyList<AvailableTime> FreeTimes,
+    IReadOnlyList<WorkingTime> Work);
 
 /// <param name="Start">Hospital time.</param>
 /// <param name="End">Hospital time; 00:00 is the end of the day.</param>

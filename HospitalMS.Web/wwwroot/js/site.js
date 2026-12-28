@@ -1,4 +1,4 @@
-﻿// Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
+// Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
 // for details on configuring this project to bundle and minify static web assets.
 
 // Write your JavaScript code.
@@ -38,20 +38,35 @@ document.querySelectorAll('[data-copy]').forEach(btn => btn.addEventListener('cl
     }
 }));
 
-// <time datetime="…Z" data-local> — shows a stored UTC time in the reader's own time zone.
+// <time datetime="…Z" data-local data-shown="…"> — hospital time; someone in another time zone also gets their own.
 document.querySelectorAll('time[data-local]').forEach(el => {
-    el.textContent = new Date(el.dateTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    const date = new Date(el.dateTime);
+    if (new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16) === el.dataset.shown) return;
+    const own = document.createElement('span');
+    own.className = 'own-time';
+    own.textContent = `${date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} your time`;
+    el.append(own);
 });
 
-// <div data-utc-input> — a datetime-local input in the reader's time and the hidden UTC value that is submitted.
-document.querySelectorAll('[data-utc-input]').forEach(el => {
-    const local = el.querySelector('input[type="datetime-local"]');
-    const utc = el.querySelector('input[type="hidden"]');
-    const toLocal = date => new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    local.min = toLocal(new Date());
-    if (utc.value) local.value = toLocal(new Date(utc.value));
-    local.addEventListener('input', () => { utc.value = local.value && new Date(local.value).toISOString(); });
-});
+// <div class="modal" data-fill> — the button that opens it fills it: data-action goes to the form,
+// data-<name> into the elements with data-from="<name>".
+document.querySelectorAll('.modal[data-fill]').forEach(modal => modal.addEventListener('show.bs.modal', e => {
+    const data = e.relatedTarget.dataset;
+    modal.querySelector('form').action = data.action;
+    modal.querySelectorAll('[data-from]').forEach(el => { el['value' in el ? 'value' : 'textContent'] = data[el.dataset.from] ?? ''; });
+}));
+
+// <div class="modal" data-open="true"> — opens with the page.
+document.querySelectorAll('.modal[data-open]').forEach(modal => bootstrap.Modal.getOrCreateInstance(modal).show());
+
+// <div data-refresh="60"> — a board that other people change: loads it again every so many seconds,
+// unless someone is in the middle of something.
+const board = document.querySelector('[data-refresh]');
+if (board) setInterval(() => {
+    const busy = document.hidden || document.querySelector('.modal.show, .dropdown-menu.show')
+        || document.activeElement?.matches('input, select, textarea');
+    if (!busy) location.reload();
+}, Number(board.dataset.refresh) * 1000);
 
 // <form data-busy="Saving…"> — shows that text on the button while sending, and does not send twice.
 // Listens on the document, so that a form's own checks can stop the submit first.

@@ -1,105 +1,74 @@
-@model IReadOnlyList<HospitalMS.Business.Models.AppointmentResponse>
-@using HospitalMS.Business
+@model AppointmentListViewModel
+@using HospitalMS.Business.Services
 @using HospitalMS.Data.Persistence.Entities
 @{
     ViewData["Title"] = "Appointments";
     ViewData["ActivePage"] = "Appointments";
+    var f = Model.Filter;
+    var result = Model.Page;
+    var filtered = f != new AppointmentFilter();
 
-    string StatusClass(string s) => s switch {
-        AppointmentStatus.Completed  => "appt-badge--completed",
-        AppointmentStatus.Confirmed  => "appt-badge--confirmed",
-        AppointmentStatus.InProgress => "appt-badge--inprogress",
-        AppointmentStatus.Cancelled  => "appt-badge--cancelled",
-        AppointmentStatus.NoShow     => "appt-badge--noshow",
-        _                             => "appt-badge--scheduled"
-    };
-
-    var statusFilter = ViewBag.StatusFilter as string;
-
-    // Mirrors the API: only admins and doctors may change appointment status.
-    var sessionRole = Context.Session.GetString("role") ?? "";
-    var canSetStatus = sessionRole is "Admin" or "Doctor";
-    var returnUrl = Context.Request.Path + Context.Request.QueryString;
-
-    // Status transitions offered from each state: (target, label).
-    (string Target, string Label)[] NextStatuses(string current) => current switch
+    string? PageUrl(int number) => Url.Action("Index", new
     {
-        AppointmentStatus.Scheduled  => [(AppointmentStatus.InProgress, "Start Consultation"), (AppointmentStatus.Confirmed, "Confirm"),
-                                         (AppointmentStatus.Completed, "Mark Completed"), (AppointmentStatus.NoShow, "Mark No-Show")],
-        AppointmentStatus.Confirmed  => [(AppointmentStatus.InProgress, "Start Consultation"), (AppointmentStatus.Completed, "Mark Completed"),
-                                         (AppointmentStatus.NoShow, "Mark No-Show")],
-        AppointmentStatus.InProgress => [(AppointmentStatus.InProgress, "Open Consultation"), (AppointmentStatus.Completed, "Mark Completed")],
-        AppointmentStatus.NoShow     => [(AppointmentStatus.Scheduled, "Revert to Scheduled")],
-        _                            => []
-    };
+        f.PatientId, f.DoctorUserId, f.Status, From = f.From?.ToString("yyyy-MM-dd"), To = f.To?.ToString("yyyy-MM-dd"), f.Text, page = number
+    });
 }
 
 <div class="page-header">
     <div>
         <div class="section-label">Clinic</div>
         <h1 class="page-header-title">Appointments</h1>
-        <div class="page-header-subtitle">Total: <strong>@Model.Count</strong></div>
+        <div class="page-header-subtitle">@result.Total appointment@(result.Total == 1 ? "" : "s")@(filtered ? " found" : "") · Times in @Clock.ZoneName</div>
     </div>
     <div class="d-flex flex-wrap gap-2">
+        <a asp-roles="Admin" asp-action="Overlaps" class="pf-back-btn">Overlap report</a>
         <a asp-roles="Doctor" asp-controller="CalendarFeed" asp-action="Index" class="pf-back-btn">Calendar sync</a>
-        <a asp-roles="Admin,Doctor,Receptionist" asp-action="Create" class="btn-primary-dash">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-            </svg>
-            New Appointment
-        </a>
+        <a asp-roles="Admin,Doctor,Receptionist" asp-action="Create" class="btn-primary-dash">+ New Appointment</a>
     </div>
 </div>
 
-<!-- Toolbar -->
-<div class="patients-toolbar">
-    <div class="patients-search-wrap">
-        <svg class="patients-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-        </svg>
-        <input type="text" id="apptSearch" class="patients-search-input" placeholder="Search by patient or doctor…" autocomplete="off" />
-        <button type="button" class="patients-search-clear d-none" id="searchClear" aria-label="Clear search">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-        </button>
+<partial name="_ViewTabs" model="@("list")" />
+
+<form method="get" class="filter-bar" role="search">
+    @if (f.PatientId is not null) { <input type="hidden" name="PatientId" value="@f.PatientId" /> }
+    <div class="filter-field filter-field--wide">
+        <label class="pf-label" for="Text">Patient</label>
+        <input id="Text" name="Text" type="search" class="pf-input" value="@f.Text" maxlength="100" placeholder="Name, MRN or phone…" />
     </div>
-    <div class="d-flex gap-2 align-items-center">
-        <select id="statusFilter" class="form-select form-select-sm" style="width:auto">
-            <option value="">All Statuses</option>
-            @foreach (var s in AppointmentStatus.All)
-            {
-                @if (statusFilter == s)
-                {
-                    <option value="@s" selected>@s</option>
-                }
-                else
-                {
-                    <option value="@s">@s</option>
-                }
-            }
+    <div class="filter-field">
+        <label class="pf-label" for="DoctorUserId">Doctor</label>
+        <select id="DoctorUserId" name="DoctorUserId" class="pf-input">
+            <option value="">All doctors</option>
+            @foreach (var d in Model.Doctors) { <option value="@d.Id" selected="@(d.Id == f.DoctorUserId)">@d.Name</option> }
         </select>
     </div>
-</div>
+    <div class="filter-field">
+        <label class="pf-label" for="Status">Status</label>
+        <select id="Status" name="Status" class="pf-input">
+            <option value="">All statuses</option>
+            @foreach (var s in AppointmentStatus.All) { <option value="@s" selected="@(s == f.Status)">@AppointmentLifecycle.Label(s)</option> }
+        </select>
+    </div>
+    <div class="filter-field">
+        <label class="pf-label" for="From">From</label>
+        <input id="From" name="From" type="date" class="pf-input" value="@f.From?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="filter-field">
+        <label class="pf-label" for="To">To</label>
+        <input id="To" name="To" type="date" class="pf-input" value="@f.To?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="filter-actions">
+        <button type="submit" class="btn-primary-dash">Filter</button>
+        @if (filtered) { <a asp-action="Index" class="pf-btn-cancel">Clear</a> }
+    </div>
+</form>
 
 <div class="dash-card">
-    @if (!Model.Any())
+    @if (result.Items.Count == 0)
     {
         <div class="patients-empty">
-            <div class="patients-empty-icon">
-                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/>
-                    <line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
-                </svg>
-            </div>
-            <h3 class="patients-empty-title">No appointments yet</h3>
-            <p class="patients-empty-text">Book the first appointment to get started.</p>
-            <a asp-roles="Admin,Doctor,Receptionist" asp-action="Create" class="btn-primary-dash">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-                </svg>
-                New Appointment
-            </a>
+            <h3 class="patients-empty-title">@(filtered ? "No appointments match" : "No appointments yet")</h3>
+            <p class="patients-empty-text">@(filtered ? "Change or clear the filters." : "Book the first appointment to get started.")</p>
         </div>
     }
     else
@@ -108,270 +77,54 @@
             <table class="patients-table" id="apptTable">
                 <thead>
                     <tr>
-                        <th>Patient</th>
-                        <th>Doctor</th>
-                        <th>Date &amp; Time</th>
-                        <th>Duration</th>
-                        <th>Type</th>
-                        <th>Pre-Consult Vitals</th>
-                        <th>Status</th>
-                        <th class="col-actions"></th>
+                        <th>Patient</th><th>Doctor</th><th>Date &amp; Time</th><th>Duration</th><th>Type</th>
+                        <th>Pre-Consult Vitals</th><th>Status</th><th class="col-actions"><span class="visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
-                <tbody id="apptBody">
-                    @foreach (var a in Model)
+                <tbody>
+                    @foreach (var a in result.Items)
                     {
-                        var initials = a.PatientName.Split(' ') is { Length: >= 2 } p
-                            ? $"{p[0][0]}{p[1][0]}".ToUpper()
-                            : a.PatientName[..Math.Min(2, a.PatientName.Length)].ToUpper();
-                        var color = ViewHelpers.AvatarColor(a.PatientName);
-                        <tr class="patient-row appt-row"
-                            data-patient="@a.PatientName.ToLower()"
-                            data-doctor="@a.DoctorName.ToLower()"
-                            data-status="@a.Status.ToLower()">
+                        <tr>
                             <td>
-                                <div class="pt-name-cell">
-                                    <div class="pt-avatar" style="background:@color">@initials</div>
-                                    <div>
-                                        <div class="pt-fullname">@a.PatientName</div>
-                                        <div class="pt-mrn-sub">@a.PatientMrn</div>
-                                    </div>
-                                </div>
+                                <a asp-action="Details" asp-route-id="@a.Id" class="pt-fullname">@a.PatientName</a>
+                                <div class="pt-mrn-sub">@a.PatientMrn</div>
                             </td>
+                            <td>@a.DoctorName</td>
                             <td>
-                                <div class="pt-fullname">@a.DoctorName</div>
-                            </td>
-                            <td>
-                                <div class="pt-fullname">@a.ScheduledAtUtc.ToString("MMM d, yyyy")</div>
-                                <div class="pt-mrn-sub">@a.ScheduledAtUtc.ToString("h:mm tt") – @a.EndsAtUtc.ToString("h:mm tt") UTC</div>
+                                <div class="pt-fullname">@Clock.ToLocal(a.ScheduledAtUtc).ToString("ddd d MMM yyyy")</div>
+                                <div class="pt-mrn-sub">@Clock.ToLocal(a.ScheduledAtUtc).ToString("HH:mm") – @Clock.ToLocal(a.EndsAtUtc).ToString("HH:mm")</div>
                             </td>
                             <td>@a.DurationMinutes min</td>
                             <td><span class="pt-mrn-badge">@a.Type</span></td>
                             <td>
                                 @if (a.PreConsultVitals is not null)
                                 {
-                                    <partial name="_VitalsBadges" model="a" />
+                                    <partial name="_VitalsBadges" model="new VitalsView(a.PreConsultVitals, a.PatientDateOfBirth)" />
                                 }
                                 else
                                 {
                                     <span class="text-muted small">—</span>
                                 }
                             </td>
-                            <td><span class="appt-status-badge @StatusClass(a.Status)">@a.Status</span></td>
-                            <td class="col-actions">
-                                <div class="dropdown">
-                                    <button class="pt-actions-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                                            <circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>
-                                        </svg>
-                                    </button>
-                                    <ul class="dropdown-menu dropdown-menu-end pt-dropdown shadow-sm">
-                                        <li asp-roles="Admin,Doctor,Receptionist">
-                                            <a class="dropdown-item pt-dropdown-item" asp-action="Edit" asp-route-id="@a.Id">
-                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                                                </svg>
-                                                Edit
-                                            </a>
-                                        </li>
-                                        <li asp-roles="Admin,Nurse,Doctor">
-                                            <button type="button" class="dropdown-item pt-dropdown-item"
-                                                    data-bs-toggle="modal" data-bs-target="#vitalsModal"
-                                                    data-appt-id="@a.Id"
-                                                    data-patient-name="@a.PatientName"
-                                                    data-vital-ranges="@VitalRanges.For(a.PatientDateOfBirth, DateTime.UtcNow).ToJson()"
-                                                    data-return-url="/appointments"
-                                                    data-existing-height="@a.PreConsultVitals?.HeightCm"
-                                                    data-existing-weight="@a.PreConsultVitals?.WeightKg"
-                                                    data-existing-temp="@a.PreConsultVitals?.TemperatureCelsius"
-                                                    data-existing-sbp="@a.PreConsultVitals?.BloodPressureSystolic"
-                                                    data-existing-dbp="@a.PreConsultVitals?.BloodPressureDiastolic"
-                                                    data-existing-hr="@a.PreConsultVitals?.HeartRateBpm"
-                                                    data-existing-rr="@a.PreConsultVitals?.RespiratoryRate"
-                                                    data-existing-spo2="@a.PreConsultVitals?.OxygenSaturationPct"
-                                                    data-existing-notes="@a.PreConsultVitals?.Notes">
-                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                    <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
-                                                </svg>
-                                                @(a.PreConsultVitals is not null ? "Update Vitals" : "Record Vitals")
-                                            </button>
-                                        </li>
-                                        @if (a.Status == AppointmentStatus.Completed)
-                                        {
-                                            <li asp-roles="Admin,Doctor">
-                                                <a class="dropdown-item pt-dropdown-item"
-                                                   asp-controller="AppointmentOrders" asp-action="Index" asp-route-id="@a.Id">
-                                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
-                                                        <line x1="12" y1="12" x2="12" y2="18"/><line x1="9" y1="15" x2="15" y2="15"/>
-                                                    </svg>
-                                                    Labs, Imaging &amp; Prescriptions
-                                                </a>
-                                            </li>
-                                        }
-                                        <li asp-roles="Admin,Doctor,Nurse">
-                                            <a class="dropdown-item pt-dropdown-item"
-                                               asp-controller="Encounters" asp-action="Create"
-                                               asp-route-patientId="@a.PatientId" asp-route-appointmentId="@a.Id">
-                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                    <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
-                                                </svg>
-                                                Open Encounter
-                                            </a>
-                                        </li>
-                                        @if (a.Status is AppointmentStatus.Scheduled or AppointmentStatus.Confirmed)
-                                        {
-                                            <li><hr class="dropdown-divider my-1"></li>
-                                            <li><h6 class="dropdown-header">Add to calendar</h6></li>
-                                            <li><a class="dropdown-item pt-dropdown-item" href="@AppointmentCalendar.GoogleUrl(a)" target="_blank" rel="noopener noreferrer">Google Calendar</a></li>
-                                            <li><a class="dropdown-item pt-dropdown-item" href="@AppointmentCalendar.OutlookUrl(a)" target="_blank" rel="noopener noreferrer">Outlook</a></li>
-                                            <li><a class="dropdown-item pt-dropdown-item" asp-action="CalendarFile" asp-route-id="@a.Id">Download .ics file</a></li>
-                                        }
-                                        @if (canSetStatus && NextStatuses(a.Status).Length > 0)
-                                        {
-                                            <li><hr class="dropdown-divider my-1"></li>
-                                            foreach (var (target, label) in NextStatuses(a.Status))
-                                            {
-                                                <li>
-                                                    <form asp-action="SetStatus" asp-route-id="@a.Id" method="post" class="m-0">
-                                                        <input type="hidden" name="status" value="@target" />
-                                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
-                                                        <button type="submit" class="dropdown-item pt-dropdown-item"
-                                                                data-confirm="@(target == AppointmentStatus.Completed ? "Complete this appointment? Its encounter will be closed too, which cannot be undone." : null)">@label</button>
-                                                    </form>
-                                                </li>
-                                            }
-                                        }
-                                        @if (a.Status != AppointmentStatus.Cancelled && a.Status != AppointmentStatus.Completed)
-                                        {
-                                            <li><hr class="dropdown-divider my-1"></li>
-                                            <li asp-roles="Admin,Doctor,Receptionist">
-                                                <button type="button" class="dropdown-item pt-dropdown-item pt-dropdown-danger"
-                                                        data-cancel-appt="@a.Id" data-patient-name="@a.PatientName">
-                                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                        <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
-                                                    </svg>
-                                                    Cancel
-                                                </button>
-                                            </li>
-                                        }
-                                    </ul>
-                                </div>
-                            </td>
+                            <td><partial name="_StatusBadge" model="a.Status" /></td>
+                            <td class="col-actions"><partial name="_VisitActions" model="new VisitActionsModel(a.Id, a.PatientId, a.Status, a.PatientName, Compact: true)" /></td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
-        <div id="noResults" class="patients-no-results d-none">
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-            </svg>
-            <p>No appointments match <strong id="noResultsTerm"></strong></p>
-        </div>
-        <div class="patients-table-footer">
-            <span id="footerCount">Showing <strong>@Model.Count</strong> appointment@(Model.Count == 1 ? "" : "s")</span>
+        <div class="patients-table-footer pager">
+            <span>Page @result.Page of @result.Pages</span>
+            <span class="d-flex gap-2">
+                @if (result.Page > 1) { <a href="@PageUrl(result.Page - 1)" class="pf-back-btn" rel="prev">Previous</a> }
+                @if (result.Page < result.Pages) { <a href="@PageUrl(result.Page + 1)" class="pf-back-btn" rel="next">Next</a> }
+            </span>
         </div>
     }
 </div>
 
-<!-- Vitals modal -->
-<div class="modal fade" id="vitalsModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <form id="vitalsForm" method="post">
-            @Html.AntiForgeryToken()
-            <input type="hidden" name="returnUrl" value="/appointments" />
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title fw-semibold">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2" style="vertical-align:-3px">
-                            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
-                        </svg>
-                        Pre-Consultation Vitals — <span id="vitalsPatientName"></span>
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="row g-3">
-                        <div class="col-md-4">
-                            <label class="form-label small fw-semibold">Blood Pressure (mmHg)</label>
-                            <div class="input-group">
-                                <input name="BloodPressureSystolic" id="fSbp" type="number" class="form-control" placeholder="Systolic" min="50" max="250" />
-                                <span class="input-group-text">/</span>
-                                <input name="BloodPressureDiastolic" id="fDbp" type="number" class="form-control" placeholder="Diastolic" min="30" max="150" />
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-semibold">Temperature (°C)</label>
-                            <input name="TemperatureCelsius" id="fTemp" type="number" step="0.1" class="form-control" placeholder="e.g. 36.6" min="32" max="43" />
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-semibold">Heart Rate (bpm)</label>
-                            <input name="HeartRateBpm" id="fHr" type="number" class="form-control" placeholder="e.g. 72" min="20" max="250" />
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-semibold">Weight (kg)</label>
-                            <input name="WeightKg" id="fWeight" type="number" step="0.1" class="form-control" placeholder="e.g. 70.5" min="1" max="300" />
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-semibold">Height (cm)</label>
-                            <input name="HeightCm" id="fHeight" type="number" step="0.1" class="form-control" placeholder="e.g. 170" min="30" max="250" />
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-semibold">Respiratory Rate (breaths/min)</label>
-                            <input name="RespiratoryRate" id="fRr" type="number" class="form-control" placeholder="e.g. 16" min="4" max="60" />
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-semibold">Oxygen Saturation (%)</label>
-                            <input name="OxygenSaturationPct" id="fSpo2" type="number" step="0.1" class="form-control" placeholder="e.g. 98.5" min="50" max="100" />
-                        </div>
-                        <div class="col-md-8">
-                            <label class="form-label small fw-semibold">Nurse Notes</label>
-                            <textarea name="Notes" id="fNotes" class="form-control" rows="2"
-                                      placeholder="Any observations before the doctor sees the patient..."></textarea>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary px-4">Save Vitals</button>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
-
-<!-- Cancel confirmation modal -->
-<form id="cancelForm" method="post" style="display:none">@Html.AntiForgeryToken()</form>
-
-<div class="modal fade" id="cancelModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width:400px">
-        <div class="modal-content">
-            <div class="modal-body p-4 text-center">
-                <div class="delete-modal-icon stat-icon--orange">
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
-                    </svg>
-                </div>
-                <h5 class="mt-3 mb-1">Cancel Appointment</h5>
-                <p class="text-muted mb-3" style="font-size:.875rem">
-                    Cancel appointment for <strong id="cancelPatientName"></strong>?
-                </p>
-                <div class="mb-3 text-start">
-                    <label class="pf-label">Reason (optional)</label>
-                    <textarea id="cancelReason" class="pf-input" rows="2" placeholder="e.g. Patient request…"></textarea>
-                </div>
-                <div class="d-flex gap-2 justify-content-center">
-                    <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Keep</button>
-                    <button type="button" id="confirmCancelBtn" class="btn btn-warning px-4">Cancel Appt.</button>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+<partial name="_VisitDialogs" />
 
 @section Scripts {
     <script src="~/js/pages/vitals-modal.js" asp-append-version="true"></script>
-    <script src="~/js/pages/appointments-index.js" asp-append-version="true"></script>
 }

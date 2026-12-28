@@ -96,7 +96,7 @@
                             <td class="small text-muted" style="max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
                                 @(string.IsNullOrEmpty(f.Comments) ? "—" : f.Comments)
                             </td>
-                            <td class="small text-muted">@f.SubmittedAtUtc.ToString("dd MMM yyyy")</td>
+                            <td class="small text-muted">@Clock.ToLocal(f.SubmittedAtUtc).ToString("dd MMM yyyy")</td>
                         </tr>
                     }
                 </tbody>

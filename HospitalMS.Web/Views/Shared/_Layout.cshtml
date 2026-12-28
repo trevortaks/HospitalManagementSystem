@@ -132,6 +132,39 @@
             <div class="sidebar-group">
                 <div class="sidebar-group-label">Clinic</div>
 
+                @if (Can("Admin", "Receptionist"))
+                {
+                <a asp-controller="Visits" asp-action="Reception"
+                   class="sidebar-link @(activePage == "Reception" ? "active" : "")">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>
+                    </svg>
+                    <span class="sidebar-link-text">Reception</span>
+                </a>
+                }
+
+                @if (Can("Admin", "Nurse"))
+                {
+                <a asp-controller="Visits" asp-action="Triage"
+                   class="sidebar-link @(activePage == "Triage" ? "active" : "")">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                    </svg>
+                    <span class="sidebar-link-text">Triage</span>
+                </a>
+                }
+
+                @if (Can("Admin", "Doctor"))
+                {
+                <a asp-controller="Visits" asp-action="DoctorQueue"
+                   class="sidebar-link @(activePage == "DoctorQueue" ? "active" : "")">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                    <span class="sidebar-link-text">@(role == "Doctor" ? "My Queue" : "Doctor Queue")</span>
+                </a>
+                }
+
                 @if (canPatients)
                 {
                 <a asp-controller="Patients" asp-action="Index"
@@ -202,6 +235,17 @@
                 </a>
                 }
 
+                @if (canAppointments)
+                {
+                <a asp-controller="Schedules" asp-action="Index"
+                   class="sidebar-link @(activePage == "Schedules" ? "active" : "")">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><path d="M9 15l2 2 4-4"/>
+                    </svg>
+                    <span class="sidebar-link-text">Doctor Schedules</span>
+                </a>
+                }
+
                 @if (canEncounters)
                 {
                 <a asp-controller="Encounters" asp-action="Index"
@@ -235,6 +279,17 @@
                         <polyline points="10 9 9 9 8 9"/>
                     </svg>
                     <span class="sidebar-link-text">Prescriptions</span>
+                </a>
+                }
+
+                @if (canLab || canImaging)
+                {
+                <a asp-controller="Results" asp-action="Index"
+                   class="sidebar-link @(activePage == "Results" ? "active" : "")">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+                    </svg>
+                    <span class="sidebar-link-text">Results</span>
                 </a>
                 }
 
@@ -290,6 +345,14 @@
                         <span class="sidebar-link-text">My Appointments</span>
                     </a>
 
+                    <a asp-controller="Portal" asp-action="Timeline"
+                       class="sidebar-link @(activePage == "Portal" && ViewData["Title"]?.ToString() == "My Visits" ? "active" : "")">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                        </svg>
+                        <span class="sidebar-link-text">My Visits</span>
+                    </a>
+
                     <a asp-controller="Portal" asp-action="Doctors"
                        class="sidebar-link @(activePage == "Portal" && ViewData["Title"]?.ToString() == "Our Doctors" ? "active" : "")">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -335,6 +398,17 @@
                         <line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
                     </svg>
                     <span class="sidebar-link-text">Invoices</span>
+                </a>
+                }
+
+                @if (canChargeItems)
+                {
+                <a asp-controller="Billing" asp-action="Unbilled"
+                   class="sidebar-link @(activePage == "Unbilled" ? "active" : "")">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/>
+                    </svg>
+                    <span class="sidebar-link-text">To Invoice</span>
                 </a>
                 }
 

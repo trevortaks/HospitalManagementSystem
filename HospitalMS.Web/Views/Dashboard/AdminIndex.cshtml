@@ -27,7 +27,7 @@
     <div>
         <div class="section-label">@(Context.Session.GetString("role")) overview</div>
         <h1>Dashboard</h1>
-        <div>@DateTime.UtcNow.ToString("dddd, MMMM d, yyyy")</div>
+        <div>@Clock.Now.ToString("dddd, MMMM d, yyyy")</div>
     </div>
     <a asp-roles="Admin,Receptionist" asp-controller="Patients" asp-action="Create" class="btn-gold">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
@@ -203,7 +203,7 @@
                                         }
                                         else { <span class="text-muted">—</span> }
                                     </td>
-                                    <td style="color:var(--text-muted);font-size:.8rem">@p.CreatedAtUtc.ToString("MMM d")</td>
+                                    <td style="color:var(--text-muted);font-size:.8rem">@Clock.ToLocal(p.CreatedAtUtc).ToString("MMM d")</td>
                                 </tr>
                             }
                         </tbody>

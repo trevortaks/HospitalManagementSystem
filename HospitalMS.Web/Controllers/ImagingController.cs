@@ -81,7 +81,8 @@ public sealed class ImagingController(IHttpClientFactory f) : AppController(f)
     public async Task<IActionResult> CreateReport(Guid id, CreateImagingReportRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
-        await client.PostAsJsonAsync($"/api/imaging-requests/{id}/report", request, cancellationToken);
+        using var response = await client.PostAsJsonAsync($"/api/imaging-requests/{id}/report", request, cancellationToken);
+        if (!response.IsSuccessStatusCode) TempData["Error"] = await ApiErrorAsync(response, "The report could not be saved.", cancellationToken);
         return RedirectToAction(nameof(RequestDetail), new { id });
     }
 

@@ -1,38 +1,34 @@
 @model HospitalMS.Web.Models.DoctorDashboardViewModel
+@using HospitalMS.Data.Persistence.Entities
 @{
     ViewData["Title"]      = "Dashboard";
     ViewData["ActivePage"] = "Dashboard";
 
     var s = Model.Doctor;
     var displayName = $"Dr. {s.Name}";
-
-    string ApptStatusColor(string st) => st switch
-    {
-        "Completed"  => "bg-success",
-        "Cancelled"  => "bg-danger",
-        "NoShow"     => "bg-warning text-dark",
-        "InProgress" => "bg-primary",
-        _            => "bg-secondary"
-    };
 }
 
 @{
-    var nextUp = Model.TodayAppointments.FirstOrDefault(a => a.ScheduledAtUtc >= DateTime.UtcNow && a.Status != "Completed");
+    var visits = Model.Today.Visits.Where(a => a.Status is not (AppointmentStatus.Cancelled or AppointmentStatus.NoShow)).ToList();
+    // Whoever waits longest; otherwise the next one that is expected.
+    var nextUp = visits.FirstOrDefault(a => a.Status == AppointmentStatus.WaitingForDoctor)
+        ?? visits.Where(a => a.ScheduledAtUtc >= Clock.UtcNow && !AppointmentStatus.IsFinal(a.Status)).MinBy(a => a.ScheduledAtUtc);
 }
 <div class="hero dash-hero">
     <partial name="_HeroMark" />
     <div>
-        <div class="section-label">@DateTime.UtcNow.ToString("dddd, MMMM d, yyyy")</div>
-        <h1>Good @(DateTime.UtcNow.Hour < 12 ? "Morning" : DateTime.UtcNow.Hour < 17 ? "Afternoon" : "Evening"), @displayName</h1>
+        <div class="section-label">@Clock.Now.ToString("dddd, MMMM d, yyyy")</div>
+        <h1>Good @(Clock.Now.Hour < 12 ? "Morning" : Clock.Now.Hour < 17 ? "Afternoon" : "Evening"), @displayName</h1>
         <div class="hero-actions">
-            <a asp-controller="Appointments" asp-action="Create" class="btn-gold">+ New Appointment</a>
+            <a asp-controller="Visits" asp-action="DoctorQueue" class="btn-gold">Open My Queue</a>
+            <a asp-controller="Appointments" asp-action="Create" class="btn-ghost">+ New Appointment</a>
         </div>
     </div>
     @if (nextUp is not null)
     {
         <div class="glass-card">
             <div class="section-label">Next up</div>
-            <div class="dash-hero-value">@nextUp.ScheduledAtUtc.ToString("HH:mm") · @nextUp.PatientName</div>
+            <div class="dash-hero-value">@Clock.ToLocal(nextUp.ScheduledAtUtc).ToString("HH:mm") · @nextUp.PatientName</div>
             <div>@nextUp.Type · @nextUp.DurationMinutes min</div>
         </div>
     }
@@ -49,9 +45,9 @@
                 </svg>
             </div>
             <div class="stat-body">
-                <div class="stat-value">@Model.TodayAppointments.Count</div>
+                <div class="stat-value">@visits.Count</div>
                 <div class="stat-label">Today's Appointments</div>
-                <div class="stat-sub text-muted">@Model.CompletedToday completed</div>
+                <div class="stat-sub text-muted">@Model.Today.Count(AppointmentStatus.Completed) completed</div>
             </div>
         </div>
     </div>
@@ -91,9 +87,9 @@
                 </svg>
             </div>
             <div class="stat-body">
-                <div class="stat-value">@Model.TodayAppointments.Count(a => a.PreConsultVitals is not null)</div>
-                <div class="stat-label">Vitals Recorded</div>
-                <div class="stat-sub text-muted">Triage complete</div>
+                <div class="stat-value">@Model.Today.Count(AppointmentStatus.WaitingForDoctor)</div>
+                <div class="stat-label">Waiting for You</div>
+                <div class="stat-sub text-muted">Ready to be seen</div>
             </div>
         </div>
     </div>
@@ -108,61 +104,7 @@
                 <h2 class="dash-card-title">Today's Schedule</h2>
                 <a asp-controller="Appointments" asp-action="Index" class="dash-card-action">All appointments</a>
             </div>
-            @if (!Model.TodayAppointments.Any())
-            {
-                <div class="dash-empty">
-                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-                        <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
-                    </svg>
-                    <p>No appointments scheduled for today.</p>
-                </div>
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="dash-table">
-                        <thead>
-                            <tr><th>Time</th><th>Patient</th><th>Type</th><th>Pre-Consult Vitals</th><th>Status</th><th></th></tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var a in Model.TodayAppointments)
-                            {
-                                <tr>
-                                    <td class="fw-semibold" style="white-space:nowrap">@a.ScheduledAtUtc.ToString("HH:mm")</td>
-                                    <td>
-                                        <a asp-controller="Patients" asp-action="Details" asp-route-id="@a.PatientId"
-                                           class="fw-semibold text-decoration-none">@a.PatientName</a>
-                                        <div class="text-muted" style="font-size:.78rem">@a.PatientMrn</div>
-                                    </td>
-                                    <td class="text-muted small">@a.Type</td>
-                                    <td>
-                                        @if (a.PreConsultVitals is null)
-                                        {
-                                            <span class="badge bg-warning text-dark">No vitals</span>
-                                        }
-                                        else
-                                        {
-                                            <partial name="_VitalsBadges" model="a" />
-                                        }
-                                    </td>
-                                    <td><span class="badge @ApptStatusColor(a.Status)" style="font-size:.72rem">@a.Status</span></td>
-                                    <td class="text-end">
-                                        @if (a.Status is "Scheduled" or "Confirmed" or "InProgress")
-                                        {
-                                            <form asp-controller="Appointments" asp-action="SetStatus" asp-route-id="@a.Id" method="post" class="m-0">
-                                                <input type="hidden" name="status" value="InProgress" />
-                                                <input type="hidden" name="returnUrl" value="/dashboard" />
-                                                <button type="submit" class="btn btn-sm btn-primary text-nowrap">@(a.Status == "InProgress" ? "Open" : "Start")</button>
-                                            </form>
-                                        }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
+            <partial name="_VisitTable" model="@(new VisitTable(visits, "No appointments for today.", ShowDoctor: false))" />
         </div>
     </div>
 
@@ -191,7 +133,7 @@
                             <div style="width:8px;height:8px;border-radius:50%;background:var(--success);flex-shrink:0"></div>
                             <div class="flex-grow-1 overflow-hidden">
                                 <div class="fw-semibold small text-truncate">@e.PatientName</div>
-                                <div class="text-muted" style="font-size:.75rem">@e.EncounterType · @e.StartedAtUtc.ToString("HH:mm")</div>
+                                <div class="text-muted" style="font-size:.75rem">@e.EncounterType · @Clock.ToLocal(e.StartedAtUtc).ToString("HH:mm")</div>
                             </div>
                             <a asp-controller="Encounters" asp-action="Detail" asp-route-id="@e.Id"
                                class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:.72rem">Open</a>
@@ -211,3 +153,9 @@
     </div>
 
 </div>
+
+<partial name="_VisitDialogs" />
+
+@section Scripts {
+    <script src="~/js/pages/vitals-modal.js" asp-append-version="true"></script>
+}

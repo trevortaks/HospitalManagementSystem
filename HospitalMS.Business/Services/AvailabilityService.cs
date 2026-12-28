@@ -148,6 +148,7 @@ public sealed class AvailabilityService(HospitalDbContext dbContext, HospitalClo
         {
             var day = calendar.Day(date);
             var (startUtc, endUtc) = clock.Day(date);
+            var work = calendar.WorkUtc(day).ToList();
             IReadOnlyList<UnavailablePeriod> unavailable;
             if (day.Work.Count == 0)
             {
@@ -156,11 +157,11 @@ public sealed class AvailabilityService(HospitalDbContext dbContext, HospitalClo
             else
             {
                 // Between the first and the last working time; before and after is simply not the working day.
-                var work = calendar.WorkUtc(day).ToList();
                 unavailable = DoctorCalendar.Subtract([new Interval<DateTime>(work[0].Start, work[^1].End)], work)
                     .Select(gap => new UnavailablePeriod(gap.Start, gap.End, "Not available")).ToArray();
             }
-            result.Add(new DoctorDayResponse(date, day.HasHours, unavailable, FreeTimes(calendar, day, day.SlotMinutes, busy, SchedulingPolicy.Staff)));
+            result.Add(new DoctorDayResponse(date, day.HasHours, unavailable, FreeTimes(calendar, day, day.SlotMinutes, busy, SchedulingPolicy.Staff),
+                [.. work.Select(w => new WorkingTime(w.Start, w.End))]));
         }
         return result;
     }

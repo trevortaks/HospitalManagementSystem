@@ -1,0 +1,66 @@
+@model TimelinePage
+@using HospitalMS.Business.Models
+@using HospitalMS.Business.Services
+@{
+    var t = Model.Timeline;
+    string Name(string type) => type switch { TimelineEventType.Lab => "Lab", TimelineEventType.Observation => "Observations", _ => type };
+    string? Link(TimelineEvent e) => Model.PatientId is null ? null : e.Type switch
+    {
+        TimelineEventType.Appointment or TimelineEventType.Arrival => Url.Action("Details", "Appointments", new { id = e.LinkId }),
+        TimelineEventType.Encounter or TimelineEventType.Diagnosis => Url.Action("Detail", "Encounters", new { id = e.LinkId }),
+        TimelineEventType.Lab => Url.Action("OrderDetail", "Lab", new { id = e.LinkId }),
+        TimelineEventType.Imaging => Url.Action("RequestDetail", "Imaging", new { id = e.LinkId }),
+        TimelineEventType.Billing => Url.Action("InvoiceDetail", "Billing", new { id = e.LinkId }),
+        _ => null
+    };
+    var older = t.NextBeforeUtc is not { } next ? null : Context.Request.Path + QueryString.Create(new Dictionary<string, string?>
+    {
+        ["type"] = Model.Type, ["from"] = Model.From?.ToString("yyyy-MM-dd"), ["to"] = Model.To?.ToString("yyyy-MM-dd"), ["before"] = next.ToString("O")
+    }.Where(p => p.Value is not null));
+}
+<form method="get" class="filter-bar">
+    <div class="filter-field">
+        <label class="pf-label" for="type">Show</label>
+        <select id="type" name="type" class="pf-input">
+            <option value="">Everything</option>
+            @foreach (var type in t.Types) { <option value="@type" selected="@(type == Model.Type)">@Name(type)</option> }
+        </select>
+    </div>
+    <div class="filter-field"><label class="pf-label" for="from">From</label><input id="from" name="from" type="date" class="pf-input" value="@Model.From?.ToString("yyyy-MM-dd")" /></div>
+    <div class="filter-field"><label class="pf-label" for="to">To</label><input id="to" name="to" type="date" class="pf-input" value="@Model.To?.ToString("yyyy-MM-dd")" /></div>
+    <div class="filter-actions">
+        <button type="submit" class="btn-primary-dash">Show</button>
+        @if (Model.Type is not null || Model.From is not null || Model.To is not null) { <a href="@Context.Request.Path" class="pf-btn-cancel">Clear</a> }
+    </div>
+</form>
+
+<div class="dash-card">
+    @if (t.Events.Count == 0)
+    {
+        <div class="dash-card-note">No events found.</div>
+    }
+    <ol class="timeline" id="timeline">
+        @foreach (var e in t.Events)
+        {
+            <li class="timeline-item timeline-item--@e.Type.ToLowerInvariant()">
+                <div class="timeline-when">@Clock.ToLocal(e.AtUtc).ToString("d MMM yyyy")<span>@Clock.ToLocal(e.AtUtc).ToString("HH:mm")</span></div>
+                <div class="timeline-what">
+                    <div>
+                        <span class="pt-mrn-badge">@Name(e.Type)</span>
+                        @if (Link(e) is { } url) { <a href="@url" class="fw-semibold">@e.Title</a> } else { <span class="fw-semibold">@e.Title</span> }
+                        @if (e.Status is not null)
+                        {
+                            if (e.Type == TimelineEventType.Appointment) { <partial name="_StatusBadge" model="e.Status" /> }
+                            else { <span class="text-muted small">@e.Status</span> }
+                        }
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(e.Detail)) { <div class="small">@e.Detail</div> }
+                    @if (e.By is not null) { <div class="patient-mrn">@e.By</div> }
+                </div>
+            </li>
+        }
+    </ol>
+    <div class="timeline-more" id="timelineMore">
+        @if (older is not null) { <a href="@older" class="pf-back-btn" data-load-more>Show older events</a> }
+    </div>
+</div>

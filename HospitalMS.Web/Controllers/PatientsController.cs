@@ -1,3 +1,5 @@
+using HospitalMS.Common.Constants;
+using HospitalMS.Common.Time;
 using HospitalMS.Business.Models;
 using HospitalMS.Web.Filters;
 using HospitalMS.Web.Models;
@@ -7,7 +9,7 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("patients")]
 [RequireSession]
-public sealed class PatientsController(IHttpClientFactory f) : AppController(f)
+public sealed class PatientsController(IHttpClientFactory f, HospitalClock clock) : AppController(f)
 {
 
     [HttpGet]
@@ -51,22 +53,36 @@ public sealed class PatientsController(IHttpClientFactory f) : AppController(f)
         });
     }
 
+    [HttpGet("{id:guid}/timeline")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.Receptionist)]
+    public async Task<IActionResult> Timeline(Guid id, string? type, DateOnly? from, DateOnly? to, DateTime? before, CancellationToken cancellationToken)
+    {
+        var client = Api();
+        var timeline = client.GetFromJsonAsync<PatientTimeline>(
+            $"/api/patients/{id}/timeline{TimelineQuery(clock, type, from, to, before)}", cancellationToken);
+        var patient = (await client.GetFromJsonAsync<PatientResponse>($"/api/patients/{id}", cancellationToken))!;
+        return View(new TimelinePage((await timeline)!, id, $"{patient.FirstName} {patient.LastName}", type, from, to));
+    }
+
+    /// <param name="walkIn">Back to the walk-in form of reception once the patient is registered.</param>
     [HttpGet("create")]
-    public IActionResult Create() => View(new CreatePatientRequest(string.Empty, string.Empty, string.Empty, DateTime.Today, string.Empty));
+    public IActionResult Create(bool walkIn = false) => View(new CreatePatientRequest(string.Empty, string.Empty, string.Empty, DateTime.Today, string.Empty));
 
     [HttpPost("create")]
-    public async Task<IActionResult> Create(CreatePatientRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Create(CreatePatientRequest request, CancellationToken cancellationToken, bool walkIn = false)
     {
         var client = Api();
         var response = await client.PostAsJsonAsync("/api/patients", request, cancellationToken);
 
         if (!response.IsSuccessStatusCode)
         {
-            ModelState.AddModelError(string.Empty, "Failed to create patient.");
+            ModelState.AddModelError(string.Empty, await ApiErrorAsync(response, "Failed to create patient.", cancellationToken));
             return View(request);
         }
 
         TempData["SuccessMessage"] = "Patient record created.";
+        if (walkIn && await response.Content.ReadFromJsonAsync<PatientResponse>(cancellationToken) is { } patient)
+            return RedirectToAction("Reception", "Visits", new { walkIn = patient.Id });
         return RedirectToAction("Index");
     }
 

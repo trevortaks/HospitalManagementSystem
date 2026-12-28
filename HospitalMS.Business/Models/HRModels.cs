@@ -56,7 +56,8 @@ public record LeaveRequestResponse(
     string? ReviewedByUsername,
     string? ReviewNotes,
     DateTime RequestedAtUtc,
-    DateTime? ReviewedAtUtc);
+    DateTime? ReviewedAtUtc,
+    int AffectedAppointments = 0);
 
 public record CreateLeaveRequestRequest(
     Guid EmployeeRecordId,

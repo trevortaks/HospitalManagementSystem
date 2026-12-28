@@ -1,0 +1,8 @@
+@model VitalsButtonModel
+@{ var v = Model.Vitals; }
+<button type="button" class="@Model.Class text-nowrap" data-bs-toggle="modal" data-bs-target="#vitalsModal"
+        data-appt-id="@Model.Id" data-patient-name="@Model.PatientName"
+        data-vital-ranges="@VitalRanges.For(Model.DateOfBirth, DateTime.UtcNow).ToJson()"
+        data-existing-height="@v?.HeightCm" data-existing-weight="@v?.WeightKg" data-existing-temp="@v?.TemperatureCelsius"
+        data-existing-sbp="@v?.BloodPressureSystolic" data-existing-dbp="@v?.BloodPressureDiastolic" data-existing-hr="@v?.HeartRateBpm"
+        data-existing-rr="@v?.RespiratoryRate" data-existing-spo2="@v?.OxygenSaturationPct" data-existing-notes="@v?.Notes">@(v is null ? "Record vitals" : "Update vitals")</button>

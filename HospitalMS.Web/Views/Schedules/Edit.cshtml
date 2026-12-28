@@ -1,0 +1,69 @@
+@model ScheduleEditPage
+@{
+    ViewData["Title"] = "Weekly Hours";
+    ViewData["ActivePage"] = "Schedules";
+    var form = Model.Form;
+    var number = 0;
+}
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-action="Index" class="pf-breadcrumb-link">Doctor schedules</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <a asp-action="Doctor" asp-route-doctorId="@Model.DoctorUserId" class="pf-breadcrumb-link">@Model.DoctorName</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="pf-breadcrumb-current">Weekly hours</span>
+        </div>
+        <h1 class="page-header-title">@(Model.ScheduleId is null ? "New Weekly Hours" : "Edit Weekly Hours")</h1>
+        <div class="page-header-subtitle">@Model.DoctorName · Times in @Clock.ZoneName</div>
+    </div>
+</div>
+
+<form asp-action="Edit" asp-route-doctorId="@Model.DoctorUserId" asp-route-scheduleId="@Model.ScheduleId" method="post" data-busy="Saving…">
+    <input type="hidden" name="doctorName" value="@Model.DoctorName" />
+    <input type="hidden" name="Form.Version" value="@form.Version" />
+    <div asp-validation-summary="All" class="alert alert-danger py-2" role="alert"></div>
+
+    <div class="dash-card mb-4">
+        <div class="pf-body">
+            <div class="schedule-basics">
+                <div class="pf-field"><label class="pf-label" for="EffectiveFrom">First day <span class="pf-required">*</span></label><input id="EffectiveFrom" name="Form.EffectiveFrom" type="date" class="pf-input" value="@form.EffectiveFrom?.ToString("yyyy-MM-dd")" required /></div>
+                <div class="pf-field"><label class="pf-label" for="EffectiveTo">Last day (optional)</label><input id="EffectiveTo" name="Form.EffectiveTo" type="date" class="pf-input" value="@form.EffectiveTo?.ToString("yyyy-MM-dd")" /></div>
+                <div class="pf-field"><label class="pf-label" for="SlotMinutes">Slot length in minutes</label><input id="SlotMinutes" name="Form.SlotMinutes" type="number" min="5" max="240" step="5" class="pf-input" value="@form.SlotMinutes" required /></div>
+                <div class="form-check align-self-end mb-2">
+                    <input id="IsActive" name="Form.IsActive" type="checkbox" class="form-check-input" value="true" checked="@form.IsActive" />
+                    <input name="Form.IsActive" type="hidden" value="false" />
+                    <label class="form-check-label" for="IsActive">Active</label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="dash-card mb-4" id="weekForm">
+        <div class="dash-card-header">
+            <h2 class="dash-card-title">Hours</h2>
+            <button type="button" class="pf-back-btn" data-copy-monday>Copy Monday to Tuesday–Friday</button>
+        </div>
+        @foreach (var day in ScheduleForm.Week)
+        {
+            <fieldset class="day-row" data-day="@day">
+                <legend>@day</legend>
+                <div data-periods>
+                    @foreach (var period in form.Periods.Where(p => p.DayOfWeek == day)) { <partial name="_Period" model="@((number++.ToString(), period))" /> }
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-primary" data-add-period>+ Add hours or a break</button>
+                <template><partial name="_Period" model="@(("NEW", new PeriodForm { DayOfWeek = day }))" /></template>
+            </fieldset>
+        }
+    </div>
+
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn-primary-dash">Save</button>
+        <a asp-action="Doctor" asp-route-doctorId="@Model.DoctorUserId" class="pf-btn-cancel">Cancel</a>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/js/pages/schedule-edit.js" asp-append-version="true"></script>
+}

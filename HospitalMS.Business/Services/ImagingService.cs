@@ -15,6 +15,7 @@ public sealed class ImagingService(HospitalDbContext dbContext) : IImagingServic
             .AsNoTracking()
             .Include(r => r.Patient)
             .Include(r => r.RequestedByUser)
+            .Include(r => r.ReviewedByUser)
             .Include(r => r.Report).ThenInclude(rep => rep!.RadiologyUser)
             .AsQueryable();
 
@@ -109,6 +110,7 @@ public sealed class ImagingService(HospitalDbContext dbContext) : IImagingServic
             .AsNoTracking()
             .Include(r => r.Patient)
             .Include(r => r.RequestedByUser)
+            .Include(r => r.ReviewedByUser)
             .Include(r => r.Report).ThenInclude(rep => rep!.RadiologyUser)
             .FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
 
@@ -122,5 +124,6 @@ public sealed class ImagingService(HospitalDbContext dbContext) : IImagingServic
             r.Report.Id, r.Report.RequestId, r.Report.RadiologyUserId,
             r.Report.RadiologyUser.Username,
             r.Report.ReportText, r.Report.Impression,
-            r.Report.ReportedAtUtc, r.Report.AttachmentPath));
+            r.Report.ReportedAtUtc, r.Report.AttachmentPath),
+        r.ReviewedAtUtc, r.ReviewedByUser is null ? null : PersonName.Of(r.ReviewedByUser));
 }
