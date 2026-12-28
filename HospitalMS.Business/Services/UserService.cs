@@ -20,6 +20,18 @@ public sealed class UserService(
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
     {
+        var user = await CreateUserInternalAsync(request, cancellationToken);
+        return BuildAuthResponse(user);
+    }
+
+    public async Task<UserSummary> CreateUserAsync(RegisterRequest request, CancellationToken cancellationToken = default)
+    {
+        var user = await CreateUserInternalAsync(request, cancellationToken);
+        return ToSummary(user);
+    }
+
+    private async Task<User> CreateUserInternalAsync(RegisterRequest request, CancellationToken cancellationToken)
+    {
         if (!UserRoles.IsValid(request.Role))
             throw new ArgumentException($"'{request.Role}' is not a valid role.", nameof(request));
 
@@ -48,7 +60,7 @@ public sealed class UserService(
     public async Task<AuthResponse> SignUpPatientAsync(PatientSignUpRequest request, CancellationToken cancellationToken = default)
     {
         var username = await CheckNewAccountAsync(request.Username, request.Email, request.Password, cancellationToken);
-        return await CreateAsync(username, request.Email, request.Password, UserRoles.Patient, null, cancellationToken);
+        return BuildAuthResponse(await CreateAsync(username, request.Email, request.Password, UserRoles.Patient, null, cancellationToken));
     }
 
     /// <summary>Applies the account rules and returns the username to store.</summary>
@@ -65,7 +77,7 @@ public sealed class UserService(
         return username;
     }
 
-    private async Task<AuthResponse> CreateAsync(
+    private async Task<User> CreateAsync(
         string username, string email, string password, string role, Guid? linkedPatientId, CancellationToken cancellationToken)
     {
         var user = new User
@@ -79,7 +91,7 @@ public sealed class UserService(
         };
 
         await repository.AddAsync(user, cancellationToken);
-        return BuildAuthResponse(user);
+        return user;
     }
 
     public Task<bool> IsActiveInRoleAsync(Guid userId, string role, CancellationToken cancellationToken = default) =>

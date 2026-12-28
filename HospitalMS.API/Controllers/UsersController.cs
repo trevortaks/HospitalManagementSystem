@@ -30,10 +30,8 @@ public sealed class UsersController(IUserService userService) : ControllerBase
     {
         try
         {
-            // The sign-in token for the new account is deliberately not returned to the admin.
-            var created = await userService.RegisterAsync(request, cancellationToken);
-            return CreatedAtAction(nameof(GetById), new { id = created.UserId },
-                await userService.GetByIdAsync(created.UserId, cancellationToken));
+            var created = await userService.CreateUserAsync(request, cancellationToken);
+            return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
         }
         catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
         catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }

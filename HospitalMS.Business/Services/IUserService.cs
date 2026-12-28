@@ -13,6 +13,7 @@ public interface IUserService
     Task<AuthResponse> SignUpPatientAsync(PatientSignUpRequest request, CancellationToken cancellationToken = default);
     /// <summary>Whether a sign-in token for this user and role should still be accepted.</summary>
     Task<bool> IsActiveInRoleAsync(Guid userId, string role, CancellationToken cancellationToken = default);
+    Task<UserSummary> CreateUserAsync(RegisterRequest request, CancellationToken cancellationToken = default);
     Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<UserSummary>> GetAllAsync(CancellationToken cancellationToken = default);
     /// <summary>Active, non-patient accounts by display name.</summary>
