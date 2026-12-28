@@ -118,6 +118,19 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
         appointment.Status = request.Status;
         appointment.UpdatedAtUtc = DateTime.UtcNow;
 
+        // Completing the visit closes its encounter, just as closing the encounter completes the visit.
+        if (request.Status == AppointmentStatus.Completed)
+        {
+            var open = await dbContext.ClinicalEncounters
+                .Where(e => e.AppointmentId == id && !e.IsClosed)
+                .ToListAsync(cancellationToken);
+            foreach (var encounter in open)
+            {
+                encounter.IsClosed = true;
+                encounter.EndedAtUtc = encounter.UpdatedAtUtc = DateTime.UtcNow;
+            }
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return await GetByIdAsync(id, cancellationToken)

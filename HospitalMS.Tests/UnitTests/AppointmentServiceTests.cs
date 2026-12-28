@@ -29,6 +29,25 @@ public sealed class AppointmentServiceTests : IntegrationTestBase
         _service = new AppointmentService(Context);
     }
 
+    [Theory]
+    [InlineData(AppointmentStatus.Completed, true)]
+    [InlineData(AppointmentStatus.InProgress, false)]
+    public async Task PatchStatusAsync_ClosesTheEncounter_OnlyWhenCompleting(string status, bool closed)
+    {
+        var appointment = await _service.CreateAsync(new CreateAppointmentRequest(
+            _seededPatientId, _seededDoctorId, DateTime.UtcNow));
+        var own = TestFixtures.CreateEncounter(patientId: _seededPatientId, attendingDoctorId: _seededDoctorId, appointmentId: appointment.Id);
+        var other = TestFixtures.CreateEncounter(patientId: _seededPatientId, attendingDoctorId: _seededDoctorId);
+        Context.ClinicalEncounters.AddRange(own, other);
+        await Context.SaveChangesAsync();
+
+        await _service.PatchStatusAsync(appointment.Id, new PatchAppointmentStatusRequest(status));
+
+        Assert.Equal(closed, own.IsClosed);
+        Assert.Equal(closed, own.EndedAtUtc.HasValue);
+        Assert.False(other.IsClosed);
+    }
+
     [Fact]
     public async Task CreateAsync_ReturnsAppointmentWithPatientAndDoctorNames()
     {
