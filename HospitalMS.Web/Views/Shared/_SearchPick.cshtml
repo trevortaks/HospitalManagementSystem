@@ -1,0 +1,11 @@
+@model SearchPick
+@* The page must load js/search-pick.js. *@
+@{ var input = SearchPick.InputId(Model.Name); }
+<div class="search-pick" data-search-pick="@Model.Url" data-min-length="@Model.MinLength" data-required="@Model.Required">
+    <input id="@input" type="text" class="pf-input" value="@Model.Label" placeholder="@Model.Placeholder" autocomplete="off"
+           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="@(input)List" />
+    <input name="@Model.Name" type="hidden" value="@Model.Id" />
+    <ul id="@(input)List" class="search-pick-list" role="listbox" aria-label="@Model.Results" hidden></ul>
+    <div class="search-pick-status" role="status" hidden></div>
+</div>
+<span class="pf-error" role="alert"></span>

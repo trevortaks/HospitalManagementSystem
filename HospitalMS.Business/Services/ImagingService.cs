@@ -55,7 +55,7 @@ public sealed class ImagingService(HospitalDbContext dbContext) : IImagingServic
 
     public async Task<ImagingRequestResponse?> GetRequestByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var request = await LoadRequestAsync(id, cancellationToken);
+        var request = await FindRequestAsync(id, cancellationToken);
         return request is null ? null : ToResponse(request);
     }
 
@@ -77,7 +77,7 @@ public sealed class ImagingService(HospitalDbContext dbContext) : IImagingServic
             entity.Modality, 1, entity.RequestedByUserId, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-        return ToResponse(await LoadRequestAsync(entity.Id, cancellationToken)!);
+        return ToResponse(await LoadRequestAsync(entity.Id, cancellationToken));
     }
 
     public async Task<ImagingRequestResponse> UpdateStatusAsync(Guid id, string status, CancellationToken cancellationToken = default)
@@ -90,7 +90,7 @@ public sealed class ImagingService(HospitalDbContext dbContext) : IImagingServic
 
         request.Status = status;
         await SaveStatusAsync(request, cancellationToken);
-        return ToResponse(await LoadRequestAsync(id, cancellationToken)!);
+        return ToResponse(await LoadRequestAsync(id, cancellationToken));
     }
 
     public async Task<ImagingRequestResponse> CancelRequestAsync(Guid id, CancellationToken cancellationToken = default)
@@ -103,7 +103,7 @@ public sealed class ImagingService(HospitalDbContext dbContext) : IImagingServic
 
         request.Status = ImagingRequestStatus.Cancelled;
         await SaveStatusAsync(request, cancellationToken);
-        return ToResponse(await LoadRequestAsync(id, cancellationToken)!);
+        return ToResponse(await LoadRequestAsync(id, cancellationToken));
     }
 
     private async Task SaveStatusAsync(ImagingRequest request, CancellationToken cancellationToken)
@@ -141,10 +141,10 @@ public sealed class ImagingService(HospitalDbContext dbContext) : IImagingServic
         imagingRequest.Status = ImagingRequestStatus.Reported;
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return ToResponse(await LoadRequestAsync(requestId, cancellationToken)!);
+        return ToResponse(await LoadRequestAsync(requestId, cancellationToken));
     }
 
-    private async Task<ImagingRequest?> LoadRequestAsync(Guid id, CancellationToken cancellationToken) =>
+    private async Task<ImagingRequest?> FindRequestAsync(Guid id, CancellationToken cancellationToken) =>
         await dbContext.ImagingRequests
             .AsNoTracking()
             .Include(r => r.Patient)
@@ -152,6 +152,10 @@ public sealed class ImagingService(HospitalDbContext dbContext) : IImagingServic
             .Include(r => r.ReviewedByUser)
             .Include(r => r.Report).ThenInclude(rep => rep!.RadiologyUser)
             .FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
+
+    /// <summary>One that is known to be there, because it was just saved.</summary>
+    private async Task<ImagingRequest> LoadRequestAsync(Guid id, CancellationToken cancellationToken) =>
+        await FindRequestAsync(id, cancellationToken) ?? throw new KeyNotFoundException($"Request '{id}' was not found.");
 
     private static ImagingRequestResponse ToResponse(ImagingRequest r) => new(
         r.Id, r.EncounterId,

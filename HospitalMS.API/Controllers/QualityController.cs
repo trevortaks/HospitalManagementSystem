@@ -22,6 +22,10 @@ public sealed class QualityController(IQualityService qualityService) : Controll
         [FromQuery] string? status, [FromQuery] string? severity, CancellationToken ct)
         => Ok(await qualityService.GetIncidentsAsync(status, severity, ct));
 
+    [HttpGet("incidents/search")]
+    public async Task<IActionResult> SearchIncidents([FromQuery] ListQuery query, [FromQuery] string? severity, CancellationToken ct) =>
+        Ok(await qualityService.SearchIncidentsAsync(query, severity, ct));
+
     [HttpGet("incidents/{id:guid}")]
     public async Task<IActionResult> GetIncident(Guid id, CancellationToken ct)
     {
@@ -71,6 +75,10 @@ public sealed class QualityController(IQualityService qualityService) : Controll
     }
 
     // ── Patient Feedback ────────────────────────────────────────────────────
+
+    [HttpGet("feedback/search")]
+    public async Task<IActionResult> SearchFeedback([FromQuery] ListQuery query, CancellationToken ct) =>
+        Ok(await qualityService.SearchFeedbackAsync(query, ct));
 
     [HttpGet("feedback")]
     public async Task<IActionResult> GetFeedback(

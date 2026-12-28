@@ -19,6 +19,14 @@ public sealed class UsersController(
         return Ok(users);
     }
 
+    /// <summary>One page of the accounts with their profiles, for example of the doctors.</summary>
+    [HttpGet("page")]
+    public async Task<IActionResult> GetPage([FromQuery] ListQuery query, [FromQuery] string? role, CancellationToken cancellationToken) =>
+        Ok(await userService.GetPageAsync(query, role, cancellationToken));
+
+    [HttpGet("counts")]
+    public async Task<IActionResult> GetCounts(CancellationToken cancellationToken) => Ok(await userService.CountByRoleAsync(cancellationToken));
+
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {

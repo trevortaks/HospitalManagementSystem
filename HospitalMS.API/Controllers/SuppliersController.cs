@@ -18,6 +18,10 @@ public sealed class SuppliersController(ISupplyChainService supplyChainService) 
         return Ok(suppliers);
     }
 
+    [HttpGet("search")]
+    public async Task<IActionResult> Search([FromQuery] ListQuery query, CancellationToken cancellationToken) =>
+        Ok(await supplyChainService.SearchSuppliersAsync(query, cancellationToken));
+
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {

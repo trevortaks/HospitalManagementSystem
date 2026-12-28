@@ -4,7 +4,7 @@
 @{
     var role = Context.Session.GetString("role");
     var actions = VisitActions.For(Model.Status, role, Model.StartUtc, Clock);
-    var main = Model.Compact ? null : VisitActions.Main(actions);
+    var main = Model.Compact ? null : VisitActions.NextStep(actions);
     var returnUrl = Context.Request.Path + Context.Request.QueryString;
     var consults = role is "Admin" or "Doctor" && Model.Status is AppointmentStatus.InProgress or AppointmentStatus.Completed;
     if (consults && Model.Status == AppointmentStatus.InProgress) { main = null; }

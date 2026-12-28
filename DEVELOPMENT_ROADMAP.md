@@ -29,7 +29,7 @@ Phase 1, 2 and 3 are the current milestone.
 - [x] Exact versions in `Directory.Packages.props`; EF Core 10.0.16 with Npgsql provider 10.0.4
 - [x] Aspire 9.5.2 to 13.6.5; vulnerable indirect packages overridden. The scan reports none
 - [x] CI on pull requests: restore, vulnerability scan, build, tests with PostgreSQL. The deploy runs the same job
-- [ ] 40 nullable warnings (`CS8604`) where a service re-reads a row it just saved
+- [x] 40 nullable warnings (`CS8604`) where a service re-reads a row it just saved: fixed in Phase 14
 - [x] `BCrypt.Net-Core` is unmaintained: replaced in Phase 12
 
 ### Phase 2: security and authentication
@@ -101,8 +101,8 @@ Baseline when this work began: 386 tests, 374 passing and 12 skipped without Pos
 - "Undo check-in" gives a new queue number at the next check-in.
 
 ### Resume here
-Phases 1 to 13 are finished; Phase 14 (performance) is next and needs no decision. Start with its synthetic data and the numbers
-before any change. The hospital should confirm the money rules listed under Phase 13 before staff use them. What remains open is
+Phases 1 to 14 are finished; Phase 15 (notifications and communication) is next. It sends nothing until an email server is
+configured, so building it needs no decision. The hospital should confirm the money rules listed under Phase 13 before staff use them. What remains open is
 listed under each phase as its known limits.
 
 ### Phase 6: pharmacy, inventory and billing
@@ -247,11 +247,23 @@ Known limits of Phase 13:
 - The approval of a claim does not record a payment; insurers' money is entered as a payment, as before.
 
 ### Phase 14: performance
-- [ ] The patient page shows counts and the latest records, and loads the rest page by page
-- [ ] Dashboards count in the database
-- [ ] Medications, stock items, suppliers and staff in pages
-- [ ] Synthetic data for measurements, with numbers before and after
-- [ ] No `CS8604` warnings, solved instead of silenced
+Numbers before and after, query plans and how to measure: [PERFORMANCE.md](PERFORMANCE.md).
+- [x] The patient page shows counts and the ten latest appointments. Its other tabs load when opened (`/patients/{id}/records/{part}`), with ten records and a link to the list of that patient, which has search, order and pages. A count is given only to those who may read the list itself (`PatientRecordService`); a test compares the two
+- [x] The pages of doctors and nurses work the same way
+- [x] Dashboards, reports, HR and quality summaries and predictions count in the database (`AnalyticsService` and others). A test compares the sums of PostgreSQL with the records themselves
+- [x] In pages, with search, filters and order: medications, stock items and their history, suppliers, doctors, nurses, employees, leave, equipment, maintenance, incidents, feedback and charge items. The API has a `search` for each next to the former full list, which stays for other programs
+- [x] Forms look up medications, stock items, suppliers, equipment and employees by typing (`_SearchPick`) instead of loading all of them
+- [x] Synthetic data of any size (`SyntheticHospital`), a measuring tool, and a test in CI that fails when a page reads more because there is more (`PageCostTests`)
+- [x] Five indexes for the lists that open with the newest first (migration `NewestFirstIndexes`)
+- [x] No nullable warnings, solved instead of silenced. One advisory remains (`ASPIRE010`, about an optional Aspire tool for local development)
+
+Known limits of Phase 14:
+- Times were measured with one person at a time on one machine. How many people the server can carry at once was not measured.
+- The balances and revenue reports of finance read every open invoice, or every invoice of the period. Balances shows the 100 who owe the most until asked for everyone.
+- Searching for text goes through the whole list in the database. Fast enough at the measured size; an index for it needs a PostgreSQL extension.
+- Some pick lists still offer everything: staff, rooms, wards, laboratory panels, insurers, and the charge items on an invoice.
+- A patient sees all their own appointments, prescriptions and visits in the portal on one page each.
+- The migration builds its indexes while the API starts, which holds up writing to those tables for moments; longer with millions of rows.
 
 ### Phase 15: notifications and communication
 - [ ] Stored notifications per person, read and unread, next to the counts of the bell

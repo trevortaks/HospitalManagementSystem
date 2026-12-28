@@ -25,21 +25,7 @@
     };
 
 
-    string RxStatusColor(string s) => s switch
-    {
-        "Active"    => "bg-success",
-        "Dispensed" => "bg-primary",
-        "Cancelled" => "bg-danger",
-        _           => "bg-secondary"
-    };
 
-    string InvStatusColor(string s) => s switch
-    {
-        "Paid"           => "bg-success",
-        "PartiallyPaid"  => "bg-warning",
-        "Overdue"        => "bg-danger",
-        _                => "bg-secondary"
-    };
 }
 
 <!-- Breadcrumb + back -->
@@ -262,298 +248,62 @@
                         <li class="nav-item" role="presentation">
                             <button class="nav-link active px-3 py-2" id="tab-appt" data-bs-toggle="tab" data-bs-target="#pane-appt" type="button">
                                 Appointments
-                                @if (Model.Appointments.Any())
-                                {
-                                    <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@Model.Appointments.Count</span>
-                                }
+                                @if (Model.Counts.Appointments is > 0 and var countAppointments) { <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@countAppointments</span> }
                             </button>
                         </li>
                         <li asp-roles="Admin,Doctor,Nurse" class="nav-item" role="presentation">
                             <button class="nav-link px-3 py-2" id="tab-enc" data-bs-toggle="tab" data-bs-target="#pane-enc" type="button">
                                 Encounters
-                                @if (Model.Encounters.Any())
-                                {
-                                    <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@Model.Encounters.Count</span>
-                                }
+                                @if (Model.Counts.Encounters is > 0 and var countEncounters) { <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@countEncounters</span> }
                             </button>
                         </li>
                         <li asp-roles="Admin,Doctor,Pharmacist" class="nav-item" role="presentation">
                             <button class="nav-link px-3 py-2" id="tab-rx" data-bs-toggle="tab" data-bs-target="#pane-rx" type="button">
                                 Prescriptions
-                                @if (Model.Prescriptions.Any())
-                                {
-                                    <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@Model.Prescriptions.Count</span>
-                                }
+                                @if (Model.Counts.Prescriptions is > 0 and var countPrescriptions) { <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@countPrescriptions</span> }
                             </button>
                         </li>
                         <li asp-roles="Admin,Doctor,Nurse,LabTechnician" class="nav-item" role="presentation">
                             <button class="nav-link px-3 py-2" id="tab-lab" data-bs-toggle="tab" data-bs-target="#pane-lab" type="button">
                                 Lab Orders
-                                @if (Model.LabOrders.Any())
-                                {
-                                    <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@Model.LabOrders.Count</span>
-                                }
+                                @if (Model.Counts.LabOrders is > 0 and var countLabOrders) { <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@countLabOrders</span> }
                             </button>
                         </li>
                         <li asp-roles="Admin,Doctor,Nurse,Radiologist" class="nav-item" role="presentation">
                             <button class="nav-link px-3 py-2" id="tab-img" data-bs-toggle="tab" data-bs-target="#pane-img" type="button">
                                 Imaging
-                                @if (Model.ImagingRequests.Any())
-                                {
-                                    <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@Model.ImagingRequests.Count</span>
-                                }
+                                @if (Model.Counts.Imaging is > 0 and var countImaging) { <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@countImaging</span> }
                             </button>
                         </li>
                         <li asp-roles="Admin,AccountsManager,Doctor,Receptionist" class="nav-item" role="presentation">
                             <button class="nav-link px-3 py-2" id="tab-inv" data-bs-toggle="tab" data-bs-target="#pane-inv" type="button">
                                 Invoices
-                                @if (Model.Invoices.Any())
-                                {
-                                    <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@Model.Invoices.Count</span>
-                                }
+                                @if (Model.Counts.Invoices is > 0 and var countInvoices) { <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@countInvoices</span> }
                             </button>
                         </li>
                     </ul>
                 </div>
 
                 <div class="tab-content">
-
-                    <!-- Appointments -->
-                    <div class="tab-pane fade show active" id="pane-appt" role="tabpanel">
-                        @if (!Model.Appointments.Any())
-                        {
-                            <div class="p-4 text-center text-muted small">No appointments recorded.</div>
-                        }
-                        else
-                        {
-                            <div class="table-responsive">
-                                <table class="table table-hover align-middle mb-0 small">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Date</th>
-                                            <th>Type</th>
-                                            <th>Doctor</th>
-                                            <th>Duration</th>
-                                            <th>Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach (var a in Model.Appointments.OrderByDescending(x => x.ScheduledAtUtc))
-                                        {
-                                            <tr>
-                                                <td>@Clock.ToLocal(a.ScheduledAtUtc).ToString(Clock.DateTimeFormat)</td>
-                                                <td>@AppointmentType.Label(a.Type)</td>
-                                                <td class="text-muted">@a.DoctorName</td>
-                                                <td>@a.DurationMinutes min</td>
-                                                <td><partial name="_StatusBadge" model="a.Status" /></td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        }
+                    <div class="tab-pane fade show active" id="pane-appt" role="tabpanel" aria-labelledby="tab-appt">
+                        <partial name="_Records" model="Model.Appointments" />
                     </div>
-
-                    <!-- Encounters -->
-                    <div class="tab-pane fade" id="pane-enc" role="tabpanel">
-                        @if (!Model.Encounters.Any())
-                        {
-                            <div class="p-4 text-center text-muted small">No encounters recorded.</div>
-                        }
-                        else
-                        {
-                            <div class="table-responsive">
-                                <table class="table table-hover align-middle mb-0 small">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Date</th>
-                                            <th>Type</th>
-                                            <th>Doctor</th>
-                                            <th>Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach (var e in Model.Encounters.OrderByDescending(x => x.CreatedAtUtc))
-                                        {
-                                            <tr>
-                                                <td>@Clock.ToLocal(e.CreatedAtUtc).ToString(Clock.DateFormat)</td>
-                                                <td>@e.EncounterType</td>
-                                                <td class="text-muted">@e.AttendingDoctorName</td>
-                                                <td>
-                                                    <span class="badge @(e.IsClosed ? "bg-secondary" : "bg-success")">
-                                                        @(e.IsClosed ? "Closed" : "Open")
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        }
+                    @* The rest loads when its tab is opened. *@
+                    <div asp-roles="Admin,Doctor,Nurse" class="tab-pane fade" id="pane-enc" role="tabpanel" aria-labelledby="tab-enc" data-load="/patients/@p.Id/records/encounters">
+                        <p class="p-4 text-center text-muted small mb-0" role="status">Loading…</p>
                     </div>
-
-                    <!-- Prescriptions -->
-                    <div class="tab-pane fade" id="pane-rx" role="tabpanel">
-                        @if (!Model.Prescriptions.Any())
-                        {
-                            <div class="p-4 text-center text-muted small">No prescriptions recorded.</div>
-                        }
-                        else
-                        {
-                            <div class="table-responsive">
-                                <table class="table table-hover align-middle mb-0 small">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Medication</th>
-                                            <th>Dose / Freq</th>
-                                            <th>Prescribed By</th>
-                                            <th>Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach (var rx in Model.Prescriptions.OrderByDescending(x => x.PrescribedAtUtc))
-                                        {
-                                            <tr>
-                                                <td>
-                                                    <div class="fw-semibold">@rx.MedicationGenericName</div>
-                                                    @if (!string.IsNullOrWhiteSpace(rx.MedicationBrandName))
-                                                    {
-                                                        <div class="text-muted">@rx.MedicationBrandName (@rx.Strength)</div>
-                                                    }
-                                                </td>
-                                                <td>@rx.Dose · @rx.Frequency</td>
-                                                <td class="text-muted">@rx.PrescribedByName</td>
-                                                <td><span class="badge @RxStatusColor(rx.Status)">@rx.Status</span></td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        }
+                    <div asp-roles="Admin,Doctor,Pharmacist" class="tab-pane fade" id="pane-rx" role="tabpanel" aria-labelledby="tab-rx" data-load="/patients/@p.Id/records/prescriptions">
+                        <p class="p-4 text-center text-muted small mb-0" role="status">Loading…</p>
                     </div>
-
-                    <!-- Lab Orders -->
-                    <div class="tab-pane fade" id="pane-lab" role="tabpanel">
-                        @if (!Model.LabOrders.Any())
-                        {
-                            <div class="p-4 text-center text-muted small">No lab orders recorded.</div>
-                        }
-                        else
-                        {
-                            <div class="table-responsive">
-                                <table class="table table-hover align-middle mb-0 small">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Date</th>
-                                            <th>Panel</th>
-                                            <th>Ordered By</th>
-                                            <th>Priority</th>
-                                            <th>Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach (var lab in Model.LabOrders.OrderByDescending(x => x.OrderedAtUtc))
-                                        {
-                                            <tr>
-                                                <td>@Clock.ToLocal(lab.OrderedAtUtc).ToString(Clock.DateFormat)</td>
-                                                <td>@lab.PanelName</td>
-                                                <td class="text-muted">@lab.OrderedByName</td>
-                                                <td>
-                                                    <span class="badge @(lab.Priority == "Urgent" || lab.Priority == "STAT" ? "bg-danger" : "bg-secondary")">
-                                                        @lab.Priority
-                                                    </span>
-                                                </td>
-                                                <td>
-                                                    <span class="badge @(lab.Status == "Completed" ? "bg-success" : lab.Status == "Cancelled" ? "bg-danger" : "bg-warning text-dark")">
-                                                        @lab.Status
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        }
+                    <div asp-roles="Admin,Doctor,Nurse,LabTechnician" class="tab-pane fade" id="pane-lab" role="tabpanel" aria-labelledby="tab-lab" data-load="/patients/@p.Id/records/lab-orders">
+                        <p class="p-4 text-center text-muted small mb-0" role="status">Loading…</p>
                     </div>
-
-                    <!-- Imaging -->
-                    <div class="tab-pane fade" id="pane-img" role="tabpanel">
-                        @if (!Model.ImagingRequests.Any())
-                        {
-                            <div class="p-4 text-center text-muted small">No imaging requests recorded.</div>
-                        }
-                        else
-                        {
-                            <div class="table-responsive">
-                                <table class="table table-hover align-middle mb-0 small">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Date</th>
-                                            <th>Modality</th>
-                                            <th>Body Part</th>
-                                            <th>Requested By</th>
-                                            <th>Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach (var img in Model.ImagingRequests.OrderByDescending(x => x.RequestedAtUtc))
-                                        {
-                                            <tr>
-                                                <td>@Clock.ToLocal(img.RequestedAtUtc).ToString(Clock.DateFormat)</td>
-                                                <td class="fw-semibold">@img.Modality</td>
-                                                <td class="text-muted">@(img.BodyPart ?? "—")</td>
-                                                <td class="text-muted">@img.RequestedByName</td>
-                                                <td>
-                                                    <span class="badge @(img.Status == "Reported" ? "bg-success" : img.Status == "Cancelled" ? "bg-danger" : "bg-warning text-dark")">
-                                                        @img.Status
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        }
+                    <div asp-roles="Admin,Doctor,Nurse,Radiologist" class="tab-pane fade" id="pane-img" role="tabpanel" aria-labelledby="tab-img" data-load="/patients/@p.Id/records/imaging">
+                        <p class="p-4 text-center text-muted small mb-0" role="status">Loading…</p>
                     </div>
-
-                    <!-- Invoices -->
-                    <div class="tab-pane fade" id="pane-inv" role="tabpanel">
-                        @if (!Model.Invoices.Any())
-                        {
-                            <div class="p-4 text-center text-muted small">No invoices recorded.</div>
-                        }
-                        else
-                        {
-                            <div class="table-responsive">
-                                <table class="table table-hover align-middle mb-0 small">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Invoice #</th>
-                                            <th>Total</th>
-                                            <th>Paid</th>
-                                            <th>Balance</th>
-                                            <th>Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach (var inv in Model.Invoices.OrderByDescending(x => x.CreatedAtUtc))
-                                        {
-                                            <tr>
-                                                <td class="fw-semibold">@inv.InvoiceNumber</td>
-                                                <td>@Hospital.Money(inv.TotalAmount)</td>
-                                                <td>@Hospital.Money(inv.PaidAmount)</td>
-                                                <td class="@(inv.BalanceDue > 0 ? "text-danger fw-semibold" : "text-success")">
-                                                    @Hospital.Money(inv.BalanceDue)
-                                                </td>
-                                                <td><span class="badge @InvStatusColor(inv.Status)">@inv.Status</span></td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        }
+                    <div asp-roles="Admin,AccountsManager,Doctor,Receptionist" class="tab-pane fade" id="pane-inv" role="tabpanel" aria-labelledby="tab-inv" data-load="/patients/@p.Id/records/invoices">
+                        <p class="p-4 text-center text-muted small mb-0" role="status">Loading…</p>
                     </div>
-
                 </div>
             </div>
 

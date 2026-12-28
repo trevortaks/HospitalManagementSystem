@@ -23,7 +23,6 @@ public sealed class AppointmentOrdersController(IHttpClientFactory f) : AppContr
 
         var patient     = client.GetFromJsonAsync<PatientResponse>($"/api/patients/{appointment.PatientId}", ct);
         var panels      = ListAsync<LabOrderPanelResponse>(client, "/api/lab-panels?activeOnly=true", ct);
-        var medications = ListAsync<MedicationResponse>(client, "/api/medications?activeOnly=true", ct);
         var encounters  = await ListAsync<EncounterResponse>(client, $"/api/encounters?appointmentId={id}", ct);
 
         var labs = new List<LabOrderResponse>();
@@ -42,7 +41,6 @@ public sealed class AppointmentOrdersController(IHttpClientFactory f) : AppContr
             Patient         = await patient,
             Encounter       = encounters.FirstOrDefault(e => !e.IsClosed),
             Panels          = await panels,
-            Medications     = await medications,
             LabOrders       = labs,
             ImagingRequests = imaging,
             Prescriptions   = prescriptions

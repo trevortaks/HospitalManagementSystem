@@ -4,6 +4,7 @@ namespace HospitalMS.Business.Services;
 
 public interface ISupplyChainService
 {
+    Task<PagedResult<SupplierResponse>> SearchSuppliersAsync(ListQuery list, CancellationToken cancellationToken = default);
     // Suppliers
     Task<IReadOnlyList<SupplierResponse>> GetAllSuppliersAsync(bool? activeOnly = null, CancellationToken cancellationToken = default);
     Task<SupplierResponse?> GetSupplierByIdAsync(Guid id, CancellationToken cancellationToken = default);

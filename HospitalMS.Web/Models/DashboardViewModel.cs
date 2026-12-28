@@ -18,7 +18,8 @@ public sealed class DoctorDashboardViewModel
 {
     public StaffMember Doctor { get; init; } = null!;
     public required VisitBoard Today { get; init; }
-    public IReadOnlyList<EncounterResponse> OpenEncounters { get; init; } = [];
+    /// <summary>The latest few, and how many there are.</summary>
+    public required PagedResult<EncounterResponse> OpenEncounters { get; init; }
     public int TotalPatientsSeen { get; init; }
 }
 

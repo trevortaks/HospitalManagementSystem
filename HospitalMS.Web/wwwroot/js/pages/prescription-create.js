@@ -1,7 +1,3 @@
-// Prescriptions/Create: warn when a controlled medication is selected.
-const medSelect = document.getElementById('medSelect');
-const controlledAlert = document.getElementById('controlledAlert');
-medSelect?.addEventListener('change', () => {
-    const opt = medSelect.selectedOptions[0];
-    controlledAlert.classList.toggle('d-none', opt?.dataset.controlled !== 'true');
-});
+// Prescriptions/Create and AppointmentOrders/Index: warn when a controlled medication is chosen.
+document.querySelector('input[name="MedicationId" i]')?.addEventListener('change', e =>
+    document.getElementById('controlledAlert').classList.toggle('d-none', !JSON.parse(e.target.dataset.choice).controlled));

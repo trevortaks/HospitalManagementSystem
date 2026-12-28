@@ -17,6 +17,24 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         return items.Select(ToChargeItemResponse).ToArray();
     }
 
+    public async Task<PagedResult<ChargeItemResponse>> SearchChargeItemsAsync(ListQuery list, CancellationToken cancellationToken = default)
+    {
+        var query = dbContext.ChargeItems.AsNoTracking();
+        if (list.Status is ActiveState.Active or ActiveState.Inactive) query = query.Where(x => x.IsActive == (list.Status == ActiveState.Active));
+        foreach (var word in Paging.Words(list.Text))
+            query = query.Where(x => x.Code.ToLower().Contains(word) || x.Description.ToLower().Contains(word) || (x.Category != null && x.Category.ToLower().Contains(word)));
+
+        var sorted = list.Sort switch
+        {
+            "description" => query.By(x => x.Description, list.Desc),
+            "category" => query.By(x => x.Category, list.Desc),
+            "price" => query.By(x => x.UnitPrice, list.Desc),
+            "status" => query.By(x => !x.IsActive, list.Desc),
+            _ => query.By(x => x.Code, list.Desc)
+        };
+        return await sorted.ToPageAsync(list.Page, list.PageSize, ToChargeItemResponse, cancellationToken);
+    }
+
     public async Task<ChargeItemResponse?> GetChargeItemByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var item = await dbContext.ChargeItems.AsNoTracking()
@@ -119,7 +137,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
 
     public async Task<InvoiceResponse?> GetInvoiceByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var invoice = await LoadInvoiceAsync(id, cancellationToken);
+        var invoice = await FindInvoiceAsync(id, cancellationToken);
         if (invoice is null) return null;
         var automatic = await dbContext.VisitCharges.Where(c => c.InvoiceId == id && c.InvoiceLineItemId != null)
             .Select(c => c.InvoiceLineItemId!.Value).ToListAsync(cancellationToken);
@@ -140,7 +158,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         };
         dbContext.Invoices.Add(invoice);
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToInvoiceResponse(await LoadInvoiceAsync(invoice.Id, cancellationToken)!);
+        return ToInvoiceResponse(await LoadInvoiceAsync(invoice.Id, cancellationToken));
     }
 
     public async Task<InvoiceResponse> UpdateInvoiceAsync(Guid id, UpdateInvoiceRequest request, CancellationToken cancellationToken = default)
@@ -160,7 +178,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         invoice.UpdatedAtUtc = DateTime.UtcNow;
         RecalculateTotals(invoice);
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToInvoiceResponse(await LoadInvoiceAsync(id, cancellationToken)!);
+        return ToInvoiceResponse(await LoadInvoiceAsync(id, cancellationToken));
     }
 
     public async Task<InvoiceResponse> AddLineItemAsync(Guid invoiceId, AddLineItemRequest request, CancellationToken cancellationToken = default)
@@ -190,7 +208,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         RecalculateTotals(invoice);
         invoice.UpdatedAtUtc = DateTime.UtcNow;
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToInvoiceResponse(await LoadInvoiceAsync(invoiceId, cancellationToken)!);
+        return ToInvoiceResponse(await LoadInvoiceAsync(invoiceId, cancellationToken));
     }
 
     public async Task<InvoiceResponse> RemoveLineItemAsync(Guid invoiceId, Guid lineItemId, CancellationToken cancellationToken = default)
@@ -217,7 +235,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         invoice.UpdatedAtUtc = DateTime.UtcNow;
         await dbContext.SaveChangesAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-        return ToInvoiceResponse(await LoadInvoiceAsync(invoiceId, cancellationToken)!);
+        return ToInvoiceResponse(await LoadInvoiceAsync(invoiceId, cancellationToken));
     }
 
     public async Task<InvoiceResponse> IssueInvoiceAsync(Guid id, CancellationToken cancellationToken = default)
@@ -243,7 +261,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         invoice.UpdatedAtUtc = DateTime.UtcNow;
         await dbContext.SaveChangesAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-        return ToInvoiceResponse(await LoadInvoiceAsync(id, cancellationToken)!);
+        return ToInvoiceResponse(await LoadInvoiceAsync(id, cancellationToken));
     }
 
     public async Task<InvoiceResponse> VoidInvoiceAsync(Guid id, CancellationToken cancellationToken = default)
@@ -275,7 +293,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         invoice.UpdatedAtUtc = DateTime.UtcNow;
         await dbContext.SaveChangesAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-        return ToInvoiceResponse(await LoadInvoiceAsync(id, cancellationToken)!);
+        return ToInvoiceResponse(await LoadInvoiceAsync(id, cancellationToken));
     }
 
     // ── Payments ─────────────────────────────────────────────────────────────
@@ -326,7 +344,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
             if (transaction is not null) await transaction.CommitAsync(ct);
             return true;
         }, cancellationToken);
-        return ToInvoiceResponse(await LoadInvoiceAsync(request.InvoiceId, cancellationToken)!);
+        return ToInvoiceResponse(await LoadInvoiceAsync(request.InvoiceId, cancellationToken));
     }
 
     public async Task<PaymentReceipt?> GetReceiptAsync(Guid invoiceId, Guid paymentId, CancellationToken cancellationToken = default)
@@ -362,7 +380,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         invoice.TotalAmount = invoice.SubtotalAmount - invoice.DiscountAmount + invoice.TaxAmount;
     }
 
-    private async Task<Invoice?> LoadInvoiceAsync(Guid id, CancellationToken cancellationToken) =>
+    private async Task<Invoice?> FindInvoiceAsync(Guid id, CancellationToken cancellationToken) =>
         await dbContext.Invoices
             .AsNoTracking()
             .Include(i => i.Patient)
@@ -375,6 +393,10 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
             .Include(i => i.CreditNotes)
             .AsSplitQuery()
             .FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
+
+    /// <summary>One that is known to be there, because it was just saved.</summary>
+    private async Task<Invoice> LoadInvoiceAsync(Guid id, CancellationToken cancellationToken) =>
+        await FindInvoiceAsync(id, cancellationToken) ?? throw new KeyNotFoundException($"Invoice '{id}' was not found.");
 
     private static ChargeItemResponse ToChargeItemResponse(ChargeItem c) =>
         new(c.Id, c.Code, c.Description, c.Category, c.UnitPrice, c.IsActive, c.CreatedAtUtc);

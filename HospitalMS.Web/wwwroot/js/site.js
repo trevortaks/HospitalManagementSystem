@@ -43,6 +43,24 @@ document.querySelectorAll('[data-attention]').forEach(bell => {
     button.addEventListener('show.bs.dropdown', load);
 });
 
+// <div class="tab-pane" data-load="/part-of-the-page"> — fetched when its tab is opened for the first time.
+document.querySelectorAll('.tab-pane[data-load]').forEach(pane => {
+    let loaded = false;
+    document.querySelector(`[data-bs-target="#${pane.id}"]`)?.addEventListener('show.bs.tab', async () => {
+        if (loaded) return;
+        loaded = true;
+        try {
+            const response = await fetch(pane.dataset.load);
+            // Signed out meanwhile: the answer is the sign-in page.
+            if (!response.ok || response.redirected) throw new Error();
+            pane.innerHTML = await response.text();
+        } catch {
+            loaded = false; // opening the tab again tries again
+            pane.innerHTML = '<p class="p-4 text-center text-muted small mb-0" role="alert">This could not be loaded. Open the tab again to retry.</p>';
+        }
+    });
+});
+
 // <button data-print> — prints the page.
 document.querySelectorAll('[data-print]').forEach(el =>
     el.addEventListener('click', () => window.print()));

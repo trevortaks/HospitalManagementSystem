@@ -1,8 +1,8 @@
-@model MedicationStockPage
+@model HospitalMS.Business.Models.MedicationResponse
 @{
     ViewData["Title"] = "Stock Item";
     ViewData["ActivePage"] = "Medications";
-    var m = Model.Medication;
+    var m = Model;
 }
 
 <div class="page-header">
@@ -23,24 +23,11 @@
         <form asp-action="Stock" asp-route-id="@m.Id" method="post" class="dash-card">
             <div class="dash-card-header"><h2 class="dash-card-title">Take from stock when dispensing</h2></div>
             <div class="pf-body">
-                @if (Model.Items.Count == 0)
-                {
-                    <div class="dash-card-note">There are no stock items yet. <a asp-controller="Inventory" asp-action="CreateItem">Add one</a></div>
-                }
-                else
-                {
-                    <div class="pf-field">
-                        <label for="inventoryItemId" class="pf-label">Stock item</label>
-                        <select id="inventoryItemId" name="inventoryItemId" class="pf-input" aria-describedby="itemHint">
-                            <option value="">None: dispensing leaves stock alone</option>
-                            @foreach (var i in Model.Items)
-                            {
-                                <option value="@i.Id" selected="@(i.Id == m.InventoryItemId)">@i.Name (@i.Code) · counted in @i.Unit · @i.CurrentStock in stock</option>
-                            }
-                        </select>
-                        <span class="pf-hint" id="itemHint">The item must be counted in what you hand out. Dispensing 30 takes 30 off its stock, so an item counted in boxes does not fit tablets.</span>
-                    </div>
-                }
+                <div class="pf-field">
+                    <label for="@SearchPick.InputId("InventoryItemId")" class="pf-label">Stock item</label>
+                    <partial name="_SearchPick" model="@(new SearchPick("InventoryItemId", "/pick-lists/stock-items", "Search by name or code…", "Stock items", m.InventoryItemId, m.InventoryItemName))" />
+                    <span class="pf-hint">Empty the box and dispensing leaves stock alone. The item must be counted in what you hand out: dispensing 30 takes 30 off its stock, so an item counted in boxes does not fit tablets. Not in the list? <a asp-controller="Inventory" asp-action="CreateItem">Add an item</a></span>
+                </div>
             </div>
             <div class="pf-footer">
                 <a asp-action="Index" class="pf-btn-cancel">Cancel</a>
@@ -49,3 +36,7 @@
         </form>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/search-pick.js" asp-append-version="true"></script>
+}

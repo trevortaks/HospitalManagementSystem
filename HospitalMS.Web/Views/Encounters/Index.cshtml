@@ -32,6 +32,7 @@
     </a>
 </div>
 
+<partial name="_OnlyOne" model="@(("doctorId", Model.Result.Items.FirstOrDefault()?.AttendingDoctorName))" />
 <partial name="_ListFilter" model="@Model.Filter("Name, MRN or complaint…", [HospitalMS.Business.Models.EncounterState.Open, HospitalMS.Business.Models.EncounterState.Closed])" />
 
 <div class="dash-card">

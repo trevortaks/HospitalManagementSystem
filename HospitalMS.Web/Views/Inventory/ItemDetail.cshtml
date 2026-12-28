@@ -3,7 +3,7 @@
 @{
     Layout = "_Layout";
     ViewData["ActivePage"] = "Inventory";
-    var txs = (IReadOnlyList<StockTransactionResponse>)ViewBag.Transactions;
+    var txs = (ListPage<StockTransactionResponse>)ViewBag.Transactions;
     var stock = (StockLevel)ViewBag.Stock;
 }
 
@@ -65,7 +65,7 @@
 <div class="row g-4">
     <div class="col-md-8">
         <h5 class="fw-semibold mb-3">Transaction History</h5>
-        @if (!txs.Any())
+        @if (txs.Result.Total == 0)
         {
             <div class="alert alert-info">No transactions recorded yet.</div>
         }
@@ -86,7 +86,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var tx in txs)
+                        @foreach (var tx in txs.Result.Items)
                         {
                             // Out and Waste are stored as positive amounts.
                             var change = tx.Type is "Out" or "Waste" ? -tx.Quantity : tx.Quantity;
@@ -110,6 +110,7 @@
                     </tbody>
                 </table>
             </div>
+            <partial name="_Pager" model="@txs.Pager("transaction", "transactions")" />
         }
     </div>
 

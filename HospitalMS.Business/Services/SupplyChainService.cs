@@ -17,6 +17,24 @@ public sealed class SupplyChainService(HospitalDbContext dbContext) : ISupplyCha
         return suppliers.Select(ToSupplierResponse).ToArray();
     }
 
+    public async Task<PagedResult<SupplierResponse>> SearchSuppliersAsync(ListQuery list, CancellationToken cancellationToken = default)
+    {
+        var query = dbContext.Suppliers.AsNoTracking();
+        if (list.Status is ActiveState.Active or ActiveState.Inactive) query = query.Where(x => x.IsActive == (list.Status == ActiveState.Active));
+        foreach (var word in Paging.Words(list.Text))
+            query = query.Where(x => x.Name.ToLower().Contains(word)
+                || (x.ContactName != null && x.ContactName.ToLower().Contains(word)) || (x.ContactPhone != null && x.ContactPhone.Contains(word))
+                || (x.ContactEmail != null && x.ContactEmail.ToLower().Contains(word)));
+
+        var sorted = list.Sort switch
+        {
+            "contact" => query.By(x => x.ContactName, list.Desc),
+            "status" => query.By(x => !x.IsActive, list.Desc),
+            _ => query.By(x => x.Name, list.Desc)
+        };
+        return await sorted.ToPageAsync(list.Page, list.PageSize, ToSupplierResponse, cancellationToken);
+    }
+
     public async Task<SupplierResponse?> GetSupplierByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var supplier = await dbContext.Suppliers.AsNoTracking()
@@ -84,7 +102,7 @@ public sealed class SupplyChainService(HospitalDbContext dbContext) : ISupplyCha
 
     public async Task<PurchaseOrderResponse?> GetPurchaseOrderByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var po = await LoadPurchaseOrderAsync(id, cancellationToken);
+        var po = await FindPurchaseOrderAsync(id, cancellationToken);
         return po is null ? null : ToPurchaseOrderResponse(po);
     }
 
@@ -121,7 +139,7 @@ public sealed class SupplyChainService(HospitalDbContext dbContext) : ISupplyCha
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToPurchaseOrderResponse(await LoadPurchaseOrderAsync(po.Id, cancellationToken)!);
+        return ToPurchaseOrderResponse(await LoadPurchaseOrderAsync(po.Id, cancellationToken));
     }
 
     public async Task<PurchaseOrderResponse> SubmitPurchaseOrderAsync(Guid id, CancellationToken cancellationToken = default)
@@ -133,7 +151,7 @@ public sealed class SupplyChainService(HospitalDbContext dbContext) : ISupplyCha
         po.Status = PurchaseOrderStatus.Submitted;
         po.UpdatedAtUtc = DateTime.UtcNow;
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToPurchaseOrderResponse(await LoadPurchaseOrderAsync(id, cancellationToken)!);
+        return ToPurchaseOrderResponse(await LoadPurchaseOrderAsync(id, cancellationToken));
     }
 
     public async Task<PurchaseOrderResponse> ApprovePurchaseOrderAsync(Guid id, CancellationToken cancellationToken = default)
@@ -145,7 +163,7 @@ public sealed class SupplyChainService(HospitalDbContext dbContext) : ISupplyCha
         po.Status = PurchaseOrderStatus.Approved;
         po.UpdatedAtUtc = DateTime.UtcNow;
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToPurchaseOrderResponse(await LoadPurchaseOrderAsync(id, cancellationToken)!);
+        return ToPurchaseOrderResponse(await LoadPurchaseOrderAsync(id, cancellationToken));
     }
 
     public async Task<PurchaseOrderResponse> CancelPurchaseOrderAsync(Guid id, CancellationToken cancellationToken = default)
@@ -159,7 +177,7 @@ public sealed class SupplyChainService(HospitalDbContext dbContext) : ISupplyCha
         po.Status = PurchaseOrderStatus.Cancelled;
         po.UpdatedAtUtc = DateTime.UtcNow;
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToPurchaseOrderResponse(await LoadPurchaseOrderAsync(id, cancellationToken)!);
+        return ToPurchaseOrderResponse(await LoadPurchaseOrderAsync(id, cancellationToken));
     }
 
     // ── Goods Receipts ────────────────────────────────────────────────────────
@@ -237,7 +255,7 @@ public sealed class SupplyChainService(HospitalDbContext dbContext) : ISupplyCha
             if (transaction is not null) await transaction.CommitAsync(ct);
             return receipt.Id;
         }, cancellationToken);
-        return ToGoodsReceiptResponse(await LoadReceiptAsync(receiptId, cancellationToken)!);
+        return ToGoodsReceiptResponse(await LoadReceiptAsync(receiptId, cancellationToken));
     }
 
     public async Task<IReadOnlyList<GoodsReceiptResponse>> GetReceiptsByPurchaseOrderAsync(Guid purchaseOrderId, CancellationToken cancellationToken = default)
@@ -254,19 +272,23 @@ public sealed class SupplyChainService(HospitalDbContext dbContext) : ISupplyCha
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private async Task<PurchaseOrder?> LoadPurchaseOrderAsync(Guid id, CancellationToken ct) =>
+    private async Task<PurchaseOrder?> FindPurchaseOrderAsync(Guid id, CancellationToken ct) =>
         await dbContext.PurchaseOrders.AsNoTracking()
             .Include(p => p.Supplier)
             .Include(p => p.OrderedByUser)
             .Include(p => p.Lines).ThenInclude(l => l.InventoryItem)
             .FirstOrDefaultAsync(p => p.Id == id, ct);
 
-    private async Task<GoodsReceipt?> LoadReceiptAsync(Guid id, CancellationToken ct) =>
+    /// <summary>One that is known to be there, because it was just saved.</summary>
+    private async Task<PurchaseOrder> LoadPurchaseOrderAsync(Guid id, CancellationToken ct) =>
+        await FindPurchaseOrderAsync(id, ct) ?? throw new KeyNotFoundException($"PurchaseOrder '{id}' was not found.");
+
+    private async Task<GoodsReceipt> LoadReceiptAsync(Guid id, CancellationToken ct) =>
         await dbContext.GoodsReceipts.AsNoTracking()
             .Include(r => r.PurchaseOrder)
             .Include(r => r.ReceivedByUser)
             .Include(r => r.Lines).ThenInclude(l => l.PurchaseOrderLine).ThenInclude(l => l.InventoryItem)
-            .FirstOrDefaultAsync(r => r.Id == id, ct);
+            .FirstAsync(r => r.Id == id, ct);
 
     private static SupplierResponse ToSupplierResponse(Supplier s) =>
         new(s.Id, s.Name, s.ContactName, s.ContactPhone, s.ContactEmail, s.Address, s.IsActive, s.CreatedAtUtc);

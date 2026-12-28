@@ -10,12 +10,12 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
 {
 
     [HttpGet]
-    public async Task<IActionResult> Index([FromQuery] ListQuery query, CancellationToken cancellationToken)
+    public async Task<IActionResult> Index([FromQuery] ListQuery query, [FromQuery] Guid? doctorId, CancellationToken cancellationToken)
     {
         var client = Api();
         if (query.PatientId is { } patientId)
             ViewBag.Patient = await client.GetFromJsonAsync<PatientResponse>($"/api/patients/{patientId}", cancellationToken);
-        return View(await GetPageAsync<EncounterResponse>(client, "/api/encounters/search", query, cancellationToken));
+        return View(await GetPageAsync<EncounterResponse>(client, "/api/encounters/search", query, cancellationToken, ("doctorId", doctorId?.ToString())));
     }
 
     [HttpGet("{id:guid}")]

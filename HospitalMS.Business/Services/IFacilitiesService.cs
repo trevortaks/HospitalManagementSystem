@@ -4,6 +4,8 @@ namespace HospitalMS.Business.Services;
 
 public interface IFacilitiesService
 {
+    Task<PagedResult<EquipmentResponse>> SearchEquipmentAsync(ListQuery list, CancellationToken cancellationToken = default);
+    Task<PagedResult<MaintenanceRequestResponse>> SearchRequestsAsync(ListQuery list, CancellationToken cancellationToken = default);
     // Rooms
     Task<IReadOnlyList<RoomResponse>> GetAllRoomsAsync(bool? activeOnly = null, CancellationToken cancellationToken = default);
     Task<RoomResponse?> GetRoomByIdAsync(Guid id, CancellationToken cancellationToken = default);

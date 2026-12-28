@@ -13,16 +13,8 @@ public sealed class SupplyChainController(IHttpClientFactory f) : AppController(
     // ── Suppliers ─────────────────────────────────────────────────────────────
 
     [HttpGet("suppliers")]
-    public async Task<IActionResult> Suppliers(CancellationToken cancellationToken)
-    {
-        var client = Api();
-        var suppliers = await client.GetFromJsonAsync<IReadOnlyList<SupplierResponse>>(
-            "/api/suppliers", cancellationToken) ?? [];
-
-        ViewData["Title"] = "Suppliers";
-        ViewData["ActivePage"] = "SupplyChain";
-        return View(suppliers);
-    }
+    public async Task<IActionResult> Suppliers([FromQuery] ListQuery query, CancellationToken cancellationToken) =>
+        View(await GetPageAsync<SupplierResponse>(Api(), "/api/suppliers/search", query, cancellationToken));
 
     [HttpGet("suppliers/create")]
     [RequireSession(UserRoles.Admin)]
@@ -62,20 +54,7 @@ public sealed class SupplyChainController(IHttpClientFactory f) : AppController(
         View(await GetPageAsync<PurchaseOrderResponse>(Api(), "/api/purchase-orders/search", query, cancellationToken));
 
     [HttpGet("purchase-orders/create")]
-    public async Task<IActionResult> CreatePurchaseOrder(CancellationToken cancellationToken)
-    {
-        var client = Api();
-        var suppliers = await client.GetFromJsonAsync<IReadOnlyList<SupplierResponse>>(
-            "/api/suppliers?activeOnly=true", cancellationToken) ?? [];
-        var items = await client.GetFromJsonAsync<IReadOnlyList<InventoryItemResponse>>(
-            "/api/inventory/items", cancellationToken) ?? [];
-
-        ViewBag.Suppliers = suppliers;
-        ViewBag.Items = items;
-        ViewData["Title"] = "Create Purchase Order";
-        ViewData["ActivePage"] = "SupplyChain";
-        return View();
-    }
+    public IActionResult CreatePurchaseOrder() => View();
 
     [HttpPost("purchase-orders/create")]
     public async Task<IActionResult> CreatePurchaseOrder(

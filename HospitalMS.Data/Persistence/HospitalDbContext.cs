@@ -363,6 +363,8 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .HasForeignKey(e => e.AttendingDoctorId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            // The lists open with the newest first: without these they sort the whole table for one page.
+            entity.HasIndex(e => e.StartedAtUtc);
             entity.HasIndex(e => e.PatientId);
             entity.HasIndex(e => e.AppointmentId, "IX_ClinicalEncounters_AppointmentId");
             entity.HasIndex(e => e.AppointmentId, "UX_ClinicalEncounters_OpenAppointment").IsUnique()
@@ -453,6 +455,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .HasForeignKey(p => p.DispensedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            entity.HasIndex(p => p.PrescribedAtUtc);
             entity.HasIndex(p => p.PatientId);
             entity.HasIndex(p => p.EncounterId);
             entity.HasIndex(p => p.Status);
@@ -551,6 +554,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .HasForeignKey(o => o.PanelId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            entity.HasIndex(o => o.OrderedAtUtc);
             entity.HasIndex(o => o.PatientId);
             entity.HasIndex(o => o.EncounterId);
             entity.HasIndex(o => o.Status);
@@ -607,6 +611,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .HasForeignKey(r => r.ReviewedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            entity.HasIndex(r => r.RequestedAtUtc);
             entity.HasIndex(r => r.PatientId);
             entity.HasIndex(r => r.EncounterId);
             entity.HasIndex(r => r.Status);
@@ -700,6 +705,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .HasForeignKey(i => i.CreatedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            entity.HasIndex(i => i.CreatedAtUtc);
             entity.HasIndex(i => i.PatientId);
             entity.HasIndex(i => i.Status);
         });

@@ -23,7 +23,15 @@ public interface IUserService
     Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<UserSummary>> GetAllAsync(CancellationToken cancellationToken = default);
     /// <summary>Active, non-patient accounts by display name.</summary>
-    Task<IReadOnlyList<StaffMember>> GetStaffAsync(CancellationToken cancellationToken = default);
+    /// <param name="roles">Only these; none means every role.</param>
+    Task<IReadOnlyList<StaffMember>> GetStaffAsync(IReadOnlyCollection<string>? roles = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Someone on the staff, active or not.</summary>
+    Task<StaffMember?> GetStaffMemberAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>One page of the accounts, with their profiles; <paramref name="role"/> limits it to one role.</summary>
+    Task<PagedResult<UserSummary>> GetPageAsync(ListQuery list, string? role = null, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<RoleCount>> CountByRoleAsync(CancellationToken cancellationToken = default);
     Task<UserSummary?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<UserSummary> UpdateProfileAsync(Guid id, UpdateUserProfileRequest request, CancellationToken cancellationToken = default);
     /// <summary>Throws <see cref="InvalidOperationException"/> rather than deactivate the last active Admin.</summary>

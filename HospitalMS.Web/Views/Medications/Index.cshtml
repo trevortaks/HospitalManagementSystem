@@ -1,4 +1,4 @@
-@model IReadOnlyList<HospitalMS.Business.Models.MedicationResponse>
+@model ListPage<HospitalMS.Business.Models.MedicationResponse>
 @{
     ViewData["Title"] = "Medications";
     ViewData["ActivePage"] = "Medications";
@@ -8,7 +8,7 @@
     <div>
         <div class="section-label">Pharmacy</div>
         <h1 class="page-header-title">Medications Catalogue</h1>
-        <div class="page-header-subtitle">Total: <strong>@Model.Count</strong></div>
+        <div class="page-header-subtitle">Total: <strong>@Model.Result.Total</strong></div>
     </div>
     <a asp-roles="Admin,Doctor" asp-action="Create" class="btn-primary-dash">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -18,23 +18,10 @@
     </a>
 </div>
 
-<!-- Search toolbar -->
-<div class="patients-toolbar">
-    <div class="patients-search-wrap">
-        <svg class="patients-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-        </svg>
-        <input type="text" id="medSearch" class="patients-search-input" placeholder="Search by name, brand or form…" autocomplete="off" />
-        <button type="button" class="patients-search-clear d-none" id="searchClear">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-        </button>
-    </div>
-</div>
+<partial name="_ListFilter" model="@Model.Filter("Name, brand or form…", HospitalMS.Business.Models.ActiveState.All)" />
 
 <div class="dash-card">
-    @if (!Model.Any())
+    @if (Model.Result.Total == 0)
     {
         <div class="patients-empty">
             <div class="patients-empty-icon">
@@ -43,8 +30,8 @@
                     <path d="M12 8v8"/><path d="M8 12h8"/>
                 </svg>
             </div>
-            <h3 class="patients-empty-title">No medications yet</h3>
-            <p class="patients-empty-text">Add the first medication to the catalogue.</p>
+            <h3 class="patients-empty-title">@(Model.Filtered ? "No medications match" : "No medications yet")</h3>
+            <p class="patients-empty-text">@(Model.Filtered ? "Change or clear the search." : "Add the first medication to the catalogue.")</p>
             <a asp-roles="Admin,Doctor" asp-action="Create" class="btn-primary-dash">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
@@ -56,27 +43,24 @@
     else
     {
         <div class="table-responsive">
-            <table class="patients-table" id="medTable">
+            <table class="patients-table">
                 <thead>
                     <tr>
-                        <th>Generic Name</th>
-                        <th>Brand</th>
-                        <th>Form</th>
+                        <th sort-by="name">Generic Name</th>
+                        <th sort-by="brand">Brand</th>
+                        <th sort-by="form">Form</th>
                         <th>Strength</th>
                         <th>Route</th>
                         <th>Controlled</th>
                         <th>Stock item</th>
-                        <th>Status</th>
+                        <th sort-by="status">Status</th>
                         <th class="col-actions"></th>
                     </tr>
                 </thead>
-                <tbody id="medBody">
-                    @foreach (var m in Model)
+                <tbody>
+                    @foreach (var m in Model.Result.Items)
                     {
-                        <tr class="patient-row med-row"
-                            data-name="@m.GenericName.ToLower()"
-                            data-brand="@(m.BrandName?.ToLower() ?? "")"
-                            data-form="@m.Form.ToLower()">
+                        <tr class="patient-row">
                             <td>
                                 <div class="pt-fullname">@m.GenericName</div>
                             </td>
@@ -151,18 +135,6 @@
                 </tbody>
             </table>
         </div>
-        <div id="noResults" class="patients-no-results d-none">
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-            </svg>
-            <p>No medications match <strong id="noResultsTerm"></strong></p>
-        </div>
-        <div class="patients-table-footer">
-            <span id="footerCount">Showing <strong>@Model.Count</strong> medication@(Model.Count == 1 ? "" : "s")</span>
-        </div>
+        <partial name="_Pager" model="@Model.Pager("medication", "medications")" />
     }
 </div>
-
-@section Scripts {
-    <script src="~/js/pages/medications-index.js" asp-append-version="true"></script>
-}

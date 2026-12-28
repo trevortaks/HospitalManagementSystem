@@ -9,7 +9,7 @@ namespace HospitalMS.API.Controllers;
 [ApiController]
 [Route("api/patients")]
 [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.Receptionist)]
-public sealed class PatientsController(IPatientService patientService) : ControllerBase
+public sealed class PatientsController(IPatientService patientService, IPatientRecordService records) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
@@ -33,6 +33,11 @@ public sealed class PatientsController(IPatientService patientService) : Control
         var patient = await patientService.GetByIdAsync(id, cancellationToken);
         return patient is null ? NotFound() : Ok(patient);
     }
+
+    /// <summary>How many records there are of each kind that the signed-in person may read.</summary>
+    [HttpGet("{id:guid}/counts")]
+    public async Task<IActionResult> GetCounts(Guid id, CancellationToken cancellationToken) =>
+        await records.CountAsync(id, cancellationToken) is { } counts ? Ok(counts) : NotFound();
 
     [HttpPost]
     public async Task<IActionResult> Create(

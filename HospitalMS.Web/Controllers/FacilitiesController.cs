@@ -42,18 +42,11 @@ public sealed class FacilitiesController(IHttpClientFactory f) : AppController(f
     }
 
     [HttpGet("equipment")]
-    public async Task<IActionResult> Equipment([FromQuery] string? status, CancellationToken ct)
+    public async Task<IActionResult> Equipment([FromQuery] ListQuery query, CancellationToken ct)
     {
         var client = Api();
-        var url = "/api/facilities/equipment" + (string.IsNullOrWhiteSpace(status) ? "" : $"?status={status}");
-        var equipment = await client.GetFromJsonAsync<IReadOnlyList<EquipmentResponse>>(url, ct) ?? [];
-        var rooms     = await client.GetFromJsonAsync<IReadOnlyList<RoomResponse>>("/api/facilities/rooms?activeOnly=true", ct) ?? [];
-
-        ViewBag.Status = status;
-        ViewBag.Rooms  = rooms;
-        ViewData["Title"]      = "Equipment";
-        ViewData["ActivePage"] = "Facilities";
-        return View(equipment);
+        ViewBag.Rooms = await client.GetFromJsonAsync<IReadOnlyList<RoomResponse>>("/api/facilities/rooms?activeOnly=true", ct) ?? [];
+        return View(await GetPageAsync<EquipmentResponse>(client, "/api/facilities/equipment/search", query, ct));
     }
 
     [HttpPost("equipment/create")]
@@ -79,22 +72,12 @@ public sealed class FacilitiesController(IHttpClientFactory f) : AppController(f
     }
 
     [HttpGet("maintenance")]
-    public async Task<IActionResult> MaintenanceRequests([FromQuery] string? status, CancellationToken ct)
+    public async Task<IActionResult> MaintenanceRequests([FromQuery] ListQuery query, CancellationToken ct)
     {
         var client = Api();
-        var url = "/api/facilities/maintenance-requests" + (string.IsNullOrWhiteSpace(status) ? "" : $"?status={status}");
-        var requests = await client.GetFromJsonAsync<IReadOnlyList<MaintenanceRequestResponse>>(url, ct) ?? [];
-        var rooms    = await client.GetFromJsonAsync<IReadOnlyList<RoomResponse>>("/api/facilities/rooms?activeOnly=true", ct) ?? [];
-        var equipment = await client.GetFromJsonAsync<IReadOnlyList<EquipmentResponse>>("/api/facilities/equipment", ct) ?? [];
-        var users    = await GetStaffAsync(client, ct);
-
-        ViewBag.Status    = status;
-        ViewBag.Rooms     = rooms;
-        ViewBag.Equipment = equipment;
-        ViewBag.Staff     = users;
-        ViewData["Title"]      = "Maintenance Requests";
-        ViewData["ActivePage"] = "Facilities";
-        return View(requests);
+        ViewBag.Rooms = await client.GetFromJsonAsync<IReadOnlyList<RoomResponse>>("/api/facilities/rooms?activeOnly=true", ct) ?? [];
+        ViewBag.Staff = await GetStaffAsync(client, ct);
+        return View(await GetPageAsync<MaintenanceRequestResponse>(client, "/api/facilities/maintenance-requests/search", query, ct));
     }
 
     [HttpPost("maintenance/create")]

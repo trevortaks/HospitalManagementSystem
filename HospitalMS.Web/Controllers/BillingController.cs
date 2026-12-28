@@ -193,14 +193,8 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
     // ── Charge Items ─────────────────────────────────────────────────────────
 
     [HttpGet("charge-items")]
-    public async Task<IActionResult> ChargeItems(CancellationToken cancellationToken)
-    {
-        var client = Api();
-        var items = await client.GetFromJsonAsync<IReadOnlyList<ChargeItemResponse>>("/api/charge-items", cancellationToken) ?? [];
-        ViewData["Title"] = "Charge Items";
-        ViewData["ActivePage"] = "Billing";
-        return View(items);
-    }
+    public async Task<IActionResult> ChargeItems([FromQuery] ListQuery query, CancellationToken cancellationToken) =>
+        View(await GetPageAsync<ChargeItemResponse>(Api(), "/api/charge-items/search", query, cancellationToken));
 
     [HttpGet("charge-items/create")]
     [RequireSession(UserRoles.Admin)]

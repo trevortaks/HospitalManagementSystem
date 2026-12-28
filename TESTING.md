@@ -46,6 +46,16 @@ path of the browser; without it they are skipped. CI runs them.
 export HOSPITALMS_TEST_BROWSER=/usr/bin/google-chrome
 ```
 
+## Performance
+`PageCostTests` run with the PostgreSQL tests: a page may not read more because there is more in the database. For times, set
+`HOSPITALMS_TEST_PERFORMANCE` to the file for the results; without it that test is skipped. Run it alone, on a machine that does nothing else:
+
+```bash
+HOSPITALMS_TEST_POSTGRES="Host=localhost;Port=5433;Username=postgres;Password=postgres" HOSPITALMS_TEST_PERFORMANCE="$PWD/measured.md" dotnet test HospitalMS.Tests -c Release --filter "FullyQualifiedName~PageMeasurements"
+```
+
+[PERFORMANCE.md](PERFORMANCE.md) has the results so far.
+
 ## Recovery test
 
 `deploy/backup/test-recovery.sh` makes backups of a synthetic installation in Docker, restores them and tries what can go wrong. CI runs it

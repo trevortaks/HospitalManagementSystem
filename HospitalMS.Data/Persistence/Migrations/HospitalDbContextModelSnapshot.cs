@@ -700,6 +700,8 @@ namespace HospitalMS.Data.Persistence.Migrations
 
                     b.HasIndex("PatientId");
 
+                    b.HasIndex("StartedAtUtc");
+
                     b.HasIndex(new[] { "AppointmentId" }, "IX_ClinicalEncounters_AppointmentId");
 
                     b.HasIndex(new[] { "AppointmentId" }, "UX_ClinicalEncounters_OpenAppointment")
@@ -1398,6 +1400,8 @@ namespace HospitalMS.Data.Persistence.Migrations
 
                     b.HasIndex("PatientId");
 
+                    b.HasIndex("RequestedAtUtc");
+
                     b.HasIndex("RequestedByUserId");
 
                     b.HasIndex("ReviewedByUserId");
@@ -1659,6 +1663,8 @@ namespace HospitalMS.Data.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedAtUtc");
+
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("DepartmentId");
@@ -1764,6 +1770,8 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("EncounterId");
+
+                    b.HasIndex("OrderedAtUtc");
 
                     b.HasIndex("OrderedByUserId");
 
@@ -2592,6 +2600,8 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.HasIndex("MedicationId");
 
                     b.HasIndex("PatientId");
+
+                    b.HasIndex("PrescribedAtUtc");
 
                     b.HasIndex("PrescribedByUserId");
 

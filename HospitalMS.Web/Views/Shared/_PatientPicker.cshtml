@@ -1,10 +1,3 @@
 @model PatientPicker
 @* Required patient search box; submits PatientId. The page must load js/search-pick.js. *@
-<div class="search-pick" data-search-pick="/pick-lists/patients" data-min-length="2" data-required="Choose a patient from the list.">
-    <input id="PatientSearch" type="text" class="pf-input" value="@Model.Label" placeholder="Search by name, MRN or phone…" autocomplete="off"
-           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="PatientSearchList" />
-    <input name="PatientId" type="hidden" value="@Model.Id" />
-    <ul id="PatientSearchList" class="search-pick-list" role="listbox" aria-label="Patient results" hidden></ul>
-    <div class="search-pick-status" role="status" hidden></div>
-</div>
-<span class="pf-error" role="alert"></span>
+<partial name="_SearchPick" model="@(new SearchPick("PatientId", "/pick-lists/patients", "Search by name, MRN or phone…", "Patient results", Model.Id, Model.Label, "Choose a patient from the list.", MinLength: 2))" />

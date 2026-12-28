@@ -82,6 +82,7 @@
             }
             break;
         case BalancesReport b:
+            var all = Context.Request.Query["all"] == "true";
             <p class="pf-hint">What is owed today on issued invoices. Ages count from the @(b.FromDueDate ? "due date where an invoice has one, and otherwise from the day of issue" : "day of issue").</p>
             <dl class="receipt-lines">
                 <dt class="receipt-total">Owed in total</dt><dd class="receipt-total">@M(b.Total)</dd>
@@ -100,10 +101,11 @@
                 </table></div>
             }
             <h2 class="dash-card-title mt-4">Patients and age of the debt</h2>
+            @if (!all && b.Patients.Count > 100) { <p class="pf-hint">The 100 who owe the most, of @b.Patients.Count. The totals have everyone. <a href="@ViewHelpers.UrlWith(Context.Request, ("all", "true"))" class="no-print">Show everyone</a></p> }
             <div class="table-responsive"><table class="dash-table">
                 <thead><tr><th>Patient</th>@foreach (var g in b.AgeGroups) { <th class="text-end">@g</th> }<th class="text-end">Owed</th><th class="text-end">Of it by insurers</th></tr></thead>
                 <tbody>
-                    @foreach (var p in b.Patients)
+                    @foreach (var p in all ? b.Patients : b.Patients.Take(100))
                     {
                         <tr><td><a href="/billing/invoices?patientId=@p.PatientId">@p.PatientName</a><div class="patient-mrn">@p.PatientMrn</div></td>@foreach (var a in p.Ages) { <td class="text-end">@M(a)</td> }<td class="text-end"><strong>@M(p.Balance)</strong></td><td class="text-end">@M(p.Insurer + p.Undecided)</td></tr>
                     }

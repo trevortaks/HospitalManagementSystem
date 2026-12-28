@@ -41,7 +41,7 @@ public sealed class BedManagementService(HospitalDbContext dbContext, HospitalCl
         };
         dbContext.Wards.Add(ward);
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToWardResponse(await LoadWardAsync(ward.Id, cancellationToken)!);
+        return ToWardResponse(await LoadWardAsync(ward.Id, cancellationToken));
     }
 
     public async Task<WardResponse> UpdateWardAsync(Guid id, UpdateWardRequest request, CancellationToken cancellationToken = default)
@@ -53,7 +53,7 @@ public sealed class BedManagementService(HospitalDbContext dbContext, HospitalCl
         ward.TotalBeds = request.TotalBeds;
         ward.FloorNumber = request.FloorNumber;
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToWardResponse(await LoadWardAsync(id, cancellationToken)!);
+        return ToWardResponse(await LoadWardAsync(id, cancellationToken));
     }
 
     public async Task<WardResponse> ToggleWardActiveAsync(Guid id, CancellationToken cancellationToken = default)
@@ -62,7 +62,7 @@ public sealed class BedManagementService(HospitalDbContext dbContext, HospitalCl
             ?? throw new KeyNotFoundException($"Ward '{id}' not found.");
         ward.IsActive = !ward.IsActive;
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToWardResponse(await LoadWardAsync(id, cancellationToken)!);
+        return ToWardResponse(await LoadWardAsync(id, cancellationToken));
     }
 
     // ── Beds ─────────────────────────────────────────────────────────────────
@@ -106,7 +106,7 @@ public sealed class BedManagementService(HospitalDbContext dbContext, HospitalCl
         };
         dbContext.Beds.Add(bed);
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToBedResponse(await LoadBedAsync(bed.Id, cancellationToken)!);
+        return ToBedResponse(await LoadBedAsync(bed.Id, cancellationToken));
     }
 
     public async Task<BedResponse> UpdateBedStatusAsync(Guid id, string status, CancellationToken cancellationToken = default)
@@ -120,7 +120,7 @@ public sealed class BedManagementService(HospitalDbContext dbContext, HospitalCl
         bed.Status = status;
         await dbContext.SaveChangesAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-        return ToBedResponse(await LoadBedAsync(id, cancellationToken)!);
+        return ToBedResponse(await LoadBedAsync(id, cancellationToken));
     }
 
     public async Task<BedResponse> ToggleBedActiveAsync(Guid id, CancellationToken cancellationToken = default)
@@ -132,7 +132,7 @@ public sealed class BedManagementService(HospitalDbContext dbContext, HospitalCl
         bed.IsActive = !bed.IsActive;
         await dbContext.SaveChangesAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-        return ToBedResponse(await LoadBedAsync(id, cancellationToken)!);
+        return ToBedResponse(await LoadBedAsync(id, cancellationToken));
     }
 
     private async Task CheckEmptyAsync(Guid bedId, CancellationToken cancellationToken)
@@ -203,7 +203,7 @@ public sealed class BedManagementService(HospitalDbContext dbContext, HospitalCl
         bed.Status = BedStatus.Occupied;
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return ToAllocationResponse(await LoadAllocationAsync(allocation.Id, cancellationToken)!);
+        return ToAllocationResponse(await LoadAllocationAsync(allocation.Id, cancellationToken));
     }
 
     public async Task<BedAllocationResponse> DischargePatientAsync(DischargePatientRequest request, CancellationToken cancellationToken = default)
@@ -245,7 +245,7 @@ public sealed class BedManagementService(HospitalDbContext dbContext, HospitalCl
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToAllocationResponse(await LoadAllocationAsync(allocation.Id, cancellationToken)!);
+        return ToAllocationResponse(await LoadAllocationAsync(allocation.Id, cancellationToken));
     }
 
     // ── Availability ─────────────────────────────────────────────────────────
@@ -268,23 +268,23 @@ public sealed class BedManagementService(HospitalDbContext dbContext, HospitalCl
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private async Task<Ward?> LoadWardAsync(Guid id, CancellationToken cancellationToken) =>
+    private async Task<Ward> LoadWardAsync(Guid id, CancellationToken cancellationToken) =>
         await dbContext.Wards.AsNoTracking()
             .Include(w => w.Beds)
-            .FirstOrDefaultAsync(w => w.Id == id, cancellationToken);
+            .FirstAsync(w => w.Id == id, cancellationToken);
 
-    private async Task<Bed?> LoadBedAsync(Guid id, CancellationToken cancellationToken) =>
+    private async Task<Bed> LoadBedAsync(Guid id, CancellationToken cancellationToken) =>
         await dbContext.Beds.AsNoTracking()
             .Include(b => b.Ward)
-            .FirstOrDefaultAsync(b => b.Id == id, cancellationToken);
+            .FirstAsync(b => b.Id == id, cancellationToken);
 
-    private async Task<BedAllocation?> LoadAllocationAsync(Guid id, CancellationToken cancellationToken) =>
+    private async Task<BedAllocation> LoadAllocationAsync(Guid id, CancellationToken cancellationToken) =>
         await dbContext.BedAllocations.AsNoTracking()
             .Include(a => a.Bed).ThenInclude(b => b.Ward)
             .Include(a => a.Patient)
             .Include(a => a.AdmittedByUser)
             .Include(a => a.DischargedByUser)
-            .FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+            .FirstAsync(a => a.Id == id, cancellationToken);
 
     private static WardResponse ToWardResponse(Ward w)
     {

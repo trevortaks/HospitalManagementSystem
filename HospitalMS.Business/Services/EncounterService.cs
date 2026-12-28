@@ -40,9 +40,10 @@ public sealed class EncounterService(HospitalDbContext dbContext, HospitalClock 
             .Include(e => e.Diagnoses)
             .Include(e => e.VitalSigns).ThenInclude(v => v.RecordedByUser);
 
-    public async Task<PagedResult<EncounterResponse>> SearchAsync(ListQuery list, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<EncounterResponse>> SearchAsync(ListQuery list, Guid? doctorId = null, CancellationToken cancellationToken = default)
     {
         var query = Detailed();
+        if (doctorId is { } doctor) query = query.Where(x => x.AttendingDoctorId == doctor);
         if (list.PatientId is { } patientId) query = query.Where(x => x.PatientId == patientId);
         if (list.Status is EncounterState.Open or EncounterState.Closed)
             query = query.Where(x => x.IsClosed == (list.Status == EncounterState.Closed));
@@ -63,6 +64,9 @@ public sealed class EncounterService(HospitalDbContext dbContext, HospitalClock 
         };
         return await sorted.ToPageAsync(list.Page, list.PageSize, ToResponse, cancellationToken);
     }
+
+    public Task<int> CountPatientsSeenAsync(Guid doctorId, CancellationToken cancellationToken = default) =>
+        dbContext.ClinicalEncounters.Where(e => e.AttendingDoctorId == doctorId).Select(e => e.PatientId).Distinct().CountAsync(cancellationToken);
 
     public async Task<IReadOnlyList<EncounterChoice>> GetChoicesAsync(Guid patientId, CancellationToken cancellationToken = default)
     {

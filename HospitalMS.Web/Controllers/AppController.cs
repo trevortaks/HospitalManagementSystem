@@ -38,11 +38,12 @@ public abstract class AppController(IHttpClientFactory httpClientFactory) : Cont
         return await response.Content.ReadFromJsonAsync<T>(cancellationToken);
     }
 
-    /// <summary>One page of a long list; <paramref name="url"/> is the list's search in the API.</summary>
-    protected static async Task<ListPage<T>> GetPageAsync<T>(HttpClient client, string url, ListQuery query, CancellationToken cancellationToken) =>
-        new((await client.GetFromJsonAsync<PagedResult<T>>(url + BuildQueryString(
+    /// <summary>One page of a long list; <paramref name="url"/> is the list's search in the API, and <paramref name="more"/> what else it is limited to.</summary>
+    protected static async Task<ListPage<T>> GetPageAsync<T>(
+        HttpClient client, string url, ListQuery query, CancellationToken cancellationToken, params (string Key, string? Value)[] more) =>
+        new((await client.GetFromJsonAsync<PagedResult<T>>(url + BuildQueryString([
             ("text", query.Text), ("status", query.Status), ("patientId", query.PatientId?.ToString()), ("encounterId", query.EncounterId?.ToString()),
-            ("sort", query.Sort), ("desc", query.Desc ? "true" : null), ("page", query.Page.ToString())), cancellationToken))!, query);
+            ("sort", query.Sort), ("desc", query.Desc ? "true" : null), ("page", query.Page.ToString()), .. more]), cancellationToken))!, query);
 
     /// <summary>Reads the signed-in patient's own data: null when the account has no patient record yet.</summary>
     protected static async Task<T?> GetLinkedAsync<T>(HttpClient client, string url, CancellationToken cancellationToken) where T : class
@@ -80,9 +81,19 @@ public abstract class AppController(IHttpClientFactory httpClientFactory) : Cont
 
     /// <summary>Active staff for pick lists, optionally limited to some roles.</summary>
     protected static async Task<IReadOnlyList<StaffMember>> GetStaffAsync(HttpClient client, CancellationToken cancellationToken, params string[] roles)
+        => await client.GetFromJsonAsync<List<StaffMember>>($"/api/staff{BuildQueryString([.. roles.Select(r => ("roles", (string?)r))])}", cancellationToken) ?? [];
+
+    /// <summary>A medication as a form shows it, for example "Amoxicillin (Amoxil) — Tablet 500 mg".</summary>
+    protected static string MedicationLabel(MedicationResponse m) =>
+        $"{m.GenericName}{(m.BrandName is null ? "" : $" ({m.BrandName})")} — {m.Form} {m.Strength}".TrimEnd();
+
+    /// <summary>One page of the accounts of a role, with the numbers above it.</summary>
+    protected async Task<StaffListPage> GetStaffListAsync(string role, ListQuery query, CancellationToken cancellationToken)
     {
-        var staff = await client.GetFromJsonAsync<List<StaffMember>>("/api/staff", cancellationToken) ?? [];
-        return roles.Length == 0 ? staff : [.. staff.Where(s => roles.Contains(s.Role))];
+        var client = Api();
+        var page = GetPageAsync<UserSummary>(client, "/api/users/page", query, cancellationToken, ("role", role));
+        var counts = await client.GetFromJsonAsync<IReadOnlyList<RoleCount>>("/api/users/counts", cancellationToken) ?? [];
+        return new StaffListPage(await page, counts.FirstOrDefault(c => c.Role == role) ?? new RoleCount(role, 0, 0));
     }
 
     /// <summary>The starting value of a form's patient search box: empty unless a patient is already known.</summary>

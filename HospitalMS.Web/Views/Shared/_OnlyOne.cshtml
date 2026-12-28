@@ -1,0 +1,6 @@
+@model (string Key, string? Name)
+@* Says that a list shows one patient or doctor only. *@
+@if (!string.IsNullOrEmpty(Context.Request.Query[Model.Key]))
+{
+    <p class="pf-hint mb-3">Only @(Model.Name ?? "one person") · <a href="@ViewHelpers.UrlWith(Context.Request, (Model.Key, null), ("page", null))">Show everyone</a></p>
+}

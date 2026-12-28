@@ -57,5 +57,6 @@ Completed, or ends as Cancelled or No show. `AppointmentLifecycle` holds the rul
 - [DEPLOYMENT.md](DEPLOYMENT.md)
 - [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md)
 - [TESTING.md](TESTING.md)
+- [PERFORMANCE.md](PERFORMANCE.md)
 - [SECURITY.md](SECURITY.md)
 - [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md)

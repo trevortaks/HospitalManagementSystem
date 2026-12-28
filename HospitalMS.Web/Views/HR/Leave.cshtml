@@ -1,11 +1,9 @@
-@model List<HospitalMS.Business.Models.LeaveRequestResponse>
+@model ListPage<HospitalMS.Business.Models.LeaveRequestResponse>
 @using HospitalMS.Data.Persistence.Entities
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Leave Requests";
     ViewData["ActivePage"] = "HR";
-    var employees = ViewData["Employees"] as List<HospitalMS.Business.Models.EmployeeRecordResponse> ?? [];
-    var currentStatus = ViewData["CurrentStatus"] as string ?? "";
 
     string StatusBadge(string s) => s switch {
         LeaveRequestStatus.Pending  => "bg-warning text-dark",
@@ -26,17 +24,10 @@
     </div>
 </div>
 
-<div class="d-flex gap-2 mb-3">
-    <a asp-action="Leave" class="btn btn-sm @(string.IsNullOrEmpty(currentStatus) ? "btn-dark" : "btn-outline-dark")">All</a>
-    @foreach (var s in new[] { LeaveRequestStatus.Pending, LeaveRequestStatus.Approved, LeaveRequestStatus.Rejected, LeaveRequestStatus.Cancelled })
-    {
-        <a asp-action="Leave" asp-route-status="@s"
-           class="btn btn-sm @(currentStatus == s ? "btn-dark" : "btn-outline-secondary")">@s</a>
-    }
-</div>
+<partial name="_ListFilter" model="@Model.Filter("Employee name or number…", [LeaveRequestStatus.Pending, LeaveRequestStatus.Approved, LeaveRequestStatus.Rejected, LeaveRequestStatus.Cancelled])" />
 
 <div class="card border-0 shadow-sm">
-    @if (!Model.Any())
+    @if (Model.Result.Total == 0)
     {
         <div class="card-body text-center text-muted py-5">No leave requests found.</div>
     }
@@ -46,18 +37,18 @@
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th>Employee</th>
-                        <th>Type</th>
-                        <th>From</th>
+                        <th sort-by="employee">Employee</th>
+                        <th sort-by="type">Type</th>
+                        <th sort-by="from">From</th>
                         <th>To</th>
                         <th class="text-center">Days</th>
-                        <th>Status</th>
-                        <th>Requested</th>
+                        <th sort-by="status">Status</th>
+                        <th sort-by="requested" sort-default="desc">Requested</th>
                         <th></th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var l in Model)
+                    @foreach (var l in Model.Result.Items)
                     {
                         <tr>
                             <td class="fw-semibold small">@l.EmployeeName</td>
@@ -93,7 +84,7 @@
                 </tbody>
             </table>
         </div>
-        <div class="card-footer text-muted small">@Model.Count request(s)</div>
+        <partial name="_Pager" model="@Model.Pager("request", "requests")" />
     }
 </div>
 
@@ -109,14 +100,8 @@
                 <div class="modal-body">
                     <div class="row g-3">
                         <div class="col-12">
-                            <label for="EmployeeRecordId" class="form-label small fw-semibold">Employee *</label>
-                            <select id="EmployeeRecordId" name="EmployeeRecordId" class="form-select" required>
-                                <option value="">— Select employee —</option>
-                                @foreach (var e in employees)
-                                {
-                                    <option value="@e.Id">@e.FullName (@e.EmployeeNumber)</option>
-                                }
-                            </select>
+                            <label for="@SearchPick.InputId("EmployeeRecordId")" class="form-label small fw-semibold">Employee *</label>
+                            <partial name="_SearchPick" model="@(new SearchPick("EmployeeRecordId", "/pick-lists/employees", "Search by name or number…", "Employees", Required: "Choose an employee from the list."))" />
                         </div>
                         <div class="col-12">
                             <label class="form-label small fw-semibold">Leave Type *</label>
@@ -149,3 +134,7 @@
         </form>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/search-pick.js" asp-append-version="true"></script>
+}

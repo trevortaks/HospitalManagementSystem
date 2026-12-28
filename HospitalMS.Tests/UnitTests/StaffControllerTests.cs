@@ -17,11 +17,9 @@ public sealed class StaffControllerTests
     public async Task GetAll_ShowsPatientsOnlyDoctors(string role, int expected)
     {
         var service = new Mock<IUserService>();
-        service.Setup(s => s.GetStaffAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
-        [
-            new StaffMember(Guid.NewGuid(), "Doc", UserRoles.Doctor),
-            new StaffMember(Guid.NewGuid(), "Nina", UserRoles.Nurse)
-        ]);
+        StaffMember[] everyone = [new(Guid.NewGuid(), "Doc", UserRoles.Doctor), new(Guid.NewGuid(), "Nina", UserRoles.Nurse)];
+        service.Setup(s => s.GetStaffAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<string>? roles, CancellationToken _) => [.. everyone.Where(s => roles!.Contains(s.Role))]);
         var controller = new StaffController(service.Object)
         {
             ControllerContext = new ControllerContext
@@ -33,7 +31,7 @@ public sealed class StaffControllerTests
             }
         };
 
-        var result = Assert.IsType<OkObjectResult>(await controller.GetAll(CancellationToken.None));
+        var result = Assert.IsType<OkObjectResult>(await controller.GetAll([UserRoles.Doctor, UserRoles.Nurse], CancellationToken.None));
 
         var staff = Assert.IsAssignableFrom<IEnumerable<StaffMember>>(result.Value).ToList();
         Assert.Equal(expected, staff.Count);

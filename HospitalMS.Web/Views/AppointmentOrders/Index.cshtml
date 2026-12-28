@@ -163,45 +163,32 @@ else
             <form asp-action="Prescribe" asp-route-id="@a.Id" method="post" class="dash-card h-100" data-order-form>
                 <div class="pf-section-header"><h2 class="pf-section-title mb-0">Prescription</h2></div>
                 <div class="pf-body">
-                    @if (Model.Medications.Count == 0)
-                    {
-                        <p class="text-muted mb-0">No medications are set up yet. Add them under Medications.</p>
-                    }
-                    else
-                    {
-                        <div class="pf-field mb-3">
-                            <label class="pf-label" for="medSelect">Medication <span class="pf-required">*</span></label>
-                            <select id="medSelect" name="medicationId" class="pf-input" required>
-                                <option value="">— Select —</option>
-                                @foreach (var m in Model.Medications)
-                                {
-                                    <option value="@m.Id" data-controlled="@m.IsControlled.ToString().ToLower()">@m.GenericName@(m.BrandName is null ? "" : $" ({m.BrandName})") — @m.Form @m.Strength</option>
-                                }
-                            </select>
+                    <div class="pf-field mb-3">
+                        <label class="pf-label" for="@SearchPick.InputId("medicationId")">Medication <span class="pf-required">*</span></label>
+                        <partial name="_SearchPick" model="@(new SearchPick("medicationId", "/pick-lists/medications", "Search by name, brand or form…", "Medications", Required: "Choose a medication from the list."))" />
+                    </div>
+                    <div id="controlledAlert" class="alert alert-warning py-2 small d-none" role="alert">
+                        <strong>Controlled substance</strong> — ensure special prescribing authority requirements are met.
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6 pf-field">
+                            <label class="pf-label" for="dose">Dose <span class="pf-required">*</span></label>
+                            <input id="dose" name="dose" class="pf-input" maxlength="100" placeholder="e.g. 500 mg" required />
                         </div>
-                        <div id="controlledAlert" class="alert alert-warning py-2 small d-none" role="alert">
-                            <strong>Controlled substance</strong> — ensure special prescribing authority requirements are met.
+                        <div class="col-6 pf-field">
+                            <label class="pf-label" for="frequency">Frequency <span class="pf-required">*</span></label>
+                            <input id="frequency" name="frequency" class="pf-input" maxlength="100" placeholder="e.g. TDS" required />
                         </div>
-                        <div class="row g-3 mb-3">
-                            <div class="col-6 pf-field">
-                                <label class="pf-label" for="dose">Dose <span class="pf-required">*</span></label>
-                                <input id="dose" name="dose" class="pf-input" maxlength="100" placeholder="e.g. 500 mg" required />
-                            </div>
-                            <div class="col-6 pf-field">
-                                <label class="pf-label" for="frequency">Frequency <span class="pf-required">*</span></label>
-                                <input id="frequency" name="frequency" class="pf-input" maxlength="100" placeholder="e.g. TDS" required />
-                            </div>
-                        </div>
-                        <div class="pf-field mb-3">
-                            <label class="pf-label" for="durationDays">Duration (days)</label>
-                            <input id="durationDays" name="durationDays" type="number" min="1" class="pf-input" placeholder="e.g. 7" />
-                        </div>
-                        <div class="pf-field mb-3">
-                            <label class="pf-label" for="instructions">Instructions</label>
-                            <textarea id="instructions" name="instructions" class="pf-input" rows="2" maxlength="1000" placeholder="e.g. Take with food."></textarea>
-                        </div>
-                        <button type="submit" class="btn-primary-dash">Prescribe</button>
-                    }
+                    </div>
+                    <div class="pf-field mb-3">
+                        <label class="pf-label" for="durationDays">Duration (days)</label>
+                        <input id="durationDays" name="durationDays" type="number" min="1" class="pf-input" placeholder="e.g. 7" />
+                    </div>
+                    <div class="pf-field mb-3">
+                        <label class="pf-label" for="instructions">Instructions</label>
+                        <textarea id="instructions" name="instructions" class="pf-input" rows="2" maxlength="1000" placeholder="e.g. Take with food."></textarea>
+                    </div>
+                    <button type="submit" class="btn-primary-dash">Prescribe</button>
                 </div>
             </form>
         </div>
@@ -266,6 +253,7 @@ else
 </div>
 
 @section Scripts {
+    <script src="~/js/search-pick.js" asp-append-version="true"></script>
     <script src="~/js/pages/prescription-create.js" asp-append-version="true"></script>
     <script src="~/js/pages/consultation.js" asp-append-version="true"></script>
 }

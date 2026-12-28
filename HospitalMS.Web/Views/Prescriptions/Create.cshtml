@@ -3,7 +3,6 @@
     ViewData["Title"] = "New Prescription";
     ViewData["ActivePage"] = "Prescriptions";
 
-    var meds    = ViewBag.Medications as IReadOnlyList<HospitalMS.Business.Models.MedicationResponse> ?? [];
     var doctors = ViewBag.Doctors     as IReadOnlyList<HospitalMS.Business.Models.StaffMember>       ?? [];
 }
 
@@ -73,17 +72,9 @@
                             <span class="pf-hint">The encounter this prescription belongs to.</span>
                         </div>
                         <div class="pf-field">
-                            <label asp-for="MedicationId" class="pf-label">Medication <span class="pf-required">*</span></label>
-                            <select asp-for="MedicationId" class="pf-input" id="medSelect">
-                                <option value="">— Select medication —</option>
-                                @foreach (var m in meds)
-                                {
-                                    <option value="@m.Id" data-controlled="@m.IsControlled.ToString().ToLower()">
-                                        @m.GenericName@(m.BrandName is not null ? $" ({m.BrandName})" : "") — @m.Form@(m.Strength is not null ? $" {m.Strength}" : "")
-                                    </option>
-                                }
-                            </select>
-                            <span asp-validation-for="MedicationId" class="pf-error"></span>
+                            <label for="@SearchPick.InputId("MedicationId")" class="pf-label">Medication <span class="pf-required">*</span></label>
+                            <partial name="_SearchPick" model="@(new SearchPick("MedicationId", "/pick-lists/medications", "Search by name, brand or form…", "Medications",
+                                Model.MedicationId == Guid.Empty ? null : Model.MedicationId, ViewBag.MedicationName as string, "Choose a medication from the list."))" />
                         </div>
                     </div>
 
@@ -139,7 +130,7 @@
                     Tips
                 </div>
                 <ul class="pf-tips-list">
-                    <li>Only <strong>active</strong> medications appear in the dropdown.</li>
+                    <li>Only <strong>active</strong> medications are found.</li>
                     <li>Prescriptions enter <strong>Active</strong> status and await pharmacist dispensing.</li>
                     <li>Common frequency codes: <code>OD</code> (once daily), <code>BD</code> (twice), <code>TDS</code> (three times), <code>QDS</code> (four times), <code>PRN</code> (as needed).</li>
                 </ul>

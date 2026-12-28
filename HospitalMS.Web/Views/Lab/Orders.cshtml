@@ -34,6 +34,7 @@
     </a>
 </div>
 
+<partial name="_OnlyOne" model="@(("patientId", Model.Result.Items.FirstOrDefault()?.PatientName))" />
 <partial name="_ListFilter" model="@Model.Filter("Name, MRN or panel…", LabOrderStatus.All)" />
 
 <div class="dash-card">

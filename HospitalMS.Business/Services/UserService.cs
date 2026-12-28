@@ -142,11 +142,40 @@ public sealed class UserService(
         return users.Select(ToSummary).ToArray();
     }
 
-    public async Task<IReadOnlyList<StaffMember>> GetStaffAsync(CancellationToken cancellationToken = default)
+    public async Task<PagedResult<UserSummary>> GetPageAsync(ListQuery list, string? role = null, CancellationToken cancellationToken = default)
     {
-        var users = await dbContext.Users
-            .AsNoTracking()
-            .Where(u => u.IsActive && u.Role != UserRoles.Patient)
+        var query = dbContext.Users.AsNoTracking();
+        if (!string.IsNullOrEmpty(role)) query = query.Where(u => u.Role == role);
+        if (list.Status is ActiveState.Active or ActiveState.Inactive) query = query.Where(u => u.IsActive == (list.Status == ActiveState.Active));
+        foreach (var word in Paging.Words(list.Text))
+            query = query.Where(u => u.Username.ToLower().Contains(word) || u.Email.ToLower().Contains(word)
+                || (u.FirstName != null && u.FirstName.ToLower().Contains(word)) || (u.LastName != null && u.LastName.ToLower().Contains(word))
+                || (u.PhoneNumber != null && u.PhoneNumber.Contains(word)) || (u.Specialization != null && u.Specialization.ToLower().Contains(word)));
+
+        var sorted = list.Sort switch
+        {
+            "email" => query.By(u => u.Email, list.Desc),
+            "specialization" => query.By(u => u.Specialization, list.Desc),
+            "status" => query.By(u => !u.IsActive, list.Desc),
+            "created" => query.By(u => u.CreatedAtUtc, list.Desc),
+            _ => query.By(u => u.Username, list.Desc)
+        };
+        return await sorted.ToPageAsync(list.Page, list.PageSize, ToSummary, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<RoleCount>> CountByRoleAsync(CancellationToken cancellationToken = default) =>
+        [.. (await dbContext.Users.GroupBy(u => u.Role).Select(g => new { Role = g.Key, All = g.Count(), Active = g.Count(u => u.IsActive) }).ToListAsync(cancellationToken))
+            .Select(r => new RoleCount(r.Role, r.Active, r.All - r.Active)).OrderBy(r => r.Role)];
+
+    public async Task<StaffMember?> GetStaffMemberAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await dbContext.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id && u.Role != UserRoles.Patient, cancellationToken) is { } user
+            ? new StaffMember(user.Id, PersonName.Of(user), user.Role) : null;
+
+    public async Task<IReadOnlyList<StaffMember>> GetStaffAsync(IReadOnlyCollection<string>? roles = null, CancellationToken cancellationToken = default)
+    {
+        var staff = dbContext.Users.AsNoTracking().Where(u => u.IsActive && u.Role != UserRoles.Patient);
+        if (roles is { Count: > 0 }) staff = staff.Where(u => roles.Contains(u.Role));
+        var users = await staff
             .Select(u => new { u.Id, u.FirstName, u.LastName, u.Username, u.Role })
             .ToListAsync(cancellationToken);
 

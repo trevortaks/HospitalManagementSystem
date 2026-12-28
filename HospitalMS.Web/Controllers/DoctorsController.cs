@@ -12,16 +12,8 @@ public sealed class DoctorsController(IHttpClientFactory f) : AppController(f)
 {
 
     [HttpGet("")]
-    public async Task<IActionResult> Index(CancellationToken ct)
-    {
-        var client  = Api();
-        var allUsers = await client.GetFromJsonAsync<List<UserSummary>>("/api/users", ct) ?? [];
-        var doctors  = allUsers.Where(u => u.Role == UserRoles.Doctor).ToList();
-
-        ViewData["Title"]      = "Doctors";
-        ViewData["ActivePage"] = "Doctors";
-        return View(doctors);
-    }
+    public async Task<IActionResult> Index([FromQuery] ListQuery query, CancellationToken ct) =>
+        View(await GetStaffListAsync(UserRoles.Doctor, query, ct));
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Details(Guid id, CancellationToken ct)
@@ -29,8 +21,8 @@ public sealed class DoctorsController(IHttpClientFactory f) : AppController(f)
         var client = Api();
 
         var staffTask       = client.GetFromJsonAsync<UserSummary>($"/api/users/{id}", ct);
-        var appointmentsTask= client.GetFromJsonAsync<IReadOnlyList<AppointmentResponse>>($"/api/appointments?doctorUserId={id}", ct);
-        var encountersTask  = client.GetFromJsonAsync<IReadOnlyList<EncounterResponse>>($"/api/encounters?attendingDoctorId={id}", ct);
+        var appointmentsTask= client.GetFromJsonAsync<PagedResult<AppointmentResponse>>($"/api/appointments/search?doctorUserId={id}&pageSize=10", ct);
+        var encountersTask  = client.GetFromJsonAsync<PagedResult<EncounterResponse>>($"/api/encounters/search?doctorId={id}&pageSize=10", ct);
         var employeesTask   = client.GetFromJsonAsync<IReadOnlyList<EmployeeRecordResponse>>($"/api/hr/employees?userId={id}", ct);
 
         await Task.WhenAll(staffTask, appointmentsTask, encountersTask, employeesTask);
@@ -40,18 +32,16 @@ public sealed class DoctorsController(IHttpClientFactory f) : AppController(f)
 
         var employeeRecord = (await employeesTask ?? []).FirstOrDefault();
 
-        IReadOnlyList<LeaveRequestResponse> leaveRequests = [];
-        if (employeeRecord is not null)
-            leaveRequests = await client.GetFromJsonAsync<IReadOnlyList<LeaveRequestResponse>>(
-                $"/api/hr/leave-requests?employeeRecordId={employeeRecord.Id}", ct) ?? [];
+        var leaveRequests = employeeRecord is null ? null : await client.GetFromJsonAsync<PagedResult<LeaveRequestResponse>>(
+            $"/api/hr/leave-requests/search?employeeRecordId={employeeRecord.Id}&pageSize=10", ct);
 
         ViewData["ActivePage"] = "Doctors";
         return View(new StaffDetailViewModel
         {
             Staff          = staff,
             EmployeeRecord = employeeRecord,
-            Appointments   = await appointmentsTask ?? [],
-            Encounters     = await encountersTask ?? [],
+            Appointments   = await appointmentsTask,
+            Encounters     = (await encountersTask)!,
             LeaveRequests  = leaveRequests
         });
     }

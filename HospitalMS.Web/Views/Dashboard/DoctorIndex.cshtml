@@ -59,7 +59,7 @@
                 </svg>
             </div>
             <div class="stat-body">
-                <div class="stat-value">@Model.OpenEncounters.Count</div>
+                <div class="stat-value">@Model.OpenEncounters.Total</div>
                 <div class="stat-label">Open Encounters</div>
                 <div class="stat-sub text-warning">Awaiting closure</div>
             </div>
@@ -113,9 +113,9 @@
         <div class="dash-card h-100">
             <div class="dash-card-header">
                 <h2 class="dash-card-title">Open Encounters</h2>
-                <a asp-controller="Encounters" asp-action="Index" class="dash-card-action">View all</a>
+                <a href="/encounters?doctorId=@s.Id&status=Open" class="dash-card-action">View all</a>
             </div>
-            @if (!Model.OpenEncounters.Any())
+            @if (Model.OpenEncounters.Total == 0)
             {
                 <div class="dash-empty py-3">
                     <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -127,7 +127,7 @@
             else
             {
                 <div class="px-3 pb-2">
-                    @foreach (var e in Model.OpenEncounters.Take(6))
+                    @foreach (var e in Model.OpenEncounters.Items)
                     {
                         <div class="d-flex align-items-center gap-2 py-2 border-bottom">
                             <div style="width:8px;height:8px;border-radius:50%;background:var(--success);flex-shrink:0"></div>
@@ -139,11 +139,11 @@
                                class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:.72rem">Open</a>
                         </div>
                     }
-                    @if (Model.OpenEncounters.Count > 6)
+                    @if (Model.OpenEncounters.Total > Model.OpenEncounters.Items.Count)
                     {
                         <div class="text-center pt-2">
-                            <a asp-controller="Encounters" asp-action="Index" class="small text-muted">
-                                +@(Model.OpenEncounters.Count - 6) more
+                            <a href="/encounters?doctorId=@s.Id&status=Open" class="small text-muted">
+                                +@(Model.OpenEncounters.Total - Model.OpenEncounters.Items.Count) more
                             </a>
                         </div>
                     }

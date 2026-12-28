@@ -353,6 +353,126 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
     }
 
     [BrowserFact]
+    public async Task ThePatientsTabs_LoadWhenOpened_AndFormsFindRecordsBySearching()
+    {
+        var doctor = await AddStaffAsync("dr.banda", UserRoles.Doctor);
+        await AddStaffAsync("boss", UserRoles.Admin);
+        var medication = await AddAsync(TestFixtures.CreateMedication());
+        var jane = await AddAsync(TestFixtures.CreatePatient(firstName: "Jane"));
+        for (var i = 0; i < 12; i++)
+        {
+            var encounter = await AddAsync(TestFixtures.CreateEncounter(patientId: jane.Id, attendingDoctorId: doctor.Id));
+            await AddAsync(TestFixtures.CreatePrescription(encounterId: encounter.Id, patientId: jane.Id, prescribedByUserId: doctor.Id, medicationId: medication.Id));
+        }
+        var supplier = await AddAsync(TestFixtures.CreateSupplier());
+        var category = await AddAsync(TestFixtures.CreateInventoryCategory());
+        foreach (var name in new[] { "Gloves", "Syringes" }) await AddAsync(new InventoryItem { CategoryId = category.Id, Code = name[..2], Name = name, UnitCost = 3 });
+
+        var banda = await SignInPageAsync("dr.banda", phone: true);
+        var asked = new List<string>();
+        banda.Request += (_, r) => { if (r.Url.Contains("/records/")) asked.Add(r.Url[(r.Url.LastIndexOf('/') + 1)..]); };
+        await banda.GotoAsync($"/patients/{jane.Id}");
+        Assert.Empty(asked);
+        await Expect(banda.Locator("#tab-enc")).ToContainTextAsync("12"); // the number is there before the records
+        await banda.ClickAsync("#tab-enc");
+        await Expect(banda.Locator("#pane-enc tbody tr")).ToHaveCountAsync(10);
+        await banda.ClickAsync("#tab-rx");
+        await Expect(banda.Locator("#pane-rx tbody tr")).ToHaveCountAsync(10);
+        await banda.ClickAsync("#tab-enc");
+        await Expect(banda.Locator("#pane-enc")).ToBeVisibleAsync();
+        Assert.Equal(["encounters", "prescriptions"], asked); // once each
+        Assert.False(await IsTooWideAsync(banda));
+
+        // Without a connection it says so, and opening the tab again tries again.
+        await banda.Context.SetOfflineAsync(true);
+        await banda.ClickAsync("#tab-lab");
+        await Expect(banda.Locator("#pane-lab")).ToContainTextAsync("could not be loaded");
+        await banda.Context.SetOfflineAsync(false);
+        await banda.ClickAsync("#tab-enc");
+        await banda.ClickAsync("#tab-lab");
+        await Expect(banda.Locator("#pane-lab")).ToContainTextAsync("No lab orders recorded.");
+        _problems.RemoveAll(p => p.Contains("ERR_INTERNET_DISCONNECTED"));
+
+        await banda.ClickAsync("#tab-enc");
+        await banda.Locator("#pane-enc").GetByRole(AriaRole.Link, new() { Name = "See all" }).ClickAsync();
+        await Expect(banda.Locator("tbody tr")).ToHaveCountAsync(12);
+
+        // An order with two lines: each has a search box of its own, and brings its usual cost.
+        var boss = await SignInPageAsync("boss");
+        await boss.GotoAsync("/supply-chain/purchase-orders/create");
+        await boss.ClickAsync("#addLineBtn");
+        await boss.Locator("#SupplierSearch").PressSequentiallyAsync("med");
+        await boss.Locator("#SupplierSearchList [role=option]").ClickAsync();
+        await boss.Locator("#ItemSearch1").PressSequentiallyAsync("glo");
+        await boss.Locator("#ItemSearchList1 [role=option]").ClickAsync();
+        await Expect(boss.Locator("[name=UnitCosts]").First).ToHaveValueAsync("3");
+        await boss.Locator("#ItemSearch2").PressSequentiallyAsync("syr");
+        await boss.Locator("main button[type=submit]").ClickAsync(); // nothing chosen yet on the second line
+        await Expect(boss.GetByText("Choose an item from the list.")).ToBeVisibleAsync();
+        await boss.Locator("#ItemSearch2").ClickAsync();
+        await boss.Locator("#ItemSearchList2 [role=option]").ClickAsync();
+        await boss.Locator("main button[type=submit]").ClickAsync();
+        await Expect(boss.GetByText("Gloves").First).ToBeVisibleAsync();
+        await using (var context = CreateContext())
+        {
+            var order = await context.PurchaseOrders.Include(o => o.Lines).SingleAsync();
+            Assert.Equal((supplier.Id, 2), (order.SupplierId, order.Lines.Select(l => l.InventoryItemId).Distinct().Count()));
+        }
+
+        // Prescribing: a controlled medication says so, and the order goes to the medication that was chosen.
+        await AddAsync(TestFixtures.CreateMedication(genericName: "Morphine", brandName: null, isControlled: true));
+        await banda.GotoAsync($"/prescriptions/create?patientId={jane.Id}");
+        await banda.Locator("#MedicationSearch").PressSequentiallyAsync("amox");
+        await banda.Locator("#MedicationSearchList [role=option]").ClickAsync();
+        await Expect(banda.Locator("#controlledAlert")).ToBeHiddenAsync();
+        await banda.Locator("#MedicationSearch").FillAsync("");
+        await banda.Locator("#MedicationSearch").PressSequentiallyAsync("morph");
+        await banda.Locator("#MedicationSearchList [role=option]").ClickAsync();
+        await Expect(banda.Locator("#controlledAlert")).ToBeVisibleAsync();
+        Assert.False(await IsTooWideAsync(banda));
+
+        // The same during a consultation. Unsaved notes do not carry an order without a medication past the check.
+        var visit = await AddAsync(TestFixtures.CreateAppointment(patientId: jane.Id, doctorUserId: doctor.Id));
+        var consultation = TestFixtures.CreateEncounter(patientId: jane.Id, attendingDoctorId: doctor.Id);
+        consultation.AppointmentId = visit.Id;
+        await AddAsync(consultation);
+        await banda.GotoAsync($"/appointments/{visit.Id}/orders");
+        await banda.Locator("#notesForm textarea").First.FillAsync("Coughs at night");
+        await banda.FillAsync("#dose", "5 mg");
+        await banda.FillAsync("#frequency", "OD");
+        await banda.GetByRole(AriaRole.Button, new() { Name = "Prescribe", Exact = true }).ClickAsync();
+        await Expect(banda.GetByText("Choose a medication from the list.")).ToBeVisibleAsync();
+        await banda.Locator("#medicationSearch").PressSequentiallyAsync("morph");
+        await banda.Locator("#medicationSearchList [role=option]").ClickAsync();
+        await banda.GetByRole(AriaRole.Button, new() { Name = "Prescribe", Exact = true }).ClickAsync();
+        await Expect(banda.Locator("table").GetByText("Morphine")).ToBeVisibleAsync();
+        await using (var context = CreateContext())
+            Assert.Equal(1, await context.Prescriptions.CountAsync(p => p.EncounterId == consultation.Id && p.Medication.GenericName == "Morphine"));
+
+        // An optional box: words that name nothing are not left out silently.
+        await boss.GotoAsync($"/medications/{medication.Id}/stock");
+        await boss.Locator("#InventoryItemSearch").PressSequentiallyAsync("nothing like it");
+        await boss.Locator("main button[type=submit]").ClickAsync();
+        await Expect(boss.GetByText("Choose one from the list, or empty the box.")).ToBeVisibleAsync();
+        await boss.Locator("#InventoryItemSearch").FillAsync("");
+        await boss.Locator("#InventoryItemSearch").PressSequentiallyAsync("glo");
+        await boss.Locator("#InventoryItemSearchList [role=option]").ClickAsync();
+        await boss.Locator("main button[type=submit]").ClickAsync();
+        await boss.WaitForURLAsync(url => !url.EndsWith("/stock"));
+        await using (var context = CreateContext()) Assert.NotNull((await context.Medications.SingleAsync(m => m.Id == medication.Id)).InventoryItemId);
+
+        var problems = new List<string>();
+        await boss.SetViewportSizeAsync(390, 844);
+        foreach (var url in new[] { "/doctors", $"/doctors/{doctor.Id}", "/nurses", "/hr", "/hr/leave", "/medications", $"/medications/{medication.Id}/stock", "/inventory/items", "/supply-chain/suppliers",
+                     "/supply-chain/purchase-orders/create", "/facilities/equipment", "/facilities/maintenance", "/quality", "/quality/feedback", "/billing/charge-items", $"/billing/invoices?patientId={jane.Id}" })
+        {
+            await boss.GotoAsync(url);
+            if (await IsTooWideAsync(boss)) problems.Add($"{url} scrolls sideways on a phone");
+        }
+        AssertNone(_problems.Concat(problems));
+    }
+
+    [BrowserFact]
     public async Task Lists_Documents_AndTheBell()
     {
         var doctor = await AddStaffAsync("dr.banda", UserRoles.Doctor);

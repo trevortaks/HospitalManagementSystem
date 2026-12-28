@@ -26,8 +26,12 @@ public sealed class EncountersController(IEncounterService encounterService) : C
 
     /// <summary>One page of the list, searched and sorted by the database.</summary>
     [HttpGet("search")]
-    public async Task<IActionResult> Search([FromQuery] ListQuery query, CancellationToken cancellationToken) =>
-        Ok(await encounterService.SearchAsync(query, cancellationToken));
+    public async Task<IActionResult> Search([FromQuery] ListQuery query, [FromQuery] Guid? doctorId, CancellationToken cancellationToken) =>
+        Ok(await encounterService.SearchAsync(query, doctorId, cancellationToken));
+
+    [HttpGet("patients-seen")]
+    public async Task<IActionResult> CountPatientsSeen([FromQuery] Guid doctorId, CancellationToken cancellationToken) =>
+        Ok(await encounterService.CountPatientsSeenAsync(doctorId, cancellationToken));
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)

@@ -23,6 +23,9 @@ public sealed record UserSummary(
 /// <summary>What any signed-in user may see about a staff member.</summary>
 public sealed record StaffMember(Guid Id, string Name, string Role);
 
+/// <summary>How many accounts of a role can sign in, and how many cannot.</summary>
+public sealed record RoleCount(string Role, int Active, int Inactive);
+
 public sealed record UpdateUserProfileRequest(
     [StringLength(100)] string? FirstName = null,
     [StringLength(100)] string? LastName = null,

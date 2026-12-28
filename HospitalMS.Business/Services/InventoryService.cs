@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using HospitalMS.Business.Models;
 using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence;
@@ -12,20 +13,14 @@ public sealed class InventoryService(HospitalDbContext dbContext, HospitalClock 
 
     public async Task<IReadOnlyList<InventoryCategoryResponse>> GetAllCategoriesAsync(bool? activeOnly = null, CancellationToken cancellationToken = default)
     {
-        var query = dbContext.InventoryCategories.AsNoTracking()
-            .Include(c => c.Items)
-            .AsQueryable();
+        var query = dbContext.InventoryCategories.AsQueryable();
         if (activeOnly == true) query = query.Where(c => c.IsActive);
-        var cats = await query.OrderBy(c => c.Name).ToListAsync(cancellationToken);
-        return cats.Select(ToCategoryResponse).ToArray();
+        return await query.OrderBy(c => c.Name).Select(ToCategoryResponse).ToArrayAsync(cancellationToken);
     }
 
     public async Task<InventoryCategoryResponse?> GetCategoryByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var cat = await dbContext.InventoryCategories.AsNoTracking()
-            .Include(c => c.Items)
-            .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
-        return cat is null ? null : ToCategoryResponse(cat);
+        return await dbContext.InventoryCategories.Where(c => c.Id == id).Select(ToCategoryResponse).FirstOrDefaultAsync(cancellationToken);
     }
 
     public async Task<InventoryCategoryResponse> CreateCategoryAsync(CreateInventoryCategoryRequest request, CancellationToken cancellationToken = default)
@@ -33,7 +28,7 @@ public sealed class InventoryService(HospitalDbContext dbContext, HospitalClock 
         var cat = new InventoryCategory { Name = request.Name, Description = request.Description };
         dbContext.InventoryCategories.Add(cat);
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToCategoryResponse(await LoadCategoryAsync(cat.Id, cancellationToken)!);
+        return await LoadCategoryAsync(cat.Id, cancellationToken);
     }
 
     public async Task<InventoryCategoryResponse> ToggleCategoryActiveAsync(Guid id, CancellationToken cancellationToken = default)
@@ -42,7 +37,7 @@ public sealed class InventoryService(HospitalDbContext dbContext, HospitalClock 
             ?? throw new KeyNotFoundException($"Category '{id}' not found.");
         cat.IsActive = !cat.IsActive;
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToCategoryResponse(await LoadCategoryAsync(id, cancellationToken)!);
+        return await LoadCategoryAsync(id, cancellationToken);
     }
 
     // ── Items ────────────────────────────────────────────────────────────────
@@ -57,6 +52,28 @@ public sealed class InventoryService(HospitalDbContext dbContext, HospitalClock 
         var responses = items.Select(ToItemResponse).ToArray();
         if (lowStockOnly == true) responses = [.. responses.Where(r => r.IsLowStock)];
         return responses;
+    }
+
+    public async Task<PagedResult<InventoryItemResponse>> SearchItemsAsync(
+        ListQuery list, Guid? categoryId = null, bool lowStockOnly = false, CancellationToken cancellationToken = default)
+    {
+        IQueryable<InventoryItem> query = dbContext.InventoryItems.AsNoTracking().Include(i => i.Category);
+        if (categoryId is { } category) query = query.Where(x => x.CategoryId == category);
+        if (lowStockOnly) query = query.Where(x => x.CurrentStock <= x.ReorderLevel);
+        if (list.Status is ActiveState.Active or ActiveState.Inactive) query = query.Where(x => x.IsActive == (list.Status == ActiveState.Active));
+        foreach (var word in Paging.Words(list.Text))
+            query = query.Where(x => x.Name.ToLower().Contains(word) || x.Code.ToLower().Contains(word));
+
+        var sorted = list.Sort switch
+        {
+            "code" => query.By(x => x.Code, list.Desc),
+            "category" => query.By(x => x.Category.Name, list.Desc),
+            "stock" => query.By(x => x.CurrentStock, list.Desc),
+            "cost" => query.By(x => x.UnitCost, list.Desc),
+            "status" => query.By(x => !x.IsActive, list.Desc),
+            _ => query.By(x => x.Name, list.Desc)
+        };
+        return await sorted.ToPageAsync(list.Page, list.PageSize, ToItemResponse, cancellationToken);
     }
 
     public async Task<InventoryItemResponse?> GetItemByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -84,7 +101,7 @@ public sealed class InventoryService(HospitalDbContext dbContext, HospitalClock 
         };
         dbContext.InventoryItems.Add(item);
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToItemResponse(await LoadItemAsync(item.Id, cancellationToken)!);
+        return ToItemResponse(await LoadItemAsync(item.Id, cancellationToken));
     }
 
     public async Task<InventoryItemResponse> UpdateItemAsync(Guid id, UpdateInventoryItemRequest request, CancellationToken cancellationToken = default)
@@ -97,7 +114,7 @@ public sealed class InventoryService(HospitalDbContext dbContext, HospitalClock 
         item.ReorderLevel = request.ReorderLevel;
         item.UnitCost = request.UnitCost;
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToItemResponse(await LoadItemAsync(id, cancellationToken)!);
+        return ToItemResponse(await LoadItemAsync(id, cancellationToken));
     }
 
     public async Task<InventoryItemResponse> ToggleItemActiveAsync(Guid id, CancellationToken cancellationToken = default)
@@ -106,10 +123,19 @@ public sealed class InventoryService(HospitalDbContext dbContext, HospitalClock 
             ?? throw new KeyNotFoundException($"Item '{id}' not found.");
         item.IsActive = !item.IsActive;
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToItemResponse(await LoadItemAsync(id, cancellationToken)!);
+        return ToItemResponse(await LoadItemAsync(id, cancellationToken));
     }
 
     // ── Stock Operations ─────────────────────────────────────────────────────
+
+    public Task<PagedResult<StockTransactionResponse>> SearchTransactionsAsync(Guid itemId, ListQuery list, CancellationToken cancellationToken = default) =>
+        dbContext.StockTransactions.AsNoTracking()
+            .Include(t => t.Item)
+            .Include(t => t.Batch)
+            .Include(t => t.PerformedByUser)
+            .Where(t => t.ItemId == itemId)
+            .OrderByDescending(t => t.TransactedAtUtc)
+            .ToPageAsync(list.Page, list.PageSize, ToTransactionResponse, cancellationToken);
 
     public async Task<IReadOnlyList<StockTransactionResponse>> GetTransactionsByItemAsync(Guid itemId, CancellationToken cancellationToken = default)
     {
@@ -209,7 +235,7 @@ public sealed class InventoryService(HospitalDbContext dbContext, HospitalClock 
             if (transaction is not null) await transaction.CommitAsync(ct);
             return tx.Id;
         }, cancellationToken);
-        return ToTransactionResponse((await LoadTransactionAsync(id, cancellationToken))!);
+        return ToTransactionResponse(await LoadTransactionAsync(id, cancellationToken));
     }
 
     /// <summary>Counting an item makes its stock right again, whatever was missing before.</summary>
@@ -279,24 +305,23 @@ public sealed class InventoryService(HospitalDbContext dbContext, HospitalClock 
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private async Task<InventoryCategory?> LoadCategoryAsync(Guid id, CancellationToken ct) =>
-        await dbContext.InventoryCategories.AsNoTracking()
-            .Include(c => c.Items)
-            .FirstOrDefaultAsync(c => c.Id == id, ct);
+    private Task<InventoryCategoryResponse> LoadCategoryAsync(Guid id, CancellationToken ct) =>
+        dbContext.InventoryCategories.Where(c => c.Id == id).Select(ToCategoryResponse).FirstAsync(ct);
 
-    private async Task<InventoryItem?> LoadItemAsync(Guid id, CancellationToken ct) =>
+    private async Task<InventoryItem> LoadItemAsync(Guid id, CancellationToken ct) =>
         await dbContext.InventoryItems.AsNoTracking()
             .Include(i => i.Category)
-            .FirstOrDefaultAsync(i => i.Id == id, ct);
+            .FirstAsync(i => i.Id == id, ct);
 
-    private async Task<StockTransaction?> LoadTransactionAsync(Guid id, CancellationToken ct) =>
+    private async Task<StockTransaction> LoadTransactionAsync(Guid id, CancellationToken ct) =>
         await dbContext.StockTransactions.AsNoTracking()
             .Include(t => t.Item)
             .Include(t => t.Batch)
             .Include(t => t.PerformedByUser)
-            .FirstOrDefaultAsync(t => t.Id == id, ct);
+            .FirstAsync(t => t.Id == id, ct);
 
-    private static InventoryCategoryResponse ToCategoryResponse(InventoryCategory c) =>
+    // An expression, so that the database counts the items.
+    private static readonly Expression<Func<InventoryCategory, InventoryCategoryResponse>> ToCategoryResponse = c =>
         new(c.Id, c.Name, c.Description, c.IsActive, c.CreatedAtUtc, c.Items.Count);
 
     private static InventoryItemResponse ToItemResponse(InventoryItem i) =>

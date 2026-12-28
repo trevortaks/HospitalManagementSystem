@@ -20,6 +20,10 @@ public sealed class InventoryItemsController(IInventoryService inventoryService)
         return Ok(items);
     }
 
+    [HttpGet("search")]
+    public async Task<IActionResult> Search([FromQuery] ListQuery query, [FromQuery] Guid? categoryId, [FromQuery] bool lowStockOnly, CancellationToken cancellationToken) =>
+        Ok(await inventoryService.SearchItemsAsync(query, categoryId, lowStockOnly, cancellationToken));
+
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
@@ -61,6 +65,10 @@ public sealed class InventoryItemsController(IInventoryService inventoryService)
         var txs = await inventoryService.GetTransactionsByItemAsync(id, cancellationToken);
         return Ok(txs);
     }
+
+    [HttpGet("{id:guid}/transactions/search")]
+    public async Task<IActionResult> SearchTransactions([FromQuery] ListQuery query, Guid id, CancellationToken cancellationToken) =>
+        Ok(await inventoryService.SearchTransactionsAsync(id, query, cancellationToken));
 
     [HttpGet("{id:guid}/stock")]
     public async Task<IActionResult> GetStockLevel(Guid id, CancellationToken cancellationToken) =>

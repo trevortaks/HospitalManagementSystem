@@ -121,6 +121,7 @@ public sealed class PortalServiceTests : IntegrationTestBase
         var svc = TestServices.Portal(ctx);
         var result = await svc.GetAppointmentsAsync(_userId);
 
+        Assert.NotNull(result);
         Assert.Single(result);
     }
 
@@ -139,6 +140,7 @@ public sealed class PortalServiceTests : IntegrationTestBase
         var svc = TestServices.Portal(ctx);
         var result = await svc.GetPrescriptionsAsync(_userId);
 
+        Assert.NotNull(result);
         Assert.Single(result);
     }
 
@@ -154,6 +156,7 @@ public sealed class PortalServiceTests : IntegrationTestBase
         var svc = TestServices.Portal(ctx);
         var result = await svc.GetEncountersAsync(_userId);
 
+        Assert.NotNull(result);
         Assert.Single(result);
     }
 

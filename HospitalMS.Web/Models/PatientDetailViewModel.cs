@@ -5,10 +5,8 @@ namespace HospitalMS.Web.Models;
 public sealed class PatientDetailViewModel
 {
     public PatientResponse Patient { get; init; } = null!;
-    public IReadOnlyList<AppointmentResponse> Appointments { get; init; } = [];
-    public IReadOnlyList<EncounterResponse> Encounters { get; init; } = [];
-    public IReadOnlyList<PrescriptionResponse> Prescriptions { get; init; } = [];
-    public IReadOnlyList<LabOrderResponse> LabOrders { get; init; } = [];
-    public IReadOnlyList<ImagingRequestResponse> ImagingRequests { get; init; } = [];
-    public IReadOnlyList<InvoiceResponse> Invoices { get; init; } = [];
+    public required PatientRecordCounts Counts { get; init; }
+
+    /// <summary>The tab that is open at first; the others load when someone opens them.</summary>
+    public required PatientRecords Appointments { get; init; }
 }

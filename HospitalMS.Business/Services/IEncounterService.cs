@@ -4,7 +4,10 @@ namespace HospitalMS.Business.Services;
 
 public interface IEncounterService
 {
-    Task<PagedResult<EncounterResponse>> SearchAsync(ListQuery list, CancellationToken cancellationToken = default);
+    /// <param name="doctorId">Only what this doctor attends.</param>
+    Task<PagedResult<EncounterResponse>> SearchAsync(ListQuery list, Guid? doctorId = null, CancellationToken cancellationToken = default);
+    /// <summary>How many different patients a doctor has had an encounter with.</summary>
+    Task<int> CountPatientsSeenAsync(Guid doctorId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<EncounterResponse>> GetAllAsync(Guid? patientId = null, bool? isClosed = null, Guid? attendingDoctorId = null, Guid? appointmentId = null, CancellationToken cancellationToken = default);
     /// <summary>A patient's encounters for a pick list: open ones first, then newest first.</summary>
     Task<IReadOnlyList<EncounterChoice>> GetChoicesAsync(Guid patientId, CancellationToken cancellationToken = default);

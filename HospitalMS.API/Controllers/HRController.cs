@@ -44,6 +44,13 @@ public sealed class HRController(IHRService hrService) : ControllerBase
         [FromQuery] string? status, [FromQuery] Guid? departmentId, [FromQuery] Guid? userId, CancellationToken ct)
         => Ok(await hrService.GetEmployeesAsync(status, departmentId, userId, ct));
 
+    [HttpGet("employees/search")]
+    public async Task<IActionResult> SearchEmployees([FromQuery] ListQuery query, [FromQuery] Guid? departmentId, CancellationToken ct) =>
+        Ok(await hrService.SearchEmployeesAsync(query, departmentId, ct));
+
+    [HttpGet("employees/missing")]
+    public async Task<IActionResult> GetStaffWithoutRecord(CancellationToken ct) => Ok(await hrService.GetStaffWithoutRecordAsync(ct));
+
     [HttpGet("employees/{id:guid}")]
     public async Task<IActionResult> GetEmployee(Guid id, CancellationToken ct)
     {
@@ -77,6 +84,10 @@ public sealed class HRController(IHRService hrService) : ControllerBase
     public async Task<IActionResult> GetLeaveRequests(
         [FromQuery] string? status, [FromQuery] Guid? employeeRecordId, CancellationToken ct)
         => Ok(await hrService.GetLeaveRequestsAsync(status, employeeRecordId, ct));
+
+    [HttpGet("leave-requests/search")]
+    public async Task<IActionResult> SearchLeaveRequests([FromQuery] ListQuery query, [FromQuery] Guid? employeeRecordId, CancellationToken ct) =>
+        Ok(await hrService.SearchLeaveRequestsAsync(query, employeeRecordId, ct));
 
     [HttpPost("leave-requests")]
     public async Task<IActionResult> CreateLeaveRequest(

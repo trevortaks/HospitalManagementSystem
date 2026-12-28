@@ -19,57 +19,42 @@ public sealed class PredictiveAnalyticsService(HospitalDbContext dbContext) : IP
         var cutoff30 = now.AddDays(-30);
         var cutoff90 = now.AddDays(-90);
 
-        var patients = await dbContext.Patients
-            .AsNoTracking()
+        var born65 = Ages.BornAfter(65, now);
+
+        // Each reason is looked up once for everyone, not once per patient.
+        var manyDiagnoses = dbContext.Diagnoses.Where(d => d.CreatedAtUtc >= cutoff90 && d.Encounter.StartedAtUtc >= cutoff90)
+            .GroupBy(d => d.Encounter.PatientId).Where(g => g.Count() >= 3).Select(g => g.Key);
+        var seenLately = dbContext.ClinicalEncounters.Where(e => e.StartedAtUtc >= cutoff30).Select(e => e.PatientId);
+        var manyPrescriptions = dbContext.Prescriptions.Where(r => r.PrescribedAtUtc >= cutoff90 && r.Encounter.StartedAtUtc >= cutoff90)
+            .GroupBy(r => r.Encounter.PatientId).Where(g => g.Count() >= 2).Select(g => g.Key);
+
+        // The database finds the reasons and takes the highest scores; the texts are put to them here.
+        var highest = await dbContext.Patients
+            .Select(p => new
+            {
+                p.Id, p.FirstName, p.LastName,
+                IsOld = p.DateOfBirth <= born65,
+                ManyDiagnoses = manyDiagnoses.Contains(p.Id),
+                SeenLately = seenLately.Contains(p.Id),
+                ManyPrescriptions = manyPrescriptions.Contains(p.Id)
+            })
+            .Where(p => p.IsOld || p.ManyDiagnoses || p.SeenLately || p.ManyPrescriptions)
+            .OrderByDescending(p => (p.IsOld ? 20 : 0) + (p.ManyDiagnoses ? 20 : 0) + (p.SeenLately ? 30 : 0) + (p.ManyPrescriptions ? 10 : 0))
+            .ThenBy(p => p.LastName).ThenBy(p => p.FirstName).ThenBy(p => p.Id)
+            .Take(topN)
             .ToListAsync(ct);
 
-        var recentEncounters = await dbContext.ClinicalEncounters
-            .Where(e => e.StartedAtUtc >= cutoff90)
-            .AsNoTracking()
-            .ToListAsync(ct);
-
-        var diagnoses = await dbContext.Diagnoses
-            .Where(d => d.CreatedAtUtc >= cutoff90)
-            .AsNoTracking()
-            .ToListAsync(ct);
-
-        var prescriptions = await dbContext.Prescriptions
-            .Where(p => p.PrescribedAtUtc >= cutoff90)
-            .AsNoTracking()
-            .ToListAsync(ct);
-
-        var scores = patients.Select(p =>
+        return [.. highest.Select(p =>
         {
             double score = 0;
             var factors = new List<string>();
-
-            var age = CalculateAge(p.DateOfBirth, now);
-            if (age >= 65) { score += 20; factors.Add("Age ≥ 65"); }
-
-            var patDiagnoses = diagnoses.Count(d => d.EncounterId != Guid.Empty
-                && recentEncounters.Any(e => e.PatientId == p.Id && e.Id == d.EncounterId));
-            if (patDiagnoses >= 3) { score += 20; factors.Add("≥3 recent diagnoses"); }
-
-            var patEncounters = recentEncounters.Where(e => e.PatientId == p.Id).ToList();
-            var hasRecentEncounter = patEncounters.Any(e => e.StartedAtUtc >= cutoff30);
-            if (hasRecentEncounter) { score += 30; factors.Add("Encounter within 30 days"); }
-
-            var patPrescriptions = prescriptions.Count(pr =>
-                patEncounters.Any(e => e.Id == pr.EncounterId));
-            if (patPrescriptions >= 2) { score += 10; factors.Add("≥2 active prescriptions"); }
-
-            score = Math.Min(score, 100.0);
+            if (p.IsOld) { score += 20; factors.Add("Age ≥ 65"); }
+            if (p.ManyDiagnoses) { score += 20; factors.Add("≥3 recent diagnoses"); }
+            if (p.SeenLately) { score += 30; factors.Add("Encounter within 30 days"); }
+            if (p.ManyPrescriptions) { score += 10; factors.Add("≥2 active prescriptions"); }
             var level = score >= 70 ? "High" : score >= 40 ? "Medium" : "Low";
-            return new ReadmissionRiskScore(
-                p.Id, $"{p.FirstName} {p.LastName}",
-                Math.Round(score, 1), level, factors);
-        })
-        .Where(s => s.RiskScore > 0)
-        .OrderByDescending(s => s.RiskScore)
-        .Take(topN)
-        .ToArray();
-
-        return scores;
+            return new ReadmissionRiskScore(p.Id, $"{p.FirstName} {p.LastName}", score, level, factors);
+        })];
     }
 
     // ── Bed Demand Forecast ─────────────────────────────────────────────────
@@ -121,22 +106,20 @@ public sealed class PredictiveAnalyticsService(HospitalDbContext dbContext) : IP
     {
         var cutoff = DateTime.UtcNow.AddDays(-30);
 
+        // Only what can run out within 31 days; the exact number of days is worked out below.
         var items = await dbContext.InventoryItems
             .Where(i => i.IsActive)
-            .AsNoTracking()
-            .ToListAsync(ct);
-
-        var txns = await dbContext.StockTransactions
-            .Where(t => t.TransactedAtUtc >= cutoff && t.Type == StockTransactionType.Out)
-            .AsNoTracking()
-            .Select(t => new { t.ItemId, t.Quantity })
+            .Select(i => new
+            {
+                i.Id, i.Code, i.Name, i.Unit, i.CurrentStock, i.ReorderLevel, i.UnitCost,
+                Used = dbContext.StockTransactions.Where(t => t.ItemId == i.Id && t.TransactedAtUtc >= cutoff && t.Type == StockTransactionType.Out).Sum(t => Math.Abs(t.Quantity))
+            })
+            .Where(i => i.Used > 0 ? i.CurrentStock * 30 <= i.Used * 31 : i.UnitCost > 0 && i.CurrentStock * 10 <= 31)
             .ToListAsync(ct);
 
         var predictions = items.Select(item =>
         {
-            var usedLast30 = txns
-                .Where(t => t.ItemId == item.Id)
-                .Sum(t => Math.Abs(t.Quantity));
+            var usedLast30 = item.Used;
 
             var avgDaily = usedLast30 > 0 ? usedLast30 / 30.0 : item.UnitCost > 0 ? 0.1 : 0.0;
             var daysLeft  = avgDaily > 0
@@ -176,27 +159,23 @@ public sealed class PredictiveAnalyticsService(HospitalDbContext dbContext) : IP
         var now     = DateTime.UtcNow;
         var horizon = now.AddDays(14);
 
-        var upcomingApts = await dbContext.Appointments
-            .Include(a => a.Patient)
+        var upcoming = await dbContext.Appointments
             .Where(a => a.ScheduledAtUtc >= now
                      && a.ScheduledAtUtc <= horizon
                      && a.Status == AppointmentStatus.Scheduled)
+            .Select(a => new
+            {
+                a.Id, a.PatientId, a.ScheduledAtUtc, a.Patient,
+                HasMissed = dbContext.Appointments.Any(h => h.PatientId == a.PatientId
+                    && (h.Status == AppointmentStatus.NoShow || h.Status == AppointmentStatus.Cancelled))
+            })
             .AsNoTracking()
             .ToListAsync(ct);
 
-        var allApts = await dbContext.Appointments
-            .Select(a => new { a.PatientId, a.Status })
-            .AsNoTracking()
-            .ToListAsync(ct);
-
-        var risks = upcomingApts.Select(a =>
+        var risks = upcoming.Select(a =>
         {
             double prob = 10.0;
-            var history = allApts.Where(h => h.PatientId == a.PatientId).ToList();
-            var missed  = history.Count(h =>
-                h.Status == AppointmentStatus.NoShow || h.Status == AppointmentStatus.Cancelled);
-
-            if (missed >= 1) prob += 40;
+            if (a.HasMissed) prob += 40;
 
             var daysAway = (a.ScheduledAtUtc - now).TotalDays;
             if (daysAway >= 7) prob += 20;

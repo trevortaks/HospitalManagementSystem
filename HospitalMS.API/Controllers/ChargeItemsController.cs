@@ -18,6 +18,10 @@ public sealed class ChargeItemsController(IBillingService billingService) : Cont
         return Ok(items);
     }
 
+    [HttpGet("search")]
+    public async Task<IActionResult> Search([FromQuery] ListQuery query, CancellationToken cancellationToken) =>
+        Ok(await billingService.SearchChargeItemsAsync(query, cancellationToken));
+
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {

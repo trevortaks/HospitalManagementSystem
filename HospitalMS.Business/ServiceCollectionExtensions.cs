@@ -55,6 +55,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IHospitalSettingsService, HospitalSettingsService>();
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
         services.AddScoped<IPatientService, PatientService>();
+        services.AddScoped<IPatientRecordService, PatientRecordService>();
         services.AddScoped<IAdmissionService, AdmissionService>();
         services.AddScoped<IMedicationRoundService, MedicationRoundService>();
         services.AddScoped<IVisitChargeService, VisitChargeService>();
