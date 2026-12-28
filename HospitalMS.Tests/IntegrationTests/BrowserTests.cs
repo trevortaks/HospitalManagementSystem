@@ -252,7 +252,7 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
         var nurse = await SignInPageAsync("sister");
         await nurse.GotoAsync("/inpatients/admit");
         await nurse.Locator("#PatientSearch").PressSequentiallyAsync("Jane");
-        await nurse.Locator("[role=listbox] [role=option]").First.ClickAsync();
+        await nurse.Locator("[role=listbox] [role=option]", new() { HasText = "Jane" }).First.ClickAsync();
         await nurse.SelectOptionAsync("#bedId", new SelectOptionValue { Index = 1 });
         await nurse.SelectOptionAsync("#doctorUserId", doctor.Id.ToString());
         await nurse.FillAsync("#reason", "Pneumonia");
@@ -402,15 +402,15 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
         await boss.GotoAsync("/supply-chain/purchase-orders/create");
         await boss.ClickAsync("#addLineBtn");
         await boss.Locator("#SupplierSearch").PressSequentiallyAsync("med");
-        await boss.Locator("#SupplierSearchList [role=option]").ClickAsync();
+        await boss.Locator("#SupplierSearchList [role=option]", new() { HasText = "med" }).First.ClickAsync();
         await boss.Locator("#ItemSearch1").PressSequentiallyAsync("glo");
-        await boss.Locator("#ItemSearchList1 [role=option]").ClickAsync();
+        await boss.Locator("#ItemSearchList1 [role=option]", new() { HasText = "glo" }).First.ClickAsync();
         await Expect(boss.Locator("[name=UnitCosts]").First).ToHaveValueAsync("3");
         await boss.Locator("#ItemSearch2").PressSequentiallyAsync("syr");
         await boss.Locator("main button[type=submit]").ClickAsync(); // nothing chosen yet on the second line
         await Expect(boss.GetByText("Choose an item from the list.")).ToBeVisibleAsync();
         await boss.Locator("#ItemSearch2").ClickAsync();
-        await boss.Locator("#ItemSearchList2 [role=option]").ClickAsync();
+        await boss.Locator("#ItemSearchList2 [role=option]", new() { HasText = "syr" }).ClickAsync();
         await boss.Locator("main button[type=submit]").ClickAsync();
         await Expect(boss.GetByText("Gloves").First).ToBeVisibleAsync();
         await using (var context = CreateContext())
@@ -423,11 +423,11 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
         await AddAsync(TestFixtures.CreateMedication(genericName: "Morphine", brandName: null, isControlled: true));
         await banda.GotoAsync($"/prescriptions/create?patientId={jane.Id}");
         await banda.Locator("#MedicationSearch").PressSequentiallyAsync("amox");
-        await banda.Locator("#MedicationSearchList [role=option]").ClickAsync();
+        await banda.Locator("#MedicationSearchList [role=option]", new() { HasText = "amox" }).First.ClickAsync();
         await Expect(banda.Locator("#controlledAlert")).ToBeHiddenAsync();
         await banda.Locator("#MedicationSearch").FillAsync("");
         await banda.Locator("#MedicationSearch").PressSequentiallyAsync("morph");
-        await banda.Locator("#MedicationSearchList [role=option]").ClickAsync();
+        await banda.Locator("#MedicationSearchList [role=option]", new() { HasText = "morph" }).First.ClickAsync();
         await Expect(banda.Locator("#controlledAlert")).ToBeVisibleAsync();
         Assert.False(await IsTooWideAsync(banda));
 
@@ -443,7 +443,7 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
         await banda.GetByRole(AriaRole.Button, new() { Name = "Prescribe", Exact = true }).ClickAsync();
         await Expect(banda.GetByText("Choose a medication from the list.")).ToBeVisibleAsync();
         await banda.Locator("#medicationSearch").PressSequentiallyAsync("morph");
-        await banda.Locator("#medicationSearchList [role=option]").ClickAsync();
+        await banda.Locator("#medicationSearchList [role=option]", new() { HasText = "morph" }).First.ClickAsync();
         await banda.GetByRole(AriaRole.Button, new() { Name = "Prescribe", Exact = true }).ClickAsync();
         await Expect(banda.Locator("table").GetByText("Morphine")).ToBeVisibleAsync();
         await using (var context = CreateContext())
@@ -456,7 +456,7 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
         await Expect(boss.GetByText("Choose one from the list, or empty the box.")).ToBeVisibleAsync();
         await boss.Locator("#InventoryItemSearch").FillAsync("");
         await boss.Locator("#InventoryItemSearch").PressSequentiallyAsync("glo");
-        await boss.Locator("#InventoryItemSearchList [role=option]").ClickAsync();
+        await boss.Locator("#InventoryItemSearchList [role=option]", new() { HasText = "glo" }).First.ClickAsync();
         await boss.Locator("main button[type=submit]").ClickAsync();
         await boss.WaitForURLAsync(url => !url.EndsWith("/stock"));
         await using (var context = CreateContext()) Assert.NotNull((await context.Medications.SingleAsync(m => m.Id == medication.Id)).InventoryItemId);
@@ -502,7 +502,7 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
         // A new encounter asks for the patient by name, and lists that patient's appointments.
         await banda.GotoAsync("/encounters/create");
         await banda.Locator("#PatientSearch").PressSequentiallyAsync("Jane");
-        await banda.Locator("[role=listbox] [role=option]").First.ClickAsync();
+        await banda.Locator("[role=listbox] [role=option]", new() { HasText = "Jane" }).First.ClickAsync();
         await Expect(banda.GetByText("No appointments found for this patient.")).ToBeAttachedAsync();
         await banda.SelectOptionAsync("#AttendingDoctorId", doctor.Id.ToString());
         await banda.Locator("main button[type=submit]").ClickAsync();
@@ -527,5 +527,76 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
             if (await IsTooWideAsync(banda)) problems.Add($"{url} scrolls sideways on a phone");
         }
         AssertNone(_problems.Concat(problems));
+    }
+
+    /// <summary>The bell with its two parts, the history, and what people and the hospital choose.</summary>
+    [BrowserFact]
+    public async Task Notifications_AreOpened_FromTheBell_AndTheHospitalChoosesItsMessages()
+    {
+        await AddStaffAsync("boss", UserRoles.Admin);
+        var pharmacist = await AddStaffAsync("pharmacist", UserRoles.Pharmacist);
+        var record = await AddAsync(TestFixtures.CreatePatient());
+        var account = await AddStaffAsync("jane", UserRoles.Patient, record.Id);
+        for (var i = 1; i <= 7; i++)
+            await AddAsync(new Notification
+            {
+                UserId = account.Id, Kind = NotificationKind.AppointmentReminder, SubjectId = Guid.NewGuid(), AboutUtc = DateTime.UtcNow.AddHours(i), EventKey = $"{i}", CreatedAtUtc = DateTime.UtcNow.AddMinutes(-i)
+            });
+        await AddAsync(new Notification { UserId = pharmacist.Id, Kind = NotificationKind.StockShortage, EventKey = "1", CreatedAtUtc = DateTime.UtcNow });
+
+        // A patient on a phone: only what happened to them, and no number of work.
+        var jane = await SignInPageAsync("jane", phone: true);
+        var bell = jane.Locator(".attention-btn");
+        await Expect(jane.Locator(".attention-dot")).ToBeVisibleAsync();
+        await Expect(jane.Locator(".attention-badge")).ToBeHiddenAsync();
+        await Expect(bell).ToHaveAttributeAsync("aria-label", "Unread notifications: 7");
+        await bell.ClickAsync();
+        await Expect(jane.Locator(".attention-menu .notification-item")).ToHaveCountAsync(5);
+        await Expect(jane.Locator(".attention-menu")).Not.ToContainTextAsync("Waiting for you");
+        Assert.False(await IsTooWideAsync(jane));
+        await jane.Locator(".attention-menu .notification-item").First.ClickAsync();
+        await Expect(jane.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("My Appointments");
+        await Expect(bell).ToHaveAttributeAsync("aria-label", "Unread notifications: 6");
+
+        await bell.ClickAsync();
+        await jane.GetByRole(AriaRole.Link, new() { Name = "See all, 6 unread" }).ClickAsync();
+        await Expect(jane.Locator(".notification-list li")).ToHaveCountAsync(7);
+        Assert.False(await IsTooWideAsync(jane));
+        await jane.GetByRole(AriaRole.Button, new() { Name = "Mark as read: " }).First.ClickAsync();
+        await Expect(jane.Locator(".page-header-subtitle")).ToHaveTextAsync("5 unread");
+        await jane.GetByRole(AriaRole.Button, new() { Name = "Mark all as read" }).ClickAsync();
+        await Expect(jane.Locator(".page-header-subtitle")).ToHaveTextAsync("You have read everything");
+        await Expect(jane.Locator(".attention-dot")).ToBeHiddenAsync();
+
+        await jane.GetByRole(AriaRole.Link, new() { Name = "Choose what you get" }).ClickAsync();
+        await jane.GetByLabel("My appointment is soon").UncheckAsync();
+        await jane.GetByLabel("By text message").UncheckAsync();
+        await jane.GetByRole(AriaRole.Button, new() { Name = "Save choices" }).ClickAsync();
+        await Expect(jane.GetByLabel("My appointment is soon")).Not.ToBeCheckedAsync();
+        await Expect(jane.GetByLabel("By text message")).Not.ToBeCheckedAsync();
+        await Expect(jane.GetByLabel("By email")).ToBeCheckedAsync();
+        Assert.False(await IsTooWideAsync(jane));
+
+        // Staff: the number is still the work alone.
+        var staff = await SignInPageAsync("pharmacist");
+        await Expect(staff.Locator(".attention-dot")).ToBeVisibleAsync();
+        await Expect(staff.Locator(".attention-badge")).ToBeHiddenAsync();
+
+        // The hospital: without a mail server nothing can be switched on, but the words can be looked at and changed.
+        var boss = await SignInPageAsync("boss", phone: true);
+        await boss.GotoAsync("/settings/messages");
+        await Expect(boss.GetByText("Email is not set up on this server")).ToBeVisibleAsync();
+        await Expect(boss.GetByLabel("Appointment booked: email")).ToBeDisabledAsync();
+        Assert.False(await IsTooWideAsync(boss));
+        await boss.Locator("summary").First.ClickAsync();
+        await boss.Locator("#subject-Email-AppointmentBooked").FillAsync("See you soon at {hospital}");
+        await boss.Locator("details[open] button[type=submit]").ClickAsync();
+        await Expect(boss.Locator("summary").First).ToContainTextAsync("own words");
+        await boss.Locator("summary").First.ClickAsync();
+        await boss.GetByRole(AriaRole.Button, new() { Name = "Use the built-in words" }).ClickAsync();
+        await Expect(boss.Locator("summary").First).Not.ToContainTextAsync("own words");
+        await boss.GotoAsync("/messages");
+        await Expect(boss.GetByText("Nothing has been sent yet.")).ToBeVisibleAsync();
+        AssertNone(_problems);
     }
 }

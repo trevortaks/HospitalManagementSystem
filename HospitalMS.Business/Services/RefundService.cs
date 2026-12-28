@@ -103,6 +103,7 @@ public sealed class RefundService(HospitalDbContext dbContext, ICurrentUser curr
         var shift = refund.Kind == RefundKind.Reversal && await dbContext.CashierShifts.AnyAsync(s => s.Id == payment.ShiftId && s.Status == ShiftStatus.Open, cancellationToken)
             ? payment.ShiftId : null;
         Post(refund, invoice, refund.Kind == RefundKind.Refund ? AdjustmentKind.Refund : AdjustmentKind.Reversal, -refund.Amount, shift);
+        await TellAsync(refund, NotificationOutcome.Approved, cancellationToken);
     }, cancellationToken);
 
     public Task<RefundResponse> DeclineAsync(Guid id, string? note, CancellationToken cancellationToken = default) => ChangeAsync(id, (refund, _, policy) =>
@@ -111,7 +112,7 @@ public sealed class RefundService(HospitalDbContext dbContext, ICurrentUser curr
         policy.CheckApproval(currentUser, refund.Amount, refund.RequestedByUserId);
         if (FinanceRules.Text(note) is null) throw new ArgumentException("Enter why it is declined.");
         Decide(refund, RefundStatus.Declined, note);
-        return Task.CompletedTask;
+        return TellAsync(refund, NotificationOutcome.Declined, cancellationToken);
     }, cancellationToken);
 
     public Task<RefundResponse> WithdrawAsync(Guid id, CancellationToken cancellationToken = default) => ChangeAsync(id, (refund, _, _) =>
@@ -153,6 +154,9 @@ public sealed class RefundService(HospitalDbContext dbContext, ICurrentUser curr
         (refund.Status, refund.CloseNote, refund.ClosedAtUtc, refund.ClosedByUserId) =
             (request.Failed ? RefundStatus.Failed : RefundStatus.Returned, note, clock.UtcNow, currentUser.Id);
     }, cancellationToken);
+
+    private Task TellAsync(Refund refund, string outcome, CancellationToken cancellationToken) =>
+        dbContext.NotifyAsync(NotificationKind.RefundDecided, $"{NotificationKind.RefundDecided}:{refund.Id:N}", [refund.RequestedByUserId], currentUser.Id, clock.UtcNow, cancellationToken, refund.Id, outcome: outcome);
 
     /// <summary>Waits for its turn on the shifts and the invoice, reads everything afresh and saves all or nothing.</summary>
     private async Task<RefundResponse> ChangeAsync(Guid id, Func<Refund, Invoice, FinancePolicy, Task> change, CancellationToken cancellationToken)

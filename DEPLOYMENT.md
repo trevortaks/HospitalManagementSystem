@@ -107,6 +107,35 @@ lasts at most an hour either way. Everybody signs in once more when you switch.
 **Rollback:** remove the setting and deploy; everybody signs in again. An earlier release ignores the table and the volume.
 If you suspect that somebody copied the volume, delete its content and restart the web app: all stored sessions become useless.
 
+## Notifications, emails and text messages
+
+The release that adds them creates `Notifications`, `NotificationMutes`, `AppointmentReminders`, `OutboxMessages` and
+`MessageTemplates`, and two columns in `Patients` (`NoEmails`, `NoSms`), when the API starts. Nothing existing is changed, and the
+release before it runs on the same database. Notifications inside the application work at once.
+
+**Nothing is sent to patients until both are true:** the server has the `EMAIL_...` settings above, and an Admin ticks the messages
+under **Settings → Emails and text messages**. Before you tick anything:
+
+1. Decide in the hospital which messages patients should get and whether they agreed to it. A tick on the patient's record says
+   whether messages may go to them; **existing patients start with yes**, because the system does not know better.
+2. Look at the words of each message. They never name the patient, the doctor or the reason, and cannot be made to.
+3. Fill in the hospital's name and telephone number under **Settings**. Lines that need a missing one are left out.
+4. Try it with a test patient that has your own address, then look at **Settings → Emails and text messages → Sent and failed**.
+
+**What happens when the mail server is away.** Messages wait in the database, also when the API restarts, and are tried again after 1, 5 and
+15 minutes, then 1, 3, 6 and 12 hours. After eight attempts, or when an appointment has begun, a message has failed. Failed ones are
+counted under the bell of every Admin, who can try again or set them aside. A link for a new password is given up after an hour.
+If the API stops at the very moment a message leaves, that message can arrive twice; it carries the same `Message-Id`.
+
+**To stop everything** remove the ticks, or empty `EMAIL_PROVIDER` and deploy. Messages that wait are then sent only if email comes back
+before they are too late.
+
+**A copy of the database** (a test system, a recovery) still has the messages that waited when it was made. Never give a test system
+the `EMAIL_...` settings of the hospital. After a recovery, messages from the hours before the backup can go out a second time.
+
+**Text messages** need a provider, and none is built in. A programmer connects one by implementing `ISmsSender`
+(`HospitalMS.Business/Sms/SmsSender.cs`); its key belongs in `.env` like the others.
+
 ## Changing the database
 
 The API applies pending migrations when it starts, and the deploy makes a database dump before that. If a migration fails, nothing

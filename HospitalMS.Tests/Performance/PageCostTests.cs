@@ -20,7 +20,7 @@ public sealed class PageCostTests
     {
         private readonly DatabaseMeter _meter = new();
 
-        protected override void ConfigureApi(IWebHostBuilder host) => host.ConfigureTestServices(services =>
+        protected override void ConfigureApi(IWebHostBuilder host) => host.UseSetting("Messages:Worker", "false").ConfigureTestServices(services =>
             services.ConfigureDbContext<HospitalDbContext>(options => options.AddInterceptors(_meter)));
 
         public async Task<Dictionary<string, (int Queries, int Rows)>> MeasureAsync()

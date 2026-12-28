@@ -76,6 +76,13 @@ public sealed class ApiAccessTests : IDisposable
     [InlineData("PUT", "/api/users/0b8f7a52-5a3c-4f0e-9d43-0c3b8b1b7a10/active")]
     [InlineData("POST", "/api/users/0b8f7a52-5a3c-4f0e-9d43-0c3b8b1b7a10/reset-password")]
     [InlineData("POST", "/api/users/0b8f7a52-5a3c-4f0e-9d43-0c3b8b1b7a10/reset-second-factor")]
+    [InlineData("GET", "/api/attention")]
+    [InlineData("GET", "/api/messages")]
+    [InlineData("GET", "/api/messages/settings")]
+    [InlineData("PUT", "/api/messages/settings")]
+    [InlineData("PUT", "/api/messages/templates/Email/AppointmentBooked")]
+    [InlineData("POST", "/api/messages/0b8f7a52-5a3c-4f0e-9d43-0c3b8b1b7a10/retry")]
+    [InlineData("POST", "/api/messages/set-aside")]
     [InlineData("GET", "/api/finance/refunds")]
     [InlineData("POST", "/api/finance/refunds")]
     [InlineData("POST", "/api/finance/refunds/0b8f7a52-5a3c-4f0e-9d43-0c3b8b1b7a10/approve")]
@@ -100,8 +107,12 @@ public sealed class ApiAccessTests : IDisposable
     [InlineData(UserRoles.Nurse)]
     [InlineData(UserRoles.Receptionist)]
     [InlineData(UserRoles.HRManager)]
-    public async Task OnlyAdmins_ManageAccounts(string role) =>
+    public async Task OnlyAdmins_ManageAccounts_AndMessages(string role)
+    {
         Assert.Equal(HttpStatusCode.Forbidden, await SendAsync("POST", "/api/users", role));
+        Assert.Equal(HttpStatusCode.Forbidden, await SendAsync("PUT", "/api/messages/settings", role));
+        Assert.Equal(HttpStatusCode.Forbidden, await SendAsync("GET", "/api/messages", role));
+    }
 
     [Theory]
     [InlineData(null, HttpStatusCode.Unauthorized)]

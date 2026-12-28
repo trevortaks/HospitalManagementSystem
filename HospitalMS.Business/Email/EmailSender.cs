@@ -5,7 +5,11 @@ using MimeKit;
 
 namespace HospitalMS.Business.Email;
 
-public sealed record EmailMessage(string To, string Subject, string Text);
+/// <param name="Id">The same for every attempt, so that mailboxes can recognise a repetition.</param>
+public sealed record EmailMessage(string To, string Subject, string Text, Guid? Id = null);
+
+/// <summary>The message can never be delivered as it is. The text is shown to Admins, so it must not contain the address.</summary>
+public sealed class MessageRefusedException(string problem) : Exception(problem);
 
 public interface IEmailSender
 {
@@ -26,6 +30,7 @@ public sealed class EmailSender(EmailOptions options) : IEmailSender
         var mail = new MimeMessage { Subject = message.Subject, Body = new TextPart("plain") { Text = message.Text } };
         mail.From.Add(MailboxAddress.Parse(options.From));
         mail.To.Add(new MailboxAddress(null, message.To));
+        if (message.Id is { } id) mail.MessageId = $"{id:N}@{MailboxAddress.Parse(options.From).Domain}";
         mail.Headers.Add("Auto-Submitted", "auto-generated"); // no out-of-office answers
 
         switch (options.Provider)

@@ -5,13 +5,14 @@ using Microsoft.Extensions.Logging;
 
 namespace HospitalMS.Business.Services;
 
-public enum AccountMailKind { PasswordReset, EmailVerification, PasswordChanged }
+public enum AccountMailKind { PasswordReset, EmailVerification }
 
 public sealed record AccountMail(AccountMailKind Kind, string? Account = null, Guid UserId = default);
 
 /// <summary>
-/// Emails about accounts that a request asks for. They are prepared after the request was answered, so neither the answer nor the
-/// time it takes tells whether there is such an account. Only in memory: a message holds a secret that must not be stored.
+/// Emails about accounts that a request asks for. The account is looked up after the request was answered, so neither the answer nor
+/// the time it takes tells whether there is one. That takes a moment and happens in memory: what was typed may be anything, even a
+/// password, and must not be stored. From then on the outbox looks after the message.
 /// </summary>
 public sealed class AccountMailQueue
 {
@@ -25,7 +26,7 @@ public sealed class AccountMailQueue
     public IAsyncEnumerable<AccountMail> ReadAllAsync(CancellationToken cancellationToken) => _channel.Reader.ReadAllAsync(cancellationToken);
 }
 
-public sealed class AccountMailWorker(AccountMailQueue queue, IServiceScopeFactory scopes, ILogger<AccountMailWorker> logger) : BackgroundService
+public sealed class AccountMailWorker(AccountMailQueue queue, IServiceScopeFactory scopes, MessageSignal signal, ILogger<AccountMailWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -36,12 +37,12 @@ public sealed class AccountMailWorker(AccountMailQueue queue, IServiceScopeFacto
                 try
                 {
                     await using var scope = scopes.CreateAsyncScope();
-                    await scope.ServiceProvider.GetRequiredService<IAccountRecoveryService>().SendAsync(mail, stoppingToken);
+                    await scope.ServiceProvider.GetRequiredService<IAccountRecoveryService>().QueueAsync(mail, stoppingToken);
+                    signal.Set();
                 }
                 catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
                 {
-                    // Messages of mail servers can contain the address, so only the kind of error is told.
-                    logger.LogWarning("An account email ({Kind}) could not be sent: {Error}.", mail.Kind, ex.GetType().Name);
+                    logger.LogWarning("An account email ({Kind}) could not be prepared: {Error}.", mail.Kind, ex.GetType().Name);
                 }
             }
         }

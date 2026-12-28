@@ -1,0 +1,72 @@
+@model ListPage<HospitalMS.Business.Models.OutboxRow>
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = "Emails and text messages";
+    ViewData["ActivePage"] = "Settings";
+    var here = Context.Request.Path + Context.Request.QueryString;
+}
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb"><a asp-controller="Settings" asp-action="Index" class="pf-breadcrumb-link">Settings</a></div>
+        <h1 class="page-header-title">Emails and text messages</h1>
+        <div class="page-header-subtitle">What was sent and what was not. The texts themselves are not kept.</div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        @if (Model.Query.Status == OutboxStatus.Failed && Model.Result.Total > 0)
+        {
+            <form asp-action="SetAllAside" method="post"><button type="submit" class="pf-back-btn" data-confirm="Set all failed messages aside? They are not sent any more, and stay in this list.">Set all aside</button></form>
+        }
+        <a asp-action="Settings" class="pf-back-btn">What is sent</a>
+    </div>
+</div>
+
+<partial name="_ListFilter" model="@Model.Filter("Patient, record number or username…", OutboxStatus.All,
+    new ListChoice("channel", "Sent as", "Emails and texts", [(MessageChannel.Email, "Email"), (MessageChannel.Sms, "Text message")]))" />
+
+<div class="dash-card">
+    @if (Model.Result.Total == 0)
+    {
+        <div class="patients-empty">
+            <h2 class="patients-empty-title">No messages</h2>
+            <p class="patients-empty-text">@(Model.Filtered ? "Change or clear the search." : "Nothing has been sent yet.")</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="patients-table">
+                <thead><tr><th>Added</th><th sort-by="kind">Message</th><th>To</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+                <tbody>
+                    @foreach (var m in Model.Result.Items)
+                    {
+                        <tr>
+                            <td><partial name="_LocalTime" model="m.CreatedAtUtc" /></td>
+                            <td>@NotificationText.Message(m.Kind)<div class="pt-mrn-sub">@NotificationText.Channel(m.Channel)</div></td>
+                            <td>
+                                @if (m.PatientId is { } patient) { <a asp-controller="Patients" asp-action="Details" asp-route-id="@patient">@m.Recipient</a> }
+                                else if (m.UserId is { } user) { <a asp-controller="Users" asp-action="Details" asp-route-id="@user">@m.Recipient</a> }
+                            </td>
+                            <td>
+                                <span class="appt-status-badge @(m.Status switch { OutboxStatus.Sent => "appt-badge--completed", OutboxStatus.Failed => "appt-badge--cancelled", OutboxStatus.Waiting => "appt-badge--scheduled", _ => "appt-badge--noshow" })">@ViewHelpers.Words(m.Status)</span>
+                                @if (m.Attempts > 1) { <div class="pt-mrn-sub">@m.Attempts attempts</div> }
+                                @if (m.Problem is not null) { <div class="pt-mrn-sub">@m.Problem</div> }
+                                @if (m.Status == OutboxStatus.Waiting && m.Attempts > 0) { <div class="pt-mrn-sub">Next attempt: <partial name="_LocalTime" model="m.NextAttemptAtUtc" /></div> }
+                            </td>
+                            <td>
+                                @if (m.Status == OutboxStatus.Failed)
+                                {
+                                    <form method="post" class="d-flex flex-wrap gap-2 justify-content-end">
+                                        <input type="hidden" name="returnUrl" value="@here" />
+                                        @if (m.CanRetry) { <button type="submit" asp-action="Retry" asp-route-id="@m.Id" class="btn btn-sm btn-outline-primary">Try again</button> }
+                                        <button type="submit" asp-action="SetAside" asp-route-id="@m.Id" class="btn btn-sm btn-outline-secondary">Set aside</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_Pager" model="@Model.Pager("message", "messages")" />
+    }
+</div>

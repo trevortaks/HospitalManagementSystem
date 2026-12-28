@@ -28,7 +28,7 @@ public sealed class AttentionService(
             UserRoles.Pharmacist => [AttentionKind.PrescriptionsToDispense, AttentionKind.StockShortages],
             UserRoles.AccountsManager => [AttentionKind.DraftInvoices, AttentionKind.UnbilledVisits, AttentionKind.MoneyToApprove, AttentionKind.RefundsToReturn, AttentionKind.ShiftsToReview],
             UserRoles.HRManager => [AttentionKind.LeaveRequests],
-            UserRoles.Admin => [AttentionKind.PatientLinks, AttentionKind.StockShortages, AttentionKind.LeaveRequests, AttentionKind.MoneyToApprove, AttentionKind.ShiftsToReview, AttentionKind.BackupProblems],
+            UserRoles.Admin => [AttentionKind.PatientLinks, AttentionKind.StockShortages, AttentionKind.LeaveRequests, AttentionKind.MoneyToApprove, AttentionKind.ShiftsToReview, AttentionKind.BackupProblems, AttentionKind.MessagesFailed],
             _ => []
         };
 
@@ -55,6 +55,7 @@ public sealed class AttentionService(
         AttentionKind.ShiftsToReview => CountShiftsAsync(cancellationToken),
         AttentionKind.LeaveRequests => dbContext.LeaveRequests.CountAsync(l => l.Status == LeaveRequestStatus.Pending, cancellationToken),
         AttentionKind.BackupProblems => CountBackupProblemsAsync(cancellationToken),
+        AttentionKind.MessagesFailed => dbContext.OutboxMessages.CountAsync(m => m.Status == OutboxStatus.Failed, cancellationToken),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 

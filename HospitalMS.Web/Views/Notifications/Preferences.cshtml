@@ -1,0 +1,47 @@
+@model HospitalMS.Business.Models.NotificationPreferences
+@{
+    ViewData["Title"] = "Notification choices";
+    ViewData["ActivePage"] = "Notifications";
+    var role = Context.Session.GetString("role");
+}
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb"><a asp-action="Index" class="pf-breadcrumb-link">Notifications</a></div>
+        <h1 class="page-header-title">Choose what you get</h1>
+    </div>
+</div>
+<div class="row"><div class="col-lg-8">
+    <form method="post" asp-action="Preferences" class="dash-card">
+        <div class="pf-body">
+            <fieldset>
+                <legend class="pf-section-title">Under the bell, when…</legend>
+                @foreach (var c in Model.Choices)
+                {
+                    <div class="form-check mt-2">
+                        <input type="hidden" name="shown" value="@c.Kind" />
+                        <input class="form-check-input" type="checkbox" id="on-@c.Kind" name="on" value="@c.Kind" checked="@c.On" />
+                        <label class="form-check-label" for="on-@c.Kind">@NotificationText.Choice(c.Kind, role)</label>
+                    </div>
+                }
+            </fieldset>
+            @if (role != "Patient") { <p class="pf-hint mt-3 mb-0">The work that waits for your role is always shown.</p> }
+            @if (Model.Contact is { } contact)
+            {
+                <fieldset class="mt-4">
+                    <legend class="pf-section-title">The hospital may write to me about appointments</legend>
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" id="emails" name="emails" value="true" checked="@contact.Emails" />
+                        <label class="form-check-label" for="emails">By email@(string.IsNullOrWhiteSpace(contact.Email) ? " (we have no address)" : $" to {contact.Email}")</label>
+                    </div>
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" id="sms" name="sms" value="true" checked="@contact.Sms" />
+                        <label class="form-check-label" for="sms">By text message@(string.IsNullOrWhiteSpace(contact.Phone) ? " (we have no number)" : $" to {contact.Phone}")</label>
+                    </div>
+                    <p class="pf-hint mt-3 mb-0">The hospital decides which of these it sends. Emails about your password always reach you.</p>
+                    <input type="hidden" name="contact" value="true" />
+                </fieldset>
+            }
+        </div>
+        <div class="pf-footer"><button type="submit" class="btn-primary-dash">Save choices</button></div>
+    </form>
+</div></div>

@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using HospitalMS.API.Infrastructure;
 using HospitalMS.Business;
 using HospitalMS.Business.Services;
+using HospitalMS.Business.Sms;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Extensions;
 using HospitalMS.Common.RateLimiting;
@@ -25,6 +26,7 @@ builder.Services.AddCurrentAccountCheck();
 builder.Services.AddSingleton<AdminSetupGate>();
 builder.Services.AddHospitalBusinessServices();
 builder.Services.AddHostedService<AccountMailWorker>();
+if (builder.Configuration.GetValue("Messages:Worker", true)) builder.Services.AddHostedService<MessageWorker>();
 
 // The API only ever sees the web app's address, so sign-ins are limited per username here and
 // per client address in HospitalMS.Web.
@@ -80,6 +82,7 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 _ = app.Services.GetRequiredService<AccountOptions>(); // a wrong setting stops the start, not the first visitor
+_ = app.Services.GetRequiredService<SmsOptions>();
 
 if (app.Environment.IsDevelopment())
 {

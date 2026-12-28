@@ -1,6 +1,7 @@
 using HospitalMS.Business.Email;
 using HospitalMS.Business.Repositories;
 using HospitalMS.Business.Services;
+using HospitalMS.Business.Sms;
 using HospitalMS.Common.Audit;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Storage;
@@ -9,6 +10,7 @@ using HospitalMS.Data.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -65,6 +67,13 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<IHostEnvironment>(), sp.GetRequiredService<EmailOptions>()));
         services.AddSingleton<IEmailSender, EmailSender>();
         services.AddSingleton<AccountMailQueue>();
+        services.AddSingleton(sp => SmsOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<IHostEnvironment>()));
+        services.TryAddSingleton<ISmsSender, SmsSender>(); // unless a provider was registered before
+        services.AddSingleton<MessageSignal>();
+        services.AddScoped<IMessageDeliveryService, MessageDeliveryService>();
+        services.AddScoped<IAppointmentReminderService, AppointmentReminderService>();
+        services.AddScoped<IMessageAdminService, MessageAdminService>();
+        services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IAccountRecoveryService, AccountRecoveryService>();
         services.AddScoped<ISecondFactorService, SecondFactorService>();
         services.AddScoped<IAccountAdminService, AccountAdminService>();

@@ -137,7 +137,7 @@ public sealed class PortalService(
         };
         dbContext.RecordStatus(appointment, AppointmentStatus.Scheduled, currentUser, null, clock.UtcNow);
         dbContext.Appointments.Add(appointment);
-        await scheduler.SaveAsync(appointment, SchedulingPolicy.ForPatients(rules), cancellationToken: cancellationToken);
+        await scheduler.SaveAsync(appointment, SchedulingPolicy.ForPatients(rules), TellAsync(appointment, NotificationKind.AppointmentBooked), cancellationToken);
         return appointment.Id;
     }
 
@@ -151,6 +151,7 @@ public sealed class PortalService(
 
         appointment.CancelledReason = string.IsNullOrEmpty(reason) ? CancelledByPatient : $"{CancelledByPatient}: {reason}";
         dbContext.RecordStatus(appointment, AppointmentStatus.Cancelled, currentUser, appointment.CancelledReason, clock.UtcNow);
+        await TellAsync(appointment, NotificationKind.AppointmentCancelled)(cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
@@ -165,8 +166,11 @@ public sealed class PortalService(
         dbContext.RecordStatus(
             appointment, AppointmentStatus.Scheduled, currentUser,
             $"By the patient: {AppointmentService.DescribeMove(before, scheduledAtUtc, clock)}", clock.UtcNow);
-        await scheduler.SaveAsync(appointment, SchedulingPolicy.ForPatients(rules), cancellationToken: cancellationToken);
+        await scheduler.SaveAsync(appointment, SchedulingPolicy.ForPatients(rules), TellAsync(appointment, NotificationKind.AppointmentMoved), cancellationToken);
     }
+
+    private Func<CancellationToken, Task> TellAsync(Appointment appointment, string kind) =>
+        ct => dbContext.TellAboutAppointmentAsync(appointment, kind, currentUser.Id, clock, ct);
 
     public async Task<AvailableDay?> GetAvailableTimesAsync(
         Guid userId, Guid doctorUserId, DateOnly date, int? durationMinutes, Guid? exceptAppointmentId, CancellationToken cancellationToken = default)

@@ -46,6 +46,17 @@ path of the browser; without it they are skipped. CI runs them.
 export HOSPITALMS_TEST_BROWSER=/usr/bin/google-chrome
 ```
 
+## Emails and text messages
+
+Nothing is ever sent from tests or development. To see what would be sent, let the API write files (refused outside Development):
+
+```bash
+Email__Provider=Folder Email__Folder=/tmp/mail Email__From=no-reply@hospital.example Accounts__SiteUrl=https://localhost:5001 Sms__Provider=Folder Sms__Folder=/tmp/texts Sms__CountryCode=+263 dotnet run --project HospitalMS.API
+```
+
+`PostgresMessageTests` covers failures, retries, crashes and several servers with fake senders and a clock that the test moves;
+`MessageWorkflowTests` goes through the pages with the real worker. `Messages:Worker=false` stops the worker, for tests that count queries.
+
 ## Performance
 `PageCostTests` run with the PostgreSQL tests: a page may not read more because there is more in the database. For times, set
 `HOSPITALMS_TEST_PERFORMANCE` to the file for the results; without it that test is skipped. Run it alone, on a machine that does nothing else:

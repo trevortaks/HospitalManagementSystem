@@ -15,7 +15,10 @@
         <div class="section-label">Administration</div>
         <h1 class="page-header-title">Settings</h1>
     </div>
-    <a asp-controller="Finance" asp-action="Rules" class="pf-back-btn">Rules for money</a>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="Messages" asp-action="Settings" class="pf-back-btn">Emails and text messages</a>
+        <a asp-controller="Finance" asp-action="Rules" class="pf-back-btn">Rules for money</a>
+    </div>
 </div>
 
 <div class="row">

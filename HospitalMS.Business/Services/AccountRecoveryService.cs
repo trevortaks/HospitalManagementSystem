@@ -10,8 +10,14 @@ namespace HospitalMS.Business.Services;
 
 public interface IAccountRecoveryService
 {
-    /// <summary>Prepares and sends what <see cref="AccountMailQueue"/> was given. Does nothing when there is nobody to send it to.</summary>
-    Task SendAsync(AccountMail mail, CancellationToken cancellationToken = default);
+    /// <summary>Puts what <see cref="AccountMailQueue"/> was given into the outbox. Does nothing when there is nobody to send it to.</summary>
+    Task QueueAsync(AccountMail mail, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sends a message of the outbox about an account. A link is made only now, so its secret is in no table. False when the message
+    /// is no longer needed.
+    /// </summary>
+    Task<bool> DeliverAsync(string kind, Guid userId, Guid messageId, CancellationToken cancellationToken = default);
 
     /// <summary>A link an Admin asked for: sent, or returned as a secret to be handed over.</summary>
     Task<AdminResetResponse> CreateResetAsync(Guid userId, bool sendEmail, (Guid? Id, string? Username) by, CancellationToken cancellationToken = default);
@@ -27,7 +33,7 @@ public interface IAccountRecoveryService
 
 public sealed class AccountRecoveryService(
     HospitalDbContext dbContext, IPasswordHasher passwordHasher, IJwtTokenProvider tokens, IOptions<JwtSettings> jwt,
-    AccountOptions options, IEmailSender email, AccountMailQueue queue, HospitalIdentity hospital) : IAccountRecoveryService
+    AccountOptions options, IEmailSender email, MessageSignal signal, HospitalIdentity hospital) : IAccountRecoveryService
 {
     public const string ResetPath = "/auth/reset-password", VerifyPath = "/auth/verify-email";
 
@@ -39,7 +45,7 @@ public sealed class AccountRecoveryService(
 
     private const string BadLink = "This link has expired or was already used. Ask for a new one.";
 
-    public async Task SendAsync(AccountMail mail, CancellationToken cancellationToken = default)
+    public async Task QueueAsync(AccountMail mail, CancellationToken cancellationToken = default)
     {
         if (!email.IsConfigured) return;
         switch (mail.Kind)
@@ -48,23 +54,55 @@ public sealed class AccountRecoveryService(
                 var account = (mail.Account ?? "").Trim().ToLower();
                 if (account.Length == 0) return;
                 var users = await dbContext.Users.Where(u => u.IsActive && (u.Username.ToLower() == account || u.Email.ToLower() == account))
-                    .OrderBy(u => u.CreatedAtUtc).Take(MaxAccountsPerAddress).ToListAsync(cancellationToken);
-                foreach (var user in users) await SendLinkAsync(user, AccountTokenPurpose.PasswordReset, (null, null), limited: true, cancellationToken);
+                    .OrderBy(u => u.CreatedAtUtc).Take(MaxAccountsPerAddress).Select(u => u.Id).ToListAsync(cancellationToken);
+                foreach (var id in users) await AddAsync(AccountMessageKind.PasswordReset, id, TimeSpan.FromHours(1));
                 break;
 
             case AccountMailKind.EmailVerification:
                 if (options.Verification != EmailVerification.Off
-                    && await dbContext.Users.SingleOrDefaultAsync(u => u.Id == mail.UserId && u.IsActive && u.EmailVerifiedAtUtc == null, cancellationToken) is { } unverified)
-                    await SendLinkAsync(unverified, AccountTokenPurpose.EmailVerification, null, limited: true, cancellationToken);
-                break;
-
-            case AccountMailKind.PasswordChanged:
-                if (await dbContext.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == mail.UserId, cancellationToken) is { } changed)
-                    await email.SendAsync(new EmailMessage(changed.Email, $"Your password was changed: {hospital.Name}",
-                        $"The password of the account '{changed.Username}' at {hospital.Name} was changed.\n\n"
-                        + "If this was not you, contact the hospital at once."), cancellationToken);
+                    && await dbContext.Users.AnyAsync(u => u.Id == mail.UserId && u.IsActive && u.EmailVerifiedAtUtc == null, cancellationToken))
+                    await AddAsync(AccountMessageKind.EmailVerification, mail.UserId, TimeSpan.FromDays(1));
                 break;
         }
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        async Task AddAsync(string kind, Guid userId, TimeSpan useful)
+        {
+            // Whoever presses the button again while the mail server is away still gets one message.
+            if (!await dbContext.OutboxMessages.AnyAsync(m => m.UserId == userId && m.Kind == kind && m.Status == OutboxStatus.Waiting && m.Attempts > 0, cancellationToken))
+                dbContext.AddAccountMessage(kind, NewKey(kind), userId, DateTime.UtcNow, useful);
+        }
+    }
+
+    private static string NewKey(string kind) => $"{kind}:{Guid.NewGuid():N}";
+
+    public async Task<bool> DeliverAsync(string kind, Guid userId, Guid messageId, CancellationToken cancellationToken = default)
+    {
+        var user = await dbContext.Users.SingleOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        switch (kind)
+        {
+            case AccountMessageKind.PasswordReset when user is { IsActive: true }:
+                return await SendLinkAsync(user, AccountTokenPurpose.PasswordReset, (null, null), limited: true, messageId, cancellationToken) is not null;
+
+            case AccountMessageKind.EmailVerification when user is { IsActive: true, EmailVerifiedAtUtc: null } && options.Verification != EmailVerification.Off:
+                return await SendLinkAsync(user, AccountTokenPurpose.EmailVerification, null, limited: true, messageId, cancellationToken) is not null;
+
+            case AccountMessageKind.PasswordChanged when user is not null:
+                await email.SendAsync(new EmailMessage(user.Email, $"Your password was changed: {hospital.Name}",
+                    $"The password of the account '{user.Username}' at {hospital.Name} was changed.\n\n"
+                    + "If this was not you, contact the hospital at once.", messageId), cancellationToken);
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>Saved with the new password itself, so the owner hears of it even when the mail server is away.</summary>
+    private void TellAboutNewPassword(User user)
+    {
+        if (email.IsConfigured)
+            dbContext.AddAccountMessage(AccountMessageKind.PasswordChanged, NewKey(AccountMessageKind.PasswordChanged), user.Id, DateTime.UtcNow, TimeSpan.FromDays(3));
     }
 
     public async Task<AdminResetResponse> CreateResetAsync(
@@ -78,7 +116,7 @@ public sealed class AccountRecoveryService(
             if (!email.IsConfigured) throw new InvalidOperationException("Email is not set up on this server.");
             try
             {
-                return new AdminResetResponse(null, await SendLinkAsync(user, AccountTokenPurpose.PasswordReset, by, limited: false, cancellationToken));
+                return new AdminResetResponse(null, (await SendLinkAsync(user, AccountTokenPurpose.PasswordReset, by, limited: false, null, cancellationToken))!.Value);
             }
             catch (Exception ex) when (ex is not OperationCanceledException and not DbUpdateException)
             {
@@ -104,9 +142,10 @@ public sealed class AccountRecoveryService(
         await dbContext.UseUpAsync(user.Id, AccountTokenPurpose.PasswordReset, cancellationToken);
         await dbContext.EndSessionsAsync(user, cancellationToken);
         dbContext.AddAccountEvent(user, AuditAction.PasswordReset);
+        TellAboutNewPassword(user);
         await dbContext.SaveChangesAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-        queue.Add(new AccountMail(AccountMailKind.PasswordChanged, UserId: user.Id));
+        signal.Set();
     }
 
     public async Task<AuthResponse> ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken cancellationToken = default)
@@ -121,9 +160,10 @@ public sealed class AccountRecoveryService(
         await dbContext.UseUpAsync(user.Id, AccountTokenPurpose.PasswordReset, cancellationToken);
         await dbContext.EndSessionsAsync(user, cancellationToken);
         dbContext.AddAccountEvent(user, AuditAction.PasswordChanged);
+        TellAboutNewPassword(user);
         await dbContext.SaveChangesAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-        queue.Add(new AccountMail(AccountMailKind.PasswordChanged, UserId: user.Id));
+        signal.Set();
         return tokens.SignedIn(jwt.Value, user);
     }
 
@@ -149,13 +189,14 @@ public sealed class AccountRecoveryService(
         return (user, token);
     }
 
-    private async Task<DateTime> SendLinkAsync(
-        User user, string purpose, (Guid? Id, string? Username)? by, bool limited, CancellationToken cancellationToken)
+    /// <summary>Until when the link works; null when the account has had enough of them for now.</summary>
+    private async Task<DateTime?> SendLinkAsync(
+        User user, string purpose, (Guid? Id, string? Username)? by, bool limited, Guid? messageId, CancellationToken cancellationToken)
     {
         var hourAgo = DateTime.UtcNow.AddHours(-1);
         if (limited && await dbContext.AccountTokens.CountAsync(
                 t => t.UserId == user.Id && t.Purpose == purpose && t.Email != null && t.CreatedAtUtc > hourAgo, cancellationToken) >= MaxEmailsPerHour)
-            return default;
+            return null;
 
         var reset = purpose == AccountTokenPurpose.PasswordReset;
         var (row, secret) = dbContext.AddAccountToken(user.Id, purpose, reset ? options.ResetLifetime : options.VerificationLifetime, user.Email);
@@ -168,11 +209,11 @@ public sealed class AccountRecoveryService(
                 ? new EmailMessage(user.Email, $"Choose a new password: {hospital.Name}",
                     $"Someone asked for a new password for the account '{user.Username}' at {hospital.Name}.\n\n"
                     + $"To choose one, open this link within {Within(options.ResetLifetime)}. It works once.\n\n{options.Link(ResetPath, secret)}\n\n"
-                    + "If this was not you, ignore this message. Your password stays as it is.")
+                    + "If this was not you, ignore this message. Your password stays as it is.", messageId)
                 : new EmailMessage(user.Email, $"Confirm your email address: {hospital.Name}",
                     $"This address was given for the account '{user.Username}' at {hospital.Name}.\n\n"
                     + $"To confirm it, open this link within {Within(options.VerificationLifetime)}.\n\n{options.Link(VerifyPath, secret)}\n\n"
-                    + "If you do not know this account, ignore this message."), cancellationToken);
+                    + "If you do not know this account, ignore this message.", messageId), cancellationToken);
         }
         catch
         {
@@ -181,7 +222,7 @@ public sealed class AccountRecoveryService(
             await dbContext.SaveChangesAsync(CancellationToken.None);
             throw;
         }
-        return row.ExpiresAtUtc!.Value;
+        return row.ExpiresAtUtc;
     }
 
     private static string Within(TimeSpan time) =>

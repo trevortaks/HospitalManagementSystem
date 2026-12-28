@@ -43,6 +43,8 @@ No secret needs to be set up for this. Open `/auth/register` to create the first
 | Admins | `/settings` | Hospital details, logo, currency, date display, appointment rules and time zone |
 | Admins | `/users` | Accounts: search, profile, activation, new passwords, sessions, history |
 | Everyone | `/account` | Own password, confirming the email address, authenticator app |
+| Everyone | `/notifications` | What happened to oneself, and which of it to be told; the bell also shows the work that waits |
+| Admins | `/settings/messages`, `/messages` | Which emails and text messages patients get, their words, and what became of each |
 | Admins | `/system-status` | Whether the backups are in order |
 | Admins | `/billing/automatic-charges` | Which charge item each consultation, test, examination medication and night in the hospital puts on the draft invoice |
 | Nurses, doctors | `/inpatients` | Admission, notes, medication, transfer, discharge summary; `/inpatients/medication` lists the doses due per ward |

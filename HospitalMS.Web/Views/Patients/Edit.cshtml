@@ -89,6 +89,7 @@
                                 <input asp-for="PhoneNumber" class="pf-input" placeholder="+1 555 000 0000" />
                             </div>
                         </div>
+                        <partial name="_ContactChoice" model="(Model.EmailsAllowed != false, Model.SmsAllowed != false)" />
 
                         <div class="pf-grid-2">
                             <div class="pf-field">

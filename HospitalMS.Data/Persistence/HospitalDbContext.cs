@@ -93,6 +93,11 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
     public DbSet<DoctorDateChange> DoctorDateChanges => Set<DoctorDateChange>();
     public DbSet<HospitalSetting> HospitalSettings => Set<HospitalSetting>();
     public DbSet<HospitalProfile> HospitalProfiles => Set<HospitalProfile>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<NotificationMute> NotificationMutes => Set<NotificationMute>();
+    public DbSet<AppointmentReminder> AppointmentReminders => Set<AppointmentReminder>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<MessageTemplate> MessageTemplates => Set<MessageTemplate>();
 
     /// <summary>
     /// Called by <see cref="AuditInterceptor"/> while a save is starting: adds one AuditEntries row per
@@ -282,6 +287,57 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.HasOne(c => c.DoctorUser).WithMany().HasForeignKey(c => c.DoctorUserId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(c => c.CreatedByUser).WithMany().HasForeignKey(c => c.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(c => new { c.DoctorUserId, c.StartDate });
+        });
+
+        modelBuilder.Entity<Notification>(entity =>
+        {
+            entity.HasKey(n => n.Id);
+            entity.Property(n => n.Kind).HasMaxLength(40).IsRequired();
+            entity.Property(n => n.Outcome).HasMaxLength(20);
+            entity.Property(n => n.EventKey).HasMaxLength(100).IsRequired();
+            entity.HasOne(n => n.User).WithMany().HasForeignKey(n => n.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(n => new { n.UserId, n.EventKey }, "UX_Notifications_Event").IsUnique();
+            entity.HasIndex(n => new { n.UserId, n.CreatedAtUtc });
+            entity.HasIndex(n => n.UserId, "IX_Notifications_Unread").HasFilter("\"ReadAtUtc\" IS NULL");
+        });
+
+        modelBuilder.Entity<NotificationMute>(entity =>
+        {
+            entity.HasKey(m => new { m.UserId, m.Kind });
+            entity.Property(m => m.Kind).HasMaxLength(40);
+            entity.HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AppointmentReminder>(entity =>
+        {
+            entity.HasKey(r => new { r.AppointmentId, r.StartsAtUtc });
+            entity.HasOne(r => r.Appointment).WithMany().HasForeignKey(r => r.AppointmentId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OutboxMessage>(entity =>
+        {
+            entity.HasKey(m => m.Id);
+            entity.Property(m => m.Version).IsRowVersion();
+            entity.Property(m => m.Channel).HasMaxLength(10).IsRequired();
+            entity.Property(m => m.Kind).HasMaxLength(40).IsRequired();
+            entity.Property(m => m.EventKey).HasMaxLength(100).IsRequired();
+            entity.Property(m => m.Status).HasMaxLength(20).IsRequired();
+            entity.Property(m => m.Problem).HasMaxLength(200);
+            entity.HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(m => m.Patient).WithMany().HasForeignKey(m => m.PatientId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(m => new { m.EventKey, m.Channel }, "UX_OutboxMessages_Event").IsUnique();
+            entity.HasIndex(m => m.NextAttemptAtUtc, "IX_OutboxMessages_Waiting").HasFilter("\"Status\" = 'Waiting'");
+            entity.HasIndex(m => m.CreatedAtUtc);
+        });
+
+        modelBuilder.Entity<MessageTemplate>(entity =>
+        {
+            entity.HasKey(t => new { t.Kind, t.Channel });
+            entity.Property(t => t.Kind).HasMaxLength(40);
+            entity.Property(t => t.Channel).HasMaxLength(10);
+            entity.Property(t => t.Subject).HasMaxLength(150);
+            entity.Property(t => t.Text).HasMaxLength(2000).IsRequired();
+            entity.HasOne(t => t.UpdatedByUser).WithMany().HasForeignKey(t => t.UpdatedByUserId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<HospitalSetting>(entity =>

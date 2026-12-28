@@ -21,8 +21,11 @@ public sealed record CreatePatientRequest(
     string? EmergencyContactEmail = null,
     string? Allergies = null,
     string? ChronicConditions = null,
-    string? Notes = null);
+    string? Notes = null,
+    bool? EmailsAllowed = null,
+    bool? SmsAllowed = null);
 
+/// <param name="EmailsAllowed">About appointments. Without a value it stays as it is.</param>
 public sealed record UpdatePatientRequest(
     string FirstName,
     string LastName,
@@ -43,7 +46,9 @@ public sealed record UpdatePatientRequest(
     string? EmergencyContactEmail = null,
     string? Allergies = null,
     string? ChronicConditions = null,
-    string? Notes = null);
+    string? Notes = null,
+    bool? EmailsAllowed = null,
+    bool? SmsAllowed = null);
 
 public sealed record PatientResponse(
     Guid Id,
@@ -69,6 +74,8 @@ public sealed record PatientResponse(
     string? ChronicConditions,
     string? Notes,
     DateTime CreatedAtUtc,
-    DateTime? UpdatedAtUtc);
+    DateTime? UpdatedAtUtc,
+    bool EmailsAllowed = true,
+    bool SmsAllowed = true);
 
 public sealed record PatientSearchResult(Guid Id, string Name, string MedicalRecordNumber, DateTime DateOfBirth);

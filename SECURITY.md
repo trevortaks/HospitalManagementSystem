@@ -45,6 +45,17 @@ was published here (`ChangeThisJwtSecret…`).
   Admin's name, and the owner notices that the old password no longer works.
 - Passwords are hashed with BCrypt (`BCrypt.Net-Next`). Hashes of the library used before stay valid.
 
+### Notifications, emails and text messages
+
+- A notification belongs to one account, and the API gives everybody only their own, whatever id is asked for. It stores the kind of
+  event and the id of the record, no words. The page behind it checks access again.
+- Emails and text messages contain the hospital's name, date, time, telephone number and a link. There is no placeholder for a name,
+  doctor, reason or anything clinical, so no wording an Admin enters can send them.
+- The outbox (`OutboxMessages`) stores what is to be sent and to which record, not the text, the address or a link. Secrets of links are
+  made when the message leaves. Errors are stored and logged in our own words, because answers of mail servers contain addresses.
+- Only Admins choose messages, change words and see the outbox. Changes to choices and words are in the audit log.
+- Sending is off until the server is configured **and** an Admin chooses the messages. Tests and development write files.
+
 ### Authenticator app
 
 - For staff, optional, and offered only when the operator has set `Accounts:MfaKey`. The app's secret is encrypted with that key

@@ -49,4 +49,5 @@ public static class AttentionKind
     public const string ShiftsToReview = "ShiftsToReview";
     public const string LeaveRequests = "LeaveRequests";
     public const string BackupProblems = "BackupProblems";
+    public const string MessagesFailed = "MessagesFailed";
 }

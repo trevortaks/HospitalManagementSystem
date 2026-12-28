@@ -52,7 +52,8 @@ public sealed class HospitalConfig
         finally { _turn.Release(); }
     }
 
-    private async Task RefreshIfDueAsync()
+    /// <summary>For every request, and for work outside of requests.</summary>
+    public async Task RefreshIfDueAsync()
     {
         var next = Interlocked.Read(ref _nextRead);
         if (next != 0 && Environment.TickCount64 < next) return;

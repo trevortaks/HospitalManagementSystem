@@ -19,10 +19,11 @@ document.addEventListener('click', e => {
 document.querySelectorAll('[data-autosubmit]').forEach(el =>
     el.addEventListener('change', () => el.form.submit()));
 
-// <div data-attention="/attention"> — the bell: loads what waits for the user, and again whenever it is opened.
+// <div data-attention="/attention"> — the bell: loads the work that waits and the unread notifications, and again whenever it is opened.
 document.querySelectorAll('[data-attention]').forEach(bell => {
     const button = bell.querySelector('button');
     const badge = bell.querySelector('.attention-badge');
+    const dot = bell.querySelector('.attention-dot');
     const items = bell.querySelector('[data-attention-items]');
     const load = async () => {
         try {
@@ -30,12 +31,15 @@ document.querySelectorAll('[data-attention]').forEach(bell => {
             // Signed out meanwhile: the answer is the sign-in page.
             if (!response.ok || response.redirected) throw new Error();
             items.innerHTML = await response.text();
-            const total = Number(items.querySelector('[data-attention-total]').dataset.attentionTotal);
+            const counts = items.querySelector('[data-attention-total]').dataset;
+            const total = Number(counts.attentionTotal), unread = Number(counts.attentionUnread);
             badge.hidden = total === 0;
             badge.textContent = total > 99 ? '99+' : total;
-            button.setAttribute('aria-label', total === 0 ? 'Nothing is waiting for you' : `Waiting for you: ${total}`);
+            dot.hidden = unread === 0;
+            const parts = [total && `Waiting for you: ${total}`, unread && `Unread notifications: ${unread}`].filter(Boolean);
+            button.setAttribute('aria-label', parts.join('. ') || 'Notifications: nothing new');
         } catch {
-            badge.hidden = true;
+            badge.hidden = dot.hidden = true;
             items.innerHTML = '<p class="attention-empty">This could not be loaded. Please try again later.</p>';
         }
     };

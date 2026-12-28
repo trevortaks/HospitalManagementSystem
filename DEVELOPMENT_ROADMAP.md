@@ -101,9 +101,10 @@ Baseline when this work began: 386 tests, 374 passing and 12 skipped without Pos
 - "Undo check-in" gives a new queue number at the next check-in.
 
 ### Resume here
-Phases 1 to 14 are finished; Phase 15 (notifications and communication) is next. It sends nothing until an email server is
-configured, so building it needs no decision. The hospital should confirm the money rules listed under Phase 13 before staff use them. What remains open is
-listed under each phase as its known limits.
+Phases 1 to 15 are finished on the branch `claude/determined-noether-xkmim1`; 10 to 15 are not yet merged or deployed. There is no
+Phase 16 yet. Before a merge: let the checks on GitHub run in a pull request, and take a backup, because a merge deploys. Before use:
+the hospital confirms the money rules (Phase 13) and decides which messages patients get (Phase 15, off until then), and somebody
+tries the real mail server. What remains open is listed under each phase as its known limits; the best next work is there too.
 
 ### Phase 6: pharmacy, inventory and billing
 - [x] Dispensing takes from stock, once, in the same transaction (`StockLedger`). The pharmacy links a medication to a stock item on its Stock item page; without a link, dispensing works as before. When the records have too little, a reason is required and the shortage is listed under Stock to Check. Recorded stock goes below zero until it is corrected, so a delivery entered late makes it right by itself
@@ -207,7 +208,7 @@ Known limits of Phase 11:
 - [x] Email over SMTP with required encryption; off until configured. Development and tests write files instead
 
 Known limits of Phase 12:
-- Emails about accounts are not retried. If the mail server is down, or the API restarts at that moment, the person asks again. Phase 15 plans an outbox for other messages; links to choose a password must not be stored in one.
+- Emails about accounts were not retried; since Phase 15 they are. The email that an Admin sends from an account is still sent at once, so the Admin sees whether it left.
 - The role and the username of an account cannot be changed; a new account is needed.
 - Nobody is obliged to use an authenticator app, and there is no "trust this device".
 - Wrong passwords are limited (ten a minute per username) but not listed in the history of the account.
@@ -266,7 +267,30 @@ Known limits of Phase 14:
 - The migration builds its indexes while the API starts, which holds up writing to those tables for moments; longer with millions of rows.
 
 ### Phase 15: notifications and communication
-- [ ] Stored notifications per person, read and unread, next to the counts of the bell
-- [ ] Email through an outbox with retries, off until configured
-- [ ] Messages about appointments and account links without clinical details, respecting preferences
-- [ ] An interface for SMS with a local test provider; nothing is sent from development or tests
+- [x] Notifications per person (`Notices`, `NotificationService`), saved in the transaction of the change they tell about: appointments booked, moved, cancelled and near; requests for a patient record and their answers; decisions on leave, refunds and credit notes; stock shortages. Read and unread, history, "mark all as read", and a choice per kind at `/notifications/preferences`
+- [x] The bell keeps the counts of work with its number. What happened to the person is a separate part with a dot. Patients have the bell too, without work
+- [x] Nobody is told twice (unique event per person in the database), nobody is told what they did themselves, and nobody can read those of others
+- [x] Outbox (`OutboxMessages`, `MessageDeliveryService`): written with the change, sent by a worker in the API, retried eight times, safe with several servers and after a crash. It holds no texts, addresses or secrets. Emails about accounts go through it as well
+- [x] Emails and text messages about appointments, reminders a chosen number of hours before, and the answer to a request for a record. All off until an Admin ticks them. What changed before it was sent is not sent
+- [x] Own words per message with a sample, limited to placeholders that cannot give away anything clinical
+- [x] Patients say no to emails or text messages on their record, through staff or in the portal
+- [x] Failed messages: list, "try again", "set aside", and a count under the bell of Admins
+- [x] An interface for SMS providers with a local test provider that is refused outside Development
+
+Decisions for the hospital:
+
+| Question | Until decided |
+| --- | --- |
+| Which messages do patients get, by email or by text? | None |
+| Did patients agree to be contacted? | Records start with yes, but nothing is sent before the first question is answered |
+| How long before an appointment does the reminder come? | 24 hours, inside the application only |
+
+Known limits of Phase 15:
+- No SMS provider is connected; which one is for the hospital to choose.
+- No real mail server was tried. Mail that a server accepts and later returns as undeliverable shows as sent.
+- A message can arrive twice if the API stops at the moment it leaves.
+- Walk-ins, a staff member setting "Confirmed", and lifting a no-show send nothing.
+- Changing a doctor's hours tells nobody; appointments that no longer fit are listed for staff as before.
+- Notifications and the outbox are never cleaned up. How long to keep them is for the hospital to decide.
+- The bell loads with each page and when it is opened; there is no push.
+- Messages are in English.

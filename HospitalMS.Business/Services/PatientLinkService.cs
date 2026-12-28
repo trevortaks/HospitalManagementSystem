@@ -58,6 +58,7 @@ public sealed class PatientLinkService(HospitalDbContext dbContext, AccountOptio
             MedicalRecordNumber = string.IsNullOrEmpty(mrn) ? null : mrn
         };
         dbContext.PatientLinkRequests.Add(link);
+        await dbContext.NotifyRoleAsync(NotificationKind.LinkRequested, $"{NotificationKind.LinkRequested}:{link.Id:N}", UserRoles.Receptionist, userId, DateTime.UtcNow, cancellationToken, link.Id);
         await SaveAsync("Your request is already waiting for the hospital to check it.", cancellationToken);
         return ToMine(link);
     }
@@ -118,6 +119,7 @@ public sealed class PatientLinkService(HospitalDbContext dbContext, AccountOptio
         link.User.LinkedPatientId = patientId;
         link.PatientId = patientId;
         Decide(link, PatientLinkStatus.Approved, reviewerId, null);
+        await dbContext.TellAboutLinkAsync(link, NotificationKind.LinkApproved, DateTime.UtcNow, cancellationToken);
 
         // One save, so the new record, the link and the decision are stored together or not at all.
         await SaveAsync("That patient record was just linked or created by someone else. Reload the page and try again.", cancellationToken);
@@ -128,6 +130,7 @@ public sealed class PatientLinkService(HospitalDbContext dbContext, AccountOptio
         reason = Required(reason, "reason", MaxNotesLength);
         var link = await GetAsync(id, PatientLinkStatus.Pending, cancellationToken);
         Decide(link, PatientLinkStatus.Rejected, reviewerId, reason);
+        await dbContext.TellAboutLinkAsync(link, NotificationKind.LinkRefused, DateTime.UtcNow, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
@@ -140,6 +143,7 @@ public sealed class PatientLinkService(HospitalDbContext dbContext, AccountOptio
         if (link.User.LinkedPatientId == link.PatientId)
             link.User.LinkedPatientId = null;
         Decide(link, PatientLinkStatus.Revoked, reviewerId, reason);
+        await dbContext.TellAboutLinkAsync(link, NotificationKind.LinkRemoved, DateTime.UtcNow, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 

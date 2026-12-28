@@ -105,7 +105,7 @@ public sealed class PatientsController(IHttpClientFactory f, HospitalClock clock
             patient.PostalCode, patient.Country,
             patient.EmergencyContactName, patient.EmergencyContactPhone,
             patient.EmergencyContactRelationship, patient.EmergencyContactEmail,
-            patient.Allergies, patient.ChronicConditions, patient.Notes));
+            patient.Allergies, patient.ChronicConditions, patient.Notes, patient.EmailsAllowed, patient.SmsAllowed));
     }
 
     [HttpPost("{id:guid}/edit")]

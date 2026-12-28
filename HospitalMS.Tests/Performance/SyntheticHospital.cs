@@ -115,6 +115,12 @@ public sealed class SyntheticHospital(HospitalSize size)
             {
                 Id = NewId(), PatientId = patient.Id, DoctorUserId = doctor.Id, ScheduledAtUtc = at, DurationMinutes = 15, Status = AppointmentStatus.Completed, Type = AppointmentType.General, CreatedAtUtc = at
             });
+            Add(new Notification { Id = NewId(), UserId = Doctor.Id, Kind = NotificationKind.AppointmentBooked, SubjectId = visit.Id, AboutUtc = at, EventKey = $"{visit.Id}", CreatedAtUtc = at });
+            Add(new OutboxMessage
+            {
+                Id = NewId(), Channel = MessageChannel.Email, Kind = NotificationKind.AppointmentBooked, PatientId = patient.Id, SubjectId = visit.Id, AboutUtc = at, EventKey = $"{visit.Id}",
+                Status = i % 50 == 0 ? OutboxStatus.Failed : OutboxStatus.Sent, Attempts = 1, CreatedAtUtc = at, NextAttemptAtUtc = at, ExpiresAtUtc = at, FinishedAtUtc = at
+            });
             var encounter = Add(new ClinicalEncounter
             {
                 Id = NewId(), PatientId = patient.Id, AppointmentId = visit.Id, AttendingDoctorId = doctor.Id, EncounterType = EncounterType.Outpatient, StartedAtUtc = at, CreatedAtUtc = at,

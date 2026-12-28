@@ -116,6 +116,7 @@ public sealed class CreditNoteService(HospitalDbContext dbContext, ICurrentUser 
         invoice.CreditedAmount += credit.Amount;
         invoice.Settle();
         await CloseCancelledChargesAsync(credit, cancellationToken);
+        await TellAsync(credit, NotificationOutcome.Approved, cancellationToken);
     }, cancellationToken);
 
     /// <summary>
@@ -137,7 +138,7 @@ public sealed class CreditNoteService(HospitalDbContext dbContext, ICurrentUser 
         policy.CheckApproval(currentUser, credit.Amount, credit.RequestedByUserId);
         if (FinanceRules.Text(note) is null) throw new ArgumentException("Enter why it is declined.");
         Decide(credit, CreditNoteStatus.Declined, note);
-        return Task.CompletedTask;
+        return TellAsync(credit, NotificationOutcome.Declined, cancellationToken);
     }, cancellationToken);
 
     public Task<CreditNoteResponse> WithdrawAsync(Guid id, CancellationToken cancellationToken = default) => ChangeAsync(id, (credit, _, _) =>
@@ -146,6 +147,9 @@ public sealed class CreditNoteService(HospitalDbContext dbContext, ICurrentUser 
         Decide(credit, CreditNoteStatus.Withdrawn, null);
         return Task.CompletedTask;
     }, cancellationToken);
+
+    private Task TellAsync(CreditNote credit, string outcome, CancellationToken cancellationToken) =>
+        dbContext.NotifyAsync(NotificationKind.CreditNoteDecided, $"{NotificationKind.CreditNoteDecided}:{credit.Id:N}", [credit.RequestedByUserId], currentUser.Id, clock.UtcNow, cancellationToken, credit.Id, outcome: outcome);
 
     private async Task<CreditNoteResponse> ChangeAsync(Guid id, Func<CreditNote, Invoice, FinancePolicy, Task> change, CancellationToken cancellationToken)
     {

@@ -236,6 +236,9 @@ public sealed class HRService(HospitalDbContext dbContext, HospitalClock clock) 
             var emp = await dbContext.EmployeeRecords.FindAsync([leave.EmployeeRecordId], ct);
             if (emp is not null) emp.Status = EmployeeStatus.OnLeave;
         }
+        var employee = await dbContext.EmployeeRecords.Where(e => e.Id == leave.EmployeeRecordId).Select(e => e.UserId).ToListAsync(ct);
+        await dbContext.NotifyAsync(NotificationKind.LeaveDecided, $"{NotificationKind.LeaveDecided}:{leave.Id:N}", employee, reviewerUserId, DateTime.UtcNow, ct, leave.Id,
+            outcome: request.Approved ? NotificationOutcome.Approved : NotificationOutcome.Declined);
 
         await dbContext.SaveChangesAsync(ct);
         var response = await GetLeaveResponse(id, ct);

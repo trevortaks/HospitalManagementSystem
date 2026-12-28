@@ -1,0 +1,57 @@
+@model NotificationsPage
+@{
+    ViewData["Title"] = "Notifications";
+    ViewData["ActivePage"] = "Notifications";
+    var items = Model.List.Page.Items;
+}
+<div class="page-header">
+    <div>
+        <h1 class="page-header-title">Notifications</h1>
+        <div class="page-header-subtitle">@(Model.List.Unread == 0 ? "You have read everything" : $"{Model.List.Unread} unread")</div>
+    </div>
+    <a asp-action="Preferences" class="pf-back-btn">Choose what you get</a>
+</div>
+
+<nav class="view-tabs" aria-label="Which notifications">
+    <a asp-action="Index" class="view-tab @(Model.UnreadOnly ? "" : "active")" aria-current="@(Model.UnreadOnly ? null : "page")">All</a>
+    <a asp-action="Index" asp-route-unread="true" class="view-tab @(Model.UnreadOnly ? "active" : "")" aria-current="@(Model.UnreadOnly ? "page" : null)">Unread</a>
+</nav>
+
+<div class="dash-card">
+    @if (Model.List.Unread > 0)
+    {
+        <div class="dash-card-header">
+            <h2 class="dash-card-title">@(Model.UnreadOnly ? "Unread" : "All")</h2>
+            <form asp-action="MarkAllRead" method="post">
+                <input type="hidden" name="upTo" value="@Model.LoadedAtUtc.ToString("O")" />
+                <button type="submit" class="pf-back-btn">Mark all as read</button>
+            </form>
+        </div>
+    }
+    @if (items.Count == 0)
+    {
+        <div class="patients-empty">
+            <h2 class="patients-empty-title">@(Model.UnreadOnly ? "Nothing unread" : "No notifications yet")</h2>
+            <p class="patients-empty-text">@(Model.UnreadOnly ? "Earlier ones are under All." : "When something happens that concerns you, you find it here.")</p>
+        </div>
+    }
+    else
+    {
+        <ul class="notification-list">
+            @foreach (var n in items)
+            {
+                <li>
+                    <partial name="_NotificationItem" model="n" />
+                    @if (n.ReadAtUtc is null)
+                    {
+                        <form asp-action="MarkRead" asp-route-id="@n.Id" method="post">
+                            <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+                            <button type="submit" class="btn btn-sm btn-outline-primary" aria-label="Mark as read: @NotificationText.Show(n, Context.Session.GetString("role"), Clock).Text">Mark as read</button>
+                        </form>
+                    }
+                </li>
+            }
+        </ul>
+        <partial name="_Pager" model="Model.Pager" />
+    }
+</div>

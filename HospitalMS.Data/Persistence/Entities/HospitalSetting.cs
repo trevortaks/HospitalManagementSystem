@@ -21,6 +21,10 @@ public sealed class HospitalSetting
     public const string DebtFromDueDate = "Finance.DebtFromDueDate";
     public const string PaymentMethods = "Finance.PaymentMethods";
 
+    public const string MessagesByEmail = "Messages.Email";
+    public const string MessagesBySms = "Messages.Sms";
+    public const string ReminderHours = "Messages.ReminderHours";
+
     public required string Key { get; set; }
     public string? Value { get; set; }
     public DateTime UpdatedAtUtc { get; set; }

@@ -1058,7 +1058,22 @@ select.pf-input {
 .attention-btn { position: relative; }
 .attention-badge { position: absolute; top: 2px; right: 0; min-width: 18px; padding: 0 4px; border-radius: 9px; background: var(--gold); color: var(--navy-700); font-size: .7rem; font-weight: 700; line-height: 18px; text-align: center; }
 .attention-badge[hidden] { display: none; }
-.attention-menu { width: min(300px, calc(100vw - 2rem)); }
+/* The number is work of the role; the dot says that something happened to this person. */
+.attention-dot { position: absolute; bottom: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); border: 2px solid var(--navy-900); box-sizing: content-box; }
+.attention-dot[hidden] { display: none; }
+.attention-menu { width: min(320px, calc(100vw - 2rem)); max-height: calc(100vh - 90px); overflow-y: auto; }
+.attention-all { padding: .55rem 1rem; font-weight: 600; }
+.notification-form { flex: 1; min-width: 0; }
+.notification-item { display: block; width: 100%; padding: .6rem 1rem; border: 0; border-left: 3px solid transparent; background: none; color: inherit; text-align: left; font-size: .9rem; }
+.notification-item:hover, .notification-item:focus-visible { background: rgba(0, 0, 0, .04); }
+.notification-item--unread { border-left-color: var(--gold); font-weight: 600; }
+.notification-item small { display: block; margin-top: .15rem; color: var(--text-muted); font-weight: 400; }
+.notification-list { list-style: none; margin: 0; padding: 0; }
+.notification-list li { display: flex; align-items: center; gap: .75rem; padding-right: 1rem; border-bottom: 1px solid var(--border-color); }
+.message-choices tbody td, .message-choices tbody th { vertical-align: middle; font-weight: 500; border-bottom: 1px solid var(--border-color); }
+.message-words { padding: .8rem 0; border-top: 1px solid var(--border-color); }
+.message-words summary { cursor: pointer; font-weight: 600; }
+.message-sample { white-space: pre-line; padding: .75rem 1rem; border-radius: 8px; background: rgba(0, 0, 0, .03); font-size: .9rem; overflow-wrap: anywhere; }
 .attention-item { display: flex; justify-content: space-between; gap: 1rem; padding: .55rem 1rem; white-space: normal; }
 .attention-empty { margin: 0; padding: .4rem 1rem .6rem; color: var(--text-muted); font-size: .88rem; }
 .pager { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
