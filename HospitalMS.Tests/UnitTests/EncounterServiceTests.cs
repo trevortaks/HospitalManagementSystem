@@ -159,6 +159,21 @@ public sealed class EncounterServiceTests : IntegrationTestBase
     }
 
     [Theory]
+    [InlineData(AppointmentStatus.InProgress, AppointmentStatus.Completed)]
+    [InlineData(AppointmentStatus.Cancelled, AppointmentStatus.Cancelled)]
+    public async Task CloseAsync_CompletesTheAppointment_UnlessItWasCancelled(string before, string after)
+    {
+        var appointment = await AddAppointmentAsync();
+        var encounter = await _service.OpenForAppointmentAsync(appointment.Id);
+        appointment.Status = before;
+        await Context.SaveChangesAsync();
+
+        await _service.CloseAsync(encounter.Id);
+
+        Assert.Equal(after, appointment.Status);
+    }
+
+    [Theory]
     [InlineData(AppointmentStatus.Cancelled)]
     [InlineData(AppointmentStatus.NoShow)]
     public async Task OpenForAppointmentAsync_Refuses_WhenTheVisitDidNotHappen(string status)

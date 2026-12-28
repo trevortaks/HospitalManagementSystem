@@ -579,6 +579,8 @@
 
 /* Dropdown */
 .pt-dropdown {
+    max-height: calc(100vh - 1rem);
+    overflow-y: auto;
     border: 1px solid var(--border-color) !important;
     border-radius: 10px !important;
     padding: 0.3rem !important;

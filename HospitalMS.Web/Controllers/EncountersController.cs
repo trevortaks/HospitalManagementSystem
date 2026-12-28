@@ -184,7 +184,15 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
     public async Task<IActionResult> Close(Guid id, CancellationToken cancellationToken)
     {
         var client = Api();
-        await client.PostAsync($"/api/encounters/{id}/close", null, cancellationToken);
+        using var response = await client.PostAsync($"/api/encounters/{id}/close", null, cancellationToken);
+
+        if (response.IsSuccessStatusCode)
+            TempData["SuccessMessage"] = (await response.Content.ReadFromJsonAsync<EncounterResponse>(cancellationToken))?.AppointmentId is null
+                ? "Encounter closed."
+                : "Encounter closed and appointment completed.";
+        else
+            TempData["Error"] = await ApiErrorAsync(response, "The encounter could not be closed.", cancellationToken);
+
         return RedirectToAction("Detail", new { id });
     }
 

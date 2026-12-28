@@ -11,6 +11,8 @@ public interface IEncounterService
     /// <summary>The appointment's open encounter, started from the appointment when there is none yet.</summary>
     Task<EncounterResponse> OpenForAppointmentAsync(Guid appointmentId, CancellationToken cancellationToken = default);
     Task<EncounterResponse> UpdateAsync(Guid id, UpdateEncounterRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Closes the encounter and marks its appointment, if any, as completed.</summary>
     Task<EncounterResponse> CloseAsync(Guid id, CancellationToken cancellationToken = default);
     Task<DiagnosisResponse> AddDiagnosisAsync(Guid encounterId, AddDiagnosisRequest request, CancellationToken cancellationToken = default);
     Task DeleteDiagnosisAsync(Guid encounterId, Guid diagnosisId, CancellationToken cancellationToken = default);
