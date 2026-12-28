@@ -1,0 +1,220 @@
+@model StayPage
+@using HospitalMS.Data.Persistence.Entities
+@{
+    var s = Model.Stay;
+    ViewData["Title"] = s.PatientName;
+    ViewData["ActivePage"] = "Inpatients";
+    var role = Context.Session.GetString("role");
+    var present = s.LeftAtUtc is null;
+    var approved = s.Status == AdmissionStatus.DischargeApproved;
+    var isDoctor = role == "Doctor";
+    var canWrite = present && (role is "Doctor" or "Nurse");
+    var bed = s.Beds.LastOrDefault();
+    var now = DateTime.UtcNow;
+    var here = $"/inpatients/{s.Id}";
+    string At(DateTime utc) => Clock.ToLocal(utc).ToString("d MMM yyyy, HH:mm");
+    string Short(DateTime utc) => Clock.ToLocal(utc).ToString(Clock.LocalDate(utc) == Clock.Today ? "HH:mm" : "d MMM, HH:mm");
+}
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-action="Index" class="pf-breadcrumb-link">Inpatients</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="pf-breadcrumb-current">@ViewData["Title"]</span>
+        </div>
+        <h1 class="page-header-title">@s.PatientName</h1>
+        <div class="page-header-subtitle">@s.PatientMrn · born @s.DateOfBirth.ToString("d MMM yyyy")@(s.Gender is null ? "" : $" · {s.Gender}")</div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a asp-controller="Encounters" asp-action="Detail" asp-route-id="@s.EncounterId" class="pf-back-btn">Vitals &amp; diagnoses</a>
+        @if (s.ApprovedAtUtc is not null) { <a asp-action="Summary" asp-route-id="@s.Id" class="pf-back-btn">Discharge summary</a> }
+        @if (present && isDoctor && !approved) { <a asp-action="Discharge" asp-route-id="@s.Id" class="btn-primary-dash">Discharge summary</a> }
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(s.Allergies)) { <div class="alert alert-danger"><strong>Allergies:</strong> @s.Allergies</div> }
+
+@if (approved)
+{
+    <section class="dash-card mb-4" aria-label="Discharge">
+        <div class="pf-body">
+            <p class="mb-2"><strong>@s.ApprovedByName approved the discharge</strong> on @At(s.ApprovedAtUtc!.Value) (@s.DischargeType). The bed stays occupied until a nurse records that the patient has left.</p>
+            @if (s.Bill.Drafts > 0 || s.Bill.Unpaid > 0)
+            {
+                <p class="text-danger mb-2">The bill is still open:
+                    @(s.Bill.Unpaid > 0 ? $"{s.Bill.Unpaid:N2} to be paid" : "")@(s.Bill.Drafts > 0 && s.Bill.Unpaid > 0 ? " and " : "")@(s.Bill.Drafts > 0 ? $"{s.Bill.Drafts:N2} not invoiced yet" : "").</p>
+            }
+            <div class="d-flex gap-2 flex-wrap">
+                @if (role is "Nurse" or "Admin")
+                {
+                    <form asp-action="RecordLeft" asp-route-id="@s.Id" method="post"><button class="btn-primary-dash" data-confirm="Has @s.PatientName left? This frees the bed and ends the stay.">Patient has left</button></form>
+                }
+                @if (isDoctor)
+                {
+                    <form asp-action="WithdrawApproval" asp-route-id="@s.Id" method="post"><button class="pf-back-btn" data-confirm="Withdraw the approval? The patient stays.">Withdraw approval</button></form>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <section class="dash-card mb-4">
+            <div class="dash-card-header">
+                <h2 class="dash-card-title">Medication</h2>
+                @if (present && (role is "Doctor" or "Admin")) { <a asp-controller="Prescriptions" asp-action="Create" asp-route-encounterId="@s.EncounterId" asp-route-patientId="@s.PatientId" class="btn btn-sm btn-outline-primary">Prescribe</a> }
+            </div>
+            @if (Model.Medication.Count == 0) { <div class="dash-card-note">Nothing has been prescribed during this stay.</div> }
+            @foreach (var m in Model.Medication)
+            {
+                var active = m.Status is PrescriptionStatus.Active or PrescriptionStatus.Dispensed;
+                <div class="chart-row">
+                    <div class="d-flex justify-content-between gap-2 flex-wrap">
+                        <div>
+                            <strong>@m.Medication</strong> · @m.Dose
+                            <div class="patient-mrn">@m.Frequency@(m.DurationDays is { } days ? $", {days} days" : "")@(string.IsNullOrWhiteSpace(m.Instructions) ? "" : $" · {m.Instructions}")</div>
+                            <div class="patient-mrn">@(m.Times is null ? "No times set" : $"Given at {m.Times.Replace(",", ", ")}")@(m.Status == PrescriptionStatus.Active ? " · not dispensed yet" : active ? "" : $" · {m.Status.ToLowerInvariant()}")</div>
+                        </div>
+                        @if (canWrite && active)
+                        {
+                            <details class="chart-times">
+                                <summary>@(m.Times is null ? "Set times" : "Change times")</summary>
+                                <form asp-action="SetTimes" asp-route-prescriptionId="@m.PrescriptionId" method="post" class="mt-2">
+                                    <input type="hidden" name="returnUrl" value="@here" /><input type="hidden" name="previous" value="@m.Times" />
+                                    <label class="form-label small mb-1" for="times-@m.PrescriptionId">Times a day (@Clock.ZoneName)</label>
+                                    <input id="times-@m.PrescriptionId" name="times" value="@m.Times?.Replace(",", ", ")" class="form-control form-control-sm mb-2" placeholder="08:00, 14:00, 20:00" maxlength="100" autocomplete="off" />
+                                    <button class="btn btn-primary btn-sm">Save times</button>
+                                    @if (isDoctor && m.Times is not null) { <button name="stop" value="true" class="btn btn-outline-danger btn-sm" data-confirm="Stop giving @m.Medication?">Stop</button> }
+                                </form>
+                            </details>
+                        }
+                    </div>
+                    @if (m.Due.Count > 0 || (canWrite && active))
+                    {
+                        <div class="d-flex gap-2 flex-wrap mt-2">
+                            @foreach (var due in m.Due)
+                            {
+                                var late = due <= now;
+                                if (canWrite)
+                                {
+                                    <button type="button" class="btn btn-sm @(late ? "btn-outline-danger" : "btn-outline-primary")" data-bs-toggle="modal" data-bs-target="#doseModal"
+                                            data-action="@Url.Action("RecordDose", new { prescriptionId = m.PrescriptionId })" data-dose-id="@Guid.NewGuid()" data-due="@due.ToString("O")"
+                                            data-patient="@s.PatientName (@s.PatientMrn)" data-medication="@m.Medication, @m.Dose" data-when="Due @Short(due)">@(late ? "Overdue" : "Due") @Short(due)</button>
+                                }
+                                else { <span class="appt-status-badge @(late && present ? "appt-badge--cancelled" : "appt-badge--scheduled")">@(!present ? "Not recorded" : late ? "Overdue" : "Due") @Short(due)</span> }
+                            }
+                            @if (canWrite && active)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#doseModal"
+                                        data-action="@Url.Action("RecordDose", new { prescriptionId = m.PrescriptionId })" data-dose-id="@Guid.NewGuid()"
+                                        data-patient="@s.PatientName (@s.PatientMrn)" data-medication="@m.Medication, @m.Dose" data-when="Not on the schedule">Extra dose</button>
+                            }
+                        </div>
+                    }
+                    @if (m.Doses.Count > 0)
+                    {
+                        <details class="mt-2">
+                            <summary>Recorded doses (@m.Doses.Count(d => d.VoidedAtUtc is null))</summary>
+                            <ul class="dose-list">
+                                @foreach (var d in m.Doses)
+                                {
+                                    <li>
+                                        <span class="@(d.VoidedAtUtc is null ? "" : "text-decoration-line-through")">@d.Status, @At(d.HappenedAtUtc)@(d.DueAtUtc is { } was ? $" (due {Short(was)})" : " (extra)") · @d.RecordedByName@(d.Remark is null ? "" : $" · {d.Remark}")</span>
+                                        @if (d.VoidedAtUtc is not null) { <div class="patient-mrn">Marked as wrong by @d.VoidedByName: @d.VoidReason</div> }
+                                        else if (canWrite)
+                                        {
+                                            <button type="button" class="btn btn-link btn-sm p-0" data-bs-toggle="modal" data-bs-target="#voidModal"
+                                                    data-action="@Url.Action("VoidDose", new { doseId = d.Id })" data-medication="@m.Medication, @d.Status.ToLowerInvariant() @At(d.HappenedAtUtc)">Wrong?</button>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        </details>
+                    }
+                </div>
+            }
+        </section>
+
+        <section class="dash-card">
+            <div class="dash-card-header"><h2 class="dash-card-title">Notes</h2></div>
+            @if (canWrite)
+            {
+                <form asp-action="AddNote" asp-route-id="@s.Id" method="post" class="pf-body border-bottom" data-busy="Saving…">
+                    <label for="text" class="pf-label">@(isDoctor ? "Ward round" : "Nursing note")</label>
+                    <textarea id="text" name="text" class="pf-input mb-2" rows="3" maxlength="4000" required aria-describedby="noteHint">@(TempData["Note"] as string)</textarea>
+                    <div class="d-flex justify-content-between align-items-center gap-2"><span class="pf-hint" id="noteHint">Notes cannot be changed afterwards. Correct one with another note.</span>
+                        <button class="btn-primary-dash">Save note</button></div>
+                </form>
+            }
+            @if (s.Notes.Count == 0) { <div class="dash-card-note">No notes yet.</div> }
+            @foreach (var n in s.Notes)
+            {
+                <article class="chart-row">
+                    <div class="d-flex justify-content-between gap-2 flex-wrap"><strong>@(n.Kind == AdmissionNoteKind.WardRound ? "Ward round" : "Nursing note")</strong><span class="patient-mrn">@n.CreatedByName, @At(n.CreatedAtUtc)</span></div>
+                    <div class="note-text">@n.Text</div>
+                </article>
+            }
+        </section>
+    </div>
+
+    <div class="col-lg-4">
+        <section class="dash-card mb-4">
+            <div class="dash-card-header"><h2 class="dash-card-title">Stay</h2></div>
+            <dl class="receipt-lines pf-body mt-0">
+                <dt>Bed</dt><dd>@bed?.WardName, @bed?.BedNumber</dd>
+                <dt>Doctor</dt><dd>@s.DoctorName</dd>
+                <dt>Reason</dt><dd>@s.Reason</dd>
+                <dt>Admitted</dt><dd>@At(s.AdmittedAtUtc)<div class="patient-mrn">by @s.AdmittedByName</div></dd>
+                @if (s.LeftAtUtc is { } left) { <dt>Left</dt><dd>@At(left)<div class="patient-mrn">recorded by @s.LeftRecordedByName</div></dd> }
+                <dt>Nights</dt><dd>@s.Nights</dd>
+            </dl>
+        </section>
+
+        @if (present)
+        {
+            <section class="dash-card mb-4">
+                <div class="dash-card-header"><h2 class="dash-card-title">Order</h2></div>
+                <div class="pf-body d-flex gap-2 flex-wrap">
+                    @if (role is "Doctor" or "Admin")
+                    {
+                        <a asp-controller="Lab" asp-action="CreateOrder" asp-route-encounterId="@s.EncounterId" asp-route-patientId="@s.PatientId" class="btn btn-sm btn-outline-primary">Lab test</a>
+                        <a href="/imaging/create?encounterId=@s.EncounterId&patientId=@s.PatientId" class="btn btn-sm btn-outline-primary">Imaging</a>
+                    }
+                    <a asp-controller="Results" asp-action="Index" class="btn btn-sm btn-outline-secondary">Results</a>
+                </div>
+            </section>
+            <section class="dash-card mb-4">
+                <div class="dash-card-header"><h2 class="dash-card-title">Transfer</h2></div>
+                @if (Model.FreeBeds.Count == 0) { <div class="dash-card-note">No other bed is free.</div> }
+                else
+                {
+                    <form asp-action="Transfer" asp-route-id="@s.Id" method="post" class="pf-body" data-busy="Moving…">
+                        <label for="bedId" class="pf-label">To bed</label>
+                        <partial name="_BedSelect" model="(Model.FreeBeds, (Guid?)null)" />
+                        <label for="transferReason" class="pf-label mt-3">Reason</label>
+                        <input id="transferReason" name="reason" class="pf-input mb-3" maxlength="500" />
+                        <button class="btn btn-outline-primary">Transfer</button>
+                    </form>
+                }
+            </section>
+        }
+
+        @if (s.Beds.Count > 1)
+        {
+            <section class="dash-card">
+                <div class="dash-card-header"><h2 class="dash-card-title">Beds during this stay</h2></div>
+                <ul class="dose-list pf-body">
+                    @foreach (var b in s.Beds) { <li>@b.WardName, @b.BedNumber<div class="patient-mrn">@At(b.FromUtc) – @(b.UntilUtc is { } u ? At(u) : "now")@(b.Reason is null ? "" : $" · {b.Reason}")</div></li> }
+                </ul>
+            </section>
+        }
+    </div>
+</div>
+
+@if (canWrite) { <partial name="_DoseDialogs" /> }
+
+@section Scripts {
+    <script src="~/js/pages/inpatients.js" asp-append-version="true"></script>
+}

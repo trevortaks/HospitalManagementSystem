@@ -35,6 +35,9 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
             $"/api/encounters/{id}", cancellationToken);
 
         if (encounter is null) return NotFound();
+        // The encounter of a hospital stay ends with the stay, not on this page.
+        var stays = await GetIfAllowedAsync<Guid[]>(client, $"/api/inpatients/by-encounter/{id}", cancellationToken) ?? [];
+        ViewBag.AdmissionId = stays.Length > 0 ? stays[0] : (Guid?)null;
         return View(encounter);
     }
 

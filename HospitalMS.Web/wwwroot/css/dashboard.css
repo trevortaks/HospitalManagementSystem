@@ -1173,3 +1173,14 @@ select.pf-input {
 .validation-summary-valid { display: none; }
 /* Keeps hidden column names inside the scrolling table, so that the page itself does not scroll sideways. */
 .table-responsive th { position: relative; }
+
+/* ── Inpatients: medication chart, notes, stay ── */
+.receipt-lines { display: grid; grid-template-columns: auto 1fr; gap: .5rem 1.5rem; margin: 1.25rem 0 0; }
+.receipt-lines dt { font-weight: 400; color: var(--text-muted); }
+.receipt-lines dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.chart-row { padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color); }
+.chart-row:last-child { border-bottom: 0; }
+.chart-times[open] { flex: 1 1 260px; max-width: 340px; }
+.note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dose-list { list-style: none; padding-left: 0; margin: .5rem 0 0; display: grid; gap: .5rem; }
+.dose-list.pf-body { padding: 1.5rem; margin: 0; }

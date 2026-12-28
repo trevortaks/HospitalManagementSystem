@@ -67,6 +67,10 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
     public DbSet<Ward> Wards => Set<Ward>();
     public DbSet<Bed> Beds => Set<Bed>();
     public DbSet<BedAllocation> BedAllocations => Set<BedAllocation>();
+    public DbSet<Admission> Admissions => Set<Admission>();
+    public DbSet<AdmissionNote> AdmissionNotes => Set<AdmissionNote>();
+    public DbSet<MedicationSchedule> MedicationSchedules => Set<MedicationSchedule>();
+    public DbSet<MedicationDose> MedicationDoses => Set<MedicationDose>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<Equipment> Equipment => Set<Equipment>();
@@ -889,6 +893,56 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasIndex(b => new { b.WardId, b.BedNumber }).IsUnique();
+        });
+
+        modelBuilder.Entity<Admission>(entity =>
+        {
+            entity.HasKey(a => a.Id);
+            entity.Property(a => a.Version).IsRowVersion();
+            entity.Property(a => a.Status).HasMaxLength(30);
+            entity.Property(a => a.Reason).HasMaxLength(500);
+            entity.Property(a => a.DischargeType).HasMaxLength(50);
+            entity.Property(a => a.FinalDiagnosis).HasMaxLength(1000);
+            entity.Property(a => a.HospitalCourse).HasMaxLength(8000);
+            entity.Property(a => a.ConditionAtDischarge).HasMaxLength(1000);
+            entity.Property(a => a.DischargeMedication).HasMaxLength(4000);
+            entity.Property(a => a.FollowUp).HasMaxLength(2000);
+            entity.HasOne(a => a.Patient).WithMany().HasForeignKey(a => a.PatientId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(a => a.Encounter).WithMany().HasForeignKey(a => a.EncounterId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(a => a.AdmittedByUser).WithMany().HasForeignKey(a => a.AdmittedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(a => a.ApprovedByUser).WithMany().HasForeignKey(a => a.ApprovedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(a => a.LeftRecordedByUser).WithMany().HasForeignKey(a => a.LeftRecordedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(a => a.EncounterId).IsUnique();
+            entity.HasIndex(a => a.PatientId);
+        });
+
+        modelBuilder.Entity<AdmissionNote>(entity =>
+        {
+            entity.HasKey(n => n.Id);
+            entity.Property(n => n.Kind).HasMaxLength(20);
+            entity.Property(n => n.Text).HasMaxLength(4000);
+            entity.HasOne(n => n.Admission).WithMany().HasForeignKey(n => n.AdmissionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(n => n.CreatedByUser).WithMany().HasForeignKey(n => n.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(n => new { n.AdmissionId, n.CreatedAtUtc });
+        });
+
+        modelBuilder.Entity<MedicationSchedule>(entity =>
+        {
+            entity.HasKey(s => s.Id);
+            entity.Property(s => s.Times).HasMaxLength(100);
+            entity.HasOne(s => s.Prescription).WithMany().HasForeignKey(s => s.PrescriptionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(s => s.CreatedByUser).WithMany().HasForeignKey(s => s.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<MedicationDose>(entity =>
+        {
+            entity.HasKey(d => d.Id);
+            entity.Property(d => d.Status).HasMaxLength(20);
+            entity.Property(d => d.Remark).HasMaxLength(500);
+            entity.Property(d => d.VoidReason).HasMaxLength(500);
+            entity.HasOne(d => d.Prescription).WithMany().HasForeignKey(d => d.PrescriptionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(d => d.RecordedByUser).WithMany().HasForeignKey(d => d.RecordedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(d => d.VoidedByUser).WithMany().HasForeignKey(d => d.VoidedByUserId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<BedAllocation>(entity =>

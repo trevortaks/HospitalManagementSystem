@@ -10,9 +10,10 @@
         ChargeSource.Consultation => "Charged when the visit is completed, once for each visit.",
         ChargeSource.Lab => "Charged when the test is ordered. Cancelling the order takes it off again while the invoice is a draft.",
         ChargeSource.Imaging => "Charged when the examination is requested. Cancelling the request takes it off again while the invoice is a draft.",
+        ChargeSource.Accommodation => "Charged by the night, at the price of the ward where the patient was at midnight. A stay without a night counts as one. The nights go on the draft invoice when a doctor approves the discharge and, if there are more, when the patient leaves.",
         _ => "Charged when dispensed: the price times the quantity handed out."
     };
-    string Label(string source) => source switch { ChargeSource.Consultation => "Consultations", ChargeSource.Lab => "Laboratory", ChargeSource.Medication => "Medications", _ => source };
+    string Label(string source) => source switch { ChargeSource.Consultation => "Consultations", ChargeSource.Lab => "Laboratory", ChargeSource.Medication => "Medications", ChargeSource.Accommodation => "Hospital stay", _ => source };
     string? Go(string source, int page = 1) => Url.Action("AutomaticCharges", new { source, text = source == Model.Source ? Model.Text : null, page });
 }
 
@@ -63,7 +64,7 @@
             </datalist>
             <div class="table-responsive">
                 <table class="dash-table">
-                    <thead><tr><th>@(Model.Source switch { ChargeSource.Consultation => "Encounter type", ChargeSource.Lab => "Test", ChargeSource.Imaging => "Examination", _ => "Medication" })</th><th>Charge item</th><th>Price@(Model.Source == ChargeSource.Medication ? " for each unit" : "")</th></tr></thead>
+                    <thead><tr><th>@(Model.Source switch { ChargeSource.Consultation => "Encounter type", ChargeSource.Lab => "Test", ChargeSource.Imaging => "Examination", ChargeSource.Accommodation => "Ward type", _ => "Medication" })</th><th>Charge item</th><th>Price@(Model.Source switch { ChargeSource.Medication => " for each unit", ChargeSource.Accommodation => " for each night", _ => "" })</th></tr></thead>
                     <tbody>
                         @foreach (var r in list.Items)
                         {

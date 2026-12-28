@@ -10,6 +10,7 @@ namespace HospitalMS.API.Controllers;
 [ApiController]
 [Route("api/beds")]
 [RoleBasedAuth(UserRoles.Admin, UserRoles.Nurse, UserRoles.Doctor, UserRoles.Receptionist)]
+[RuleErrors]
 public sealed class BedsController(IBedManagementService bedService) : ControllerBase
 {
     [HttpGet("{id:guid}")]
@@ -19,21 +20,18 @@ public sealed class BedsController(IBedManagementService bedService) : Controlle
         return bed is null ? NotFound() : Ok(bed);
     }
 
+    [HttpGet("free")]
+    public async Task<IActionResult> GetFree(CancellationToken cancellationToken) => Ok(await bedService.GetFreeBedsAsync(cancellationToken));
+
     [HttpPatch("{id:guid}/status")]
     [RoleBasedAuth(UserRoles.Admin, UserRoles.Nurse)]
-    public async Task<IActionResult> UpdateStatus(Guid id, [FromBody] string status, CancellationToken cancellationToken)
-    {
-        try { return Ok(await bedService.UpdateBedStatusAsync(id, status, cancellationToken)); }
-        catch (KeyNotFoundException) { return NotFound(); }
-    }
+    public async Task<IActionResult> UpdateStatus(Guid id, [FromBody] string status, CancellationToken cancellationToken) =>
+        Ok(await bedService.UpdateBedStatusAsync(id, status, cancellationToken));
 
     [HttpPatch("{id:guid}/toggle-active")]
     [RoleBasedAuth(UserRoles.Admin)]
-    public async Task<IActionResult> ToggleActive(Guid id, CancellationToken cancellationToken)
-    {
-        try { return Ok(await bedService.ToggleBedActiveAsync(id, cancellationToken)); }
-        catch (KeyNotFoundException) { return NotFound(); }
-    }
+    public async Task<IActionResult> ToggleActive(Guid id, CancellationToken cancellationToken) =>
+        Ok(await bedService.ToggleBedActiveAsync(id, cancellationToken));
 
     [HttpGet("availability")]
     public async Task<IActionResult> GetAvailability(CancellationToken cancellationToken)
@@ -47,24 +45,5 @@ public sealed class BedsController(IBedManagementService bedService) : Controlle
     {
         var allocations = await bedService.GetActiveAllocationsAsync(wardId, cancellationToken);
         return Ok(allocations);
-    }
-
-    [HttpPost("allocate")]
-    [RoleBasedAuth(UserRoles.Admin, UserRoles.Nurse, UserRoles.Doctor)]
-    public async Task<IActionResult> Allocate([FromBody] AllocateBedRequest request, CancellationToken cancellationToken)
-    {
-        try { return Ok(await bedService.AllocateBedAsync(request, cancellationToken)); }
-        catch (KeyNotFoundException e) { return NotFound(e.Message); }
-        catch (InvalidOperationException e) { return Conflict(e.Message); }
-    }
-
-    [HttpPost("discharge")]
-    [RoleBasedAuth(UserRoles.Admin, UserRoles.Nurse, UserRoles.Doctor)]
-    public async Task<IActionResult> Discharge([FromBody] DischargePatientRequest request, CancellationToken cancellationToken)
-    {
-        try { return Ok(await bedService.DischargePatientAsync(
-            request with { DischargedByUserId = User.GetUserId() }, cancellationToken)); }
-        catch (KeyNotFoundException e) { return NotFound(e.Message); }
-        catch (InvalidOperationException e) { return Conflict(e.Message); }
     }
 }

@@ -51,6 +51,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IHospitalSettingsService, HospitalSettingsService>();
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
         services.AddScoped<IPatientService, PatientService>();
+        services.AddScoped<IAdmissionService, AdmissionService>();
+        services.AddScoped<IMedicationRoundService, MedicationRoundService>();
         services.AddScoped<IVisitChargeService, VisitChargeService>();
         services.AddScoped<IUserService, UserService>();
         services.AddSingleton(sp => SchedulingOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>()));

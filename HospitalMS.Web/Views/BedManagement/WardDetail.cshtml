@@ -98,24 +98,33 @@ else
                             <div class="d-flex gap-1">
                                 @if (bed.Status == "Available" && bed.IsActive)
                                 {
-                                    <a asp-roles="Admin,Nurse,Doctor" asp-controller="BedManagement" asp-action="Allocate" asp-route-bedId="@bed.Id"
-                                       class="btn btn-sm btn-outline-primary">Admit Patient</a>
+                                    <a asp-roles="Admin,Nurse,Doctor" asp-controller="Inpatients" asp-action="Admit" asp-route-bedId="@bed.Id"
+                                       class="btn btn-sm btn-outline-primary">Admit patient</a>
                                 }
-                                @if (currentAllocation is not null)
+                                @if (currentAllocation?.AdmissionId is { } stay)
                                 {
-                                    <button type="button" class="btn btn-sm btn-outline-warning"
-                                            data-bs-toggle="modal" data-bs-target="#dischargeModal"
-                                            data-allocation-id="@currentAllocation.Id"
-                                            data-patient="@currentAllocation.PatientName">
-                                        Discharge
-                                    </button>
+                                    <a asp-roles="Admin,Nurse,Doctor" asp-controller="Inpatients" asp-action="Detail" asp-route-id="@stay" class="btn btn-sm btn-outline-primary">Open stay</a>
                                 }
-                                <form asp-controller="BedManagement" asp-action="ToggleBed"
-                                      asp-route-id="@bed.Id" asp-route-wardId="@ward.Id" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-sm btn-outline-secondary">
-                                        @(bed.IsActive ? "Deactivate" : "Activate")
-                                    </button>
-                                </form>
+                                else if (currentAllocation is not null)
+                                {
+                                    <a asp-roles="Admin,Nurse,Doctor" asp-controller="Inpatients" asp-action="Register" asp-route-allocationId="@currentAllocation.Id" class="btn btn-sm btn-outline-primary">Register stay</a>
+                                }
+                                else
+                                {
+                                    <form asp-roles="Admin,Nurse" asp-action="SetBedStatus" asp-route-id="@bed.Id" asp-route-wardId="@ward.Id" method="post" class="d-flex gap-1">
+                                        @if (bed.Status != "Available")
+                                        {
+                                            <button name="status" value="Available" class="btn btn-sm btn-outline-success">@(bed.Status == "Cleaning" ? "Cleaned" : "Ready")</button>
+                                        }
+                                        else { <button name="status" value="OutOfService" class="btn btn-sm btn-outline-secondary">Out of service</button> }
+                                    </form>
+                                    <form asp-roles="Admin" asp-controller="BedManagement" asp-action="ToggleBed"
+                                          asp-route-id="@bed.Id" asp-route-wardId="@ward.Id" method="post" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                            @(bed.IsActive ? "Deactivate" : "Activate")
+                                        </button>
+                                    </form>
+                                }
                             </div>
                         </td>
                     </tr>
@@ -153,34 +162,4 @@ else
             </tbody>
         </table>
     </div>
-}
-
-<!-- Discharge Modal -->
-<div class="modal fade" id="dischargeModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Discharge Patient</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <form asp-controller="BedManagement" asp-action="Discharge" asp-route-allocationId="placeholder" method="post" id="dischargeForm">
-                <div class="modal-body">
-                    <p>Discharging: <strong id="dischargePatientName"></strong></p>
-                    <input type="hidden" name="AllocationId" id="dischargeAllocationId" />
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Discharge Reason</label>
-                        <textarea name="DischargeReason" class="form-control" rows="2"></textarea>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-warning">Confirm Discharge</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-@section Scripts {
-    <script src="~/js/pages/ward-detail.js" asp-append-version="true"></script>
 }

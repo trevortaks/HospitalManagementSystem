@@ -1,0 +1,66 @@
+@model AdmitPage
+@{
+    var register = Model.AllocationId is not null;
+    ViewData["Title"] = register ? "Register Stay" : "Admit Patient";
+    ViewData["ActivePage"] = "Inpatients";
+}
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-action="Index" class="pf-breadcrumb-link">Inpatients</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="pf-breadcrumb-current">@ViewData["Title"]</span>
+        </div>
+        <h1 class="page-header-title">@ViewData["Title"]</h1>
+    </div>
+    <a asp-action="Index" class="pf-back-btn">Back</a>
+</div>
+
+<form method="post" class="dash-card" style="max-width:760px" data-busy="Saving…">
+    @Html.AntiForgeryToken()
+    <div class="pf-body">
+        @if (Model.Error is not null) { <div class="alert alert-danger" role="alert">@Model.Error</div> }
+        @if (register)
+        {
+            <p>@Model.Patient.Label<br /><span class="pf-hint">@Model.CurrentBed</span></p>
+        }
+        else
+        {
+            <div class="pf-field mb-4">
+                <label for="PatientSearch" class="pf-label">Patient <span class="pf-required">*</span></label>
+                <partial name="_PatientPicker" model="Model.Patient" />
+            </div>
+            <div class="pf-field mb-4">
+                <label for="bedId" class="pf-label">Bed <span class="pf-required">*</span></label>
+                @if (Model.FreeBeds.Count == 0)
+                {
+                    <p class="mb-0">No bed is free. <a asp-controller="BedManagement" asp-action="Wards">Look at the wards</a>; a bed that has been cleaned must be marked as ready.</p>
+                }
+                else
+                {
+                    <partial name="_BedSelect" model="(Model.FreeBeds, Model.BedId)" />
+                }
+            </div>
+        }
+        <div class="pf-field mb-4">
+            <label for="doctorUserId" class="pf-label">Doctor in charge <span class="pf-required">*</span></label>
+            <select id="doctorUserId" name="doctorUserId" class="pf-input" required>
+                <option value="">Choose a doctor</option>
+                @foreach (var d in Model.Doctors) { <option value="@d.Id" selected="@(d.Id == Model.DoctorUserId)">@d.Name</option> }
+            </select>
+        </div>
+        <div class="pf-field">
+            <label for="reason" class="pf-label">Reason for the admission <span class="pf-required">*</span></label>
+            <textarea id="reason" name="reason" class="pf-input" rows="3" maxlength="500" required>@Model.Reason</textarea>
+        </div>
+    </div>
+    <div class="pf-footer">
+        <a asp-action="Index" class="pf-btn-cancel">Cancel</a>
+        <button type="submit" class="btn-primary-dash" disabled="@(!register && Model.FreeBeds.Count == 0)">@(register ? "Register stay" : "Admit patient")</button>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/js/search-pick.js" asp-append-version="true"></script>
+}

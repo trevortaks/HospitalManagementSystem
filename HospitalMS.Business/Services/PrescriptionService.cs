@@ -163,6 +163,7 @@ public sealed class PrescriptionService(HospitalDbContext dbContext, HospitalClo
             throw new InvalidOperationException("Cannot cancel a prescription that has already been dispensed.");
 
         prescription.Status = PrescriptionStatus.Cancelled;
+        await dbContext.EndSchedulesAsync(dbContext.Prescriptions.Where(p => p.Id == id), clock.UtcNow, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return await GetByIdAsync(id, cancellationToken)

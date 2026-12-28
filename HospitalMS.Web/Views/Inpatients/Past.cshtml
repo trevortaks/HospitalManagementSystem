@@ -1,0 +1,57 @@
+@model PastStaysPage
+@{
+    ViewData["Title"] = "Past Stays";
+    ViewData["ActivePage"] = "Inpatients";
+    var list = Model.Stays;
+}
+
+<div class="page-header">
+    <div>
+        <div class="section-label">Wards</div>
+        <h1 class="page-header-title">Past Stays</h1>
+        <div class="page-header-subtitle">@list.Total in all</div>
+    </div>
+    <a asp-action="Index" class="pf-back-btn">Inpatients now</a>
+</div>
+
+<form method="get" asp-action="Past" class="d-flex gap-2 mb-3" role="search">
+    <input name="text" value="@Model.Text" class="pf-input" placeholder="Name or record number" aria-label="Name or record number" />
+    <button class="btn btn-outline-primary">Search</button>
+</form>
+
+<div class="dash-card">
+    @if (list.Items.Count == 0)
+    {
+        <div class="dash-card-note">@(string.IsNullOrWhiteSpace(Model.Text) ? "Nobody has been discharged yet." : "No stay found.")</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="dash-table">
+                <thead><tr><th>Patient</th><th>Admitted</th><th>Reason</th><th>Last bed</th><th>Discharge</th></tr></thead>
+                <tbody>
+                    @foreach (var p in list.Items)
+                    {
+                        <tr>
+                            <td><a asp-action="Detail" asp-route-id="@p.AdmissionId" class="patient-name">@p.PatientName</a><div class="patient-mrn">@p.PatientMrn</div></td>
+                            <td>@Clock.ToLocal(p.AdmittedAtUtc).ToString("d MMM yyyy")</td>
+                            <td class="text-break">@p.Reason<div class="patient-mrn">@p.DoctorName</div></td>
+                            <td>@p.WardName, @p.BedNumber</td>
+                            <td>@p.Status</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (list.Pages > 1)
+        {
+            <div class="patients-table-footer pager">
+                <span>Page @list.Page of @list.Pages</span>
+                <div class="d-flex gap-2">
+                    @if (list.Page > 1) { <a asp-action="Past" asp-route-text="@Model.Text" asp-route-page="@(list.Page - 1)" class="pf-back-btn" rel="prev">Previous</a> }
+                    @if (list.Page < list.Pages) { <a asp-action="Past" asp-route-text="@Model.Text" asp-route-page="@(list.Page + 1)" class="pf-back-btn" rel="next">Next</a> }
+                </div>
+            </div>
+        }
+    }
+</div>

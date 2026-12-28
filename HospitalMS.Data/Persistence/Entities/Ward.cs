@@ -21,4 +21,6 @@ public static class WardType
     public const string Maternity  = "Maternity";
     public const string Paediatric = "Paediatric";
     public const string Emergency  = "Emergency";
+
+    public static readonly string[] All = [General, ICU, HDU, Maternity, Paediatric, Emergency];
 }

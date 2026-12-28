@@ -39,6 +39,7 @@ public sealed class VisitChargeService(HospitalDbContext dbContext) : IVisitChar
         {
             ChargeSource.Consultation => Fixed(EncounterType.All),
             ChargeSource.Imaging => Fixed(ImagingModality.All),
+            ChargeSource.Accommodation => Fixed(WardType.All),
             ChargeSource.Lab => await PageAsync(dbContext.LabOrderPanels
                 .Where(p => p.IsActive && (text == null || text == "" || p.Name.ToLower().Contains(text) || p.Code.ToLower().Contains(text)))
                 .OrderBy(p => p.Name).ThenBy(p => p.Id).Select(p => new { p.Id, p.Name, Detail = (string?)p.Code }), p => new Priced(p.Id.ToString(), p.Name, p.Detail)),
@@ -114,6 +115,7 @@ public sealed class VisitChargeService(HospitalDbContext dbContext) : IVisitChar
         bool known;
         if (source == ChargeSource.Consultation) known = keys.All(EncounterType.All.Contains);
         else if (source == ChargeSource.Imaging) known = keys.All(ImagingModality.All.Contains);
+        else if (source == ChargeSource.Accommodation) known = keys.All(WardType.All.Contains);
         else
         {
             var ids = keys.Select(k => Guid.TryParse(k, out var id) && id.ToString() == k ? id : Guid.Empty).ToArray();

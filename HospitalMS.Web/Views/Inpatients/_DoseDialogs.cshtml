@@ -1,0 +1,64 @@
+@* The dialogs for recording a dose and for marking a record as wrong. The page must load js/pages/inpatients.js. *@
+@{ var here = Context.Request.Path + Context.Request.QueryString; }
+<div class="modal fade" id="doseModal" tabindex="-1" aria-labelledby="doseTitle" data-fill>
+    <div class="modal-dialog">
+        <form method="post" class="modal-content" data-busy="Saving…">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="returnUrl" value="@here" />
+            <input type="hidden" name="doseId" data-from="doseId" />
+            <input type="hidden" name="due" data-from="due" />
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="doseTitle">Record dose</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p><strong data-from="patient"></strong><br /><span data-from="medication"></span><br /><span class="pf-hint" data-from="when"></span></p>
+                <div class="pf-field mb-3">
+                    <label for="doseStatus" class="pf-label">What happened</label>
+                    <select id="doseStatus" name="status" class="pf-input">
+                        <option value="Given">Given</option>
+                        <option value="Refused" data-scheduled>Refused by the patient</option>
+                        <option value="Withheld" data-scheduled>Withheld</option>
+                    </select>
+                </div>
+                <div class="pf-field mb-3">
+                    <label for="happenedAt" class="pf-label">When (@Clock.ZoneName)</label>
+                    <input id="happenedAt" name="happenedAt" type="datetime-local" class="pf-input" max="@Clock.Now.AddMinutes(1).ToString("yyyy-MM-ddTHH:mm")" aria-describedby="happenedHint" />
+                    <span class="pf-hint" id="happenedHint">Leave empty for now.</span>
+                </div>
+                <div class="pf-field">
+                    <label for="doseRemark" class="pf-label">Remark <span class="pf-required" id="remarkRequired" hidden>*</span></label>
+                    <input id="doseRemark" name="remark" class="pf-input" maxlength="500" placeholder="Needed when it was not given" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="pf-btn-cancel" data-bs-dismiss="modal">Go back</button>
+                <button type="submit" class="btn-primary-dash">Record</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="voidModal" tabindex="-1" aria-labelledby="voidTitle" data-fill>
+    <div class="modal-dialog">
+        <form method="post" class="modal-content" data-busy="Saving…">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="returnUrl" value="@here" />
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="voidTitle">Mark a record as wrong</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p><span data-from="medication"></span><br /><span class="pf-hint">The record stays visible, crossed out. The dose can then be recorded again.</span></p>
+                <div class="pf-field">
+                    <label for="voidReason" class="pf-label">What was wrong <span class="pf-required">*</span></label>
+                    <input id="voidReason" name="reason" class="pf-input" maxlength="500" required />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="pf-btn-cancel" data-bs-dismiss="modal">Go back</button>
+                <button type="submit" class="btn-primary-dash">Mark as wrong</button>
+            </div>
+        </form>
+    </div>
+</div>

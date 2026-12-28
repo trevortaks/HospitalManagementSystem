@@ -16,8 +16,6 @@
 /* Billing/Receipt: one payment, on screen as it prints. */
 .receipt { max-width: 640px; padding: 2rem; }
 .receipt .print-brand { border-bottom: 3px solid var(--gold); padding-bottom: 1rem; }
-.receipt-lines { display: grid; grid-template-columns: auto 1fr; gap: .5rem 1.5rem; margin: 1.25rem 0 0; }
-.receipt-lines dt { font-weight: 400; color: var(--text-muted); }
-.receipt-lines dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .receipt-amounts { border-top: 1px solid var(--border-color); padding-top: 1.25rem; font-variant-numeric: tabular-nums; }
 .receipt-lines .receipt-total { font-size: 1.25rem; font-weight: 700; color: var(--navy-700); }
+.receipt--wide { max-width: 860px; }

@@ -1,0 +1,48 @@
+@model HospitalMS.Business.Models.AdmissionResponse
+@{
+    ViewData["Title"] = "Discharge Summary";
+    ViewData["ActivePage"] = "Inpatients";
+    string Day(DateTime utc) => Clock.ToLocal(utc).ToString("d MMMM yyyy");
+    var parts = new (string Title, string? Text)[]
+    {
+        ("Reason for the admission", Model.Reason), ("Diagnosis", Model.FinalDiagnosis), ("Course of the stay and treatment", Model.HospitalCourse),
+        ("Condition when leaving", Model.ConditionAtDischarge), ("Medication to continue", Model.DischargeMedication), ("Follow-up and advice", Model.FollowUp)
+    };
+}
+<link rel="stylesheet" href="~/css/invoice-print.css" asp-append-version="true" />
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-action="Index" class="pf-breadcrumb-link">Inpatients</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <a asp-action="Detail" asp-route-id="@Model.Id" class="pf-breadcrumb-link">@Model.PatientName</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="pf-breadcrumb-current">Discharge Summary</span>
+        </div>
+        <h1 class="page-header-title">Discharge Summary</h1>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Detail" asp-route-id="@Model.Id" class="pf-back-btn">Back to the stay</a>
+        <button type="button" class="btn-primary-dash" data-print>Print</button>
+    </div>
+</div>
+
+<article class="dash-card receipt receipt--wide" aria-label="Discharge summary">
+    <header class="print-brand">
+        <div><div class="print-brand-name">Hospital Management System</div><div class="patient-mrn">Discharge summary</div></div>
+        <div class="text-end"><strong>@Model.PatientName</strong><div class="patient-mrn">@Model.PatientMrn · born @Model.DateOfBirth.ToString("d MMM yyyy")</div></div>
+    </header>
+    <dl class="receipt-lines">
+        <dt>Admitted</dt><dd>@Day(Model.AdmittedAtUtc)</dd>
+        <dt>Discharged</dt><dd>@(Model.LeftAtUtc is { } left ? Day(left) : "Not yet left")</dd>
+        <dt>Kind of discharge</dt><dd>@Model.DischargeType</dd>
+        <dt>Doctor in charge</dt><dd>@Model.DoctorName</dd>
+        @if (!string.IsNullOrWhiteSpace(Model.Allergies)) { <dt>Allergies</dt><dd>@Model.Allergies</dd> }
+    </dl>
+    @foreach (var p in parts.Where(p => !string.IsNullOrWhiteSpace(p.Text)))
+    {
+        <section class="mt-4"><h2 class="h6 fw-bold">@p.Title</h2><div class="note-text">@p.Text</div></section>
+    }
+    <p class="mt-4 mb-0">Approved by @Model.ApprovedByName, @Clock.ToLocal(Model.ApprovedAtUtc!.Value).ToString("d MMMM yyyy, HH:mm")</p>
+</article>

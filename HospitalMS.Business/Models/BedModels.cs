@@ -52,7 +52,8 @@ public record BedAllocationResponse(
     DateTime? DischargedAtUtc,
     string? DischargeReason,
     string? DischargedByUsername,
-    Guid? TransferredToBedId);
+    Guid? TransferredToBedId,
+    Guid? AdmissionId = null);
 
 public record AllocateBedRequest(
     Guid BedId,

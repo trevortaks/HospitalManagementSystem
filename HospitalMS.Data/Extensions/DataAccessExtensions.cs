@@ -1084,6 +1084,13 @@ public static class DataAccessExtensions
         INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
         VALUES ('20261229100000_AddVisitCharges', '10.0.16')
         ON CONFLICT ("MigrationId") DO NOTHING
+        """,
+
+        .. InpatientSchema.Admissions,
+        """
+        INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+        VALUES ('20261230080000_AddAdmissions', '10.0.16')
+        ON CONFLICT ("MigrationId") DO NOTHING
         """
     ];
 }

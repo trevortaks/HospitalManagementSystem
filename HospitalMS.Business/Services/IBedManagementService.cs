@@ -13,6 +13,8 @@ public interface IBedManagementService
 
     // Beds
     Task<IReadOnlyList<BedResponse>> GetBedsByWardAsync(Guid wardId, CancellationToken cancellationToken = default);
+    /// <summary>Beds that can take a patient now.</summary>
+    Task<IReadOnlyList<BedResponse>> GetFreeBedsAsync(CancellationToken cancellationToken = default);
     Task<BedResponse?> GetBedByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<BedResponse> CreateBedAsync(CreateBedRequest request, CancellationToken cancellationToken = default);
     Task<BedResponse> UpdateBedStatusAsync(Guid id, string status, CancellationToken cancellationToken = default);
@@ -21,6 +23,7 @@ public interface IBedManagementService
     // Allocations
     Task<IReadOnlyList<BedAllocationResponse>> GetActiveAllocationsAsync(Guid? wardId = null, CancellationToken cancellationToken = default);
     Task<BedAllocationResponse?> GetPatientCurrentAllocationAsync(Guid patientId, CancellationToken cancellationToken = default);
+    /// <summary>Only the bed. Patients are admitted, moved and discharged by <see cref="IAdmissionService"/>, which uses this.</summary>
     Task<BedAllocationResponse> AllocateBedAsync(AllocateBedRequest request, CancellationToken cancellationToken = default);
     Task<BedAllocationResponse> DischargePatientAsync(DischargePatientRequest request, CancellationToken cancellationToken = default);
 

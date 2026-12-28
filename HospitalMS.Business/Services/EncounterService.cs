@@ -167,6 +167,8 @@ public sealed class EncounterService(HospitalDbContext dbContext, HospitalClock 
 
         if (encounter.IsClosed)
             throw new InvalidOperationException("Cannot update a closed encounter.");
+        if (request.EncounterType != EncounterType.Inpatient && await dbContext.Admissions.AnyAsync(a => a.EncounterId == id, cancellationToken))
+            throw new InvalidOperationException("This encounter belongs to a stay in the hospital, so its type stays Inpatient.");
 
         encounter.EncounterType = request.EncounterType;
         encounter.ChiefComplaint = request.ChiefComplaint;
@@ -193,6 +195,8 @@ public sealed class EncounterService(HospitalDbContext dbContext, HospitalClock 
 
         if (encounter.IsClosed)
             throw new InvalidOperationException("Encounter is already closed.");
+        if (await dbContext.Admissions.AnyAsync(a => a.EncounterId == id, cancellationToken))
+            throw new InvalidOperationException("This encounter belongs to a stay in the hospital and closes when the patient leaves.");
 
         encounter.IsClosed = true;
         encounter.EndedAtUtc = DateTime.UtcNow;

@@ -1,0 +1,63 @@
+@model DischargePage
+@using HospitalMS.Data.Persistence.Entities
+@{
+    var s = Model.Stay;
+    var f = Model.Form;
+    ViewData["Title"] = "Discharge Summary";
+    ViewData["ActivePage"] = "Inpatients";
+}
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-action="Index" class="pf-breadcrumb-link">Inpatients</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <a asp-action="Detail" asp-route-id="@s.Id" class="pf-breadcrumb-link">@s.PatientName</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="pf-breadcrumb-current">Discharge Summary</span>
+        </div>
+        <h1 class="page-header-title">Discharge Summary</h1>
+        <div class="page-header-subtitle">@s.PatientName · @s.PatientMrn · admitted @Clock.ToLocal(s.AdmittedAtUtc).ToString("d MMM yyyy") for @s.Reason</div>
+    </div>
+    <a asp-action="Detail" asp-route-id="@s.Id" class="pf-back-btn">Back to the stay</a>
+</div>
+
+<form asp-action="Discharge" asp-route-id="@s.Id" method="post" class="dash-card" style="max-width:900px">
+    <input type="hidden" name="Version" value="@f.Version" />
+    <div class="pf-body">
+        @if (Model.Error is not null) { <div class="alert alert-danger" role="alert">@Model.Error</div> }
+        @if (s.Diagnoses.Count > 0) { <p class="pf-hint">Diagnoses recorded: @string.Join("; ", s.Diagnoses.Select(d => $"{d.Description} ({d.IcdCode})"))</p> }
+        <div class="pf-field mb-4">
+            <label for="DischargeType" class="pf-label">Kind of discharge <span class="pf-required">*</span></label>
+            <select id="DischargeType" name="DischargeType" class="pf-input">
+                <option value="">Choose</option>
+                @foreach (var t in DischargeType.All) { <option value="@t" selected="@(t == f.DischargeType)">@t</option> }
+            </select>
+        </div>
+        <div class="pf-field mb-4">
+            <label for="FinalDiagnosis" class="pf-label">Diagnosis <span class="pf-required">*</span></label>
+            <textarea id="FinalDiagnosis" name="FinalDiagnosis" class="pf-input" rows="2" maxlength="1000">@f.FinalDiagnosis</textarea>
+        </div>
+        <div class="pf-field mb-4">
+            <label for="HospitalCourse" class="pf-label">Course of the stay and treatment <span class="pf-required">*</span></label>
+            <textarea id="HospitalCourse" name="HospitalCourse" class="pf-input" rows="7" maxlength="8000">@f.HospitalCourse</textarea>
+        </div>
+        <div class="pf-field mb-4">
+            <label for="ConditionAtDischarge" class="pf-label">Condition when leaving</label>
+            <textarea id="ConditionAtDischarge" name="ConditionAtDischarge" class="pf-input" rows="2" maxlength="1000">@f.ConditionAtDischarge</textarea>
+        </div>
+        <div class="pf-field mb-4">
+            <label for="DischargeMedication" class="pf-label">Medication to continue</label>
+            <textarea id="DischargeMedication" name="DischargeMedication" class="pf-input" rows="3" maxlength="4000">@f.DischargeMedication</textarea>
+        </div>
+        <div class="pf-field">
+            <label for="FollowUp" class="pf-label">Follow-up and advice</label>
+            <textarea id="FollowUp" name="FollowUp" class="pf-input" rows="3" maxlength="2000">@f.FollowUp</textarea>
+        </div>
+    </div>
+    <div class="pf-footer">
+        <span class="pf-hint me-auto">Approving needs the fields marked *. It signs the summary with your name.</span>
+        <button type="submit" name="Approve" value="false" class="pf-btn-cancel">Save draft</button>
+        <button type="submit" name="Approve" value="true" class="btn-primary-dash" data-confirm="Approve the discharge of @s.PatientName?">Approve discharge</button>
+    </div>
+</form>

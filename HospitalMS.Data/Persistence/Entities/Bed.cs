@@ -29,4 +29,6 @@ public static class BedStatus
     public const string Reserved     = "Reserved";
     public const string OutOfService = "OutOfService";
     public const string Cleaning     = "Cleaning";
+
+    public static readonly string[] All = [Available, Occupied, Reserved, OutOfService, Cleaning];
 }
