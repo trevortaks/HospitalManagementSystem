@@ -23,9 +23,12 @@ The dashboard surfaces resource state, health checks, environment variables, log
 
 For dashboard navigation, metrics interpretation, startup output examples, and troubleshooting, see [ASPIRE_DASHBOARD.md](ASPIRE_DASHBOARD.md).
 
+No secret needs to be set up for this. Open `/auth/register` to create the first Admin account.
+
 ## Additional docs
 
 - [DOCKER.md](DOCKER.md)
 - [DEPLOYMENT.md](DEPLOYMENT.md)
 - [TESTING.md](TESTING.md)
 - [SECURITY.md](SECURITY.md)
+- [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md)

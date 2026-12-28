@@ -1,4 +1,4 @@
-@model HospitalMS.Web.Models.PatientDashboardViewModel?
+@model HospitalMS.Web.Models.PatientDashboardViewModel
 @using HospitalMS.Data.Persistence.Entities
 @{
     ViewData["Title"]      = "My Dashboard";
@@ -34,23 +34,6 @@
     int Age(DateTime dob) => (int)((DateTime.UtcNow - dob).TotalDays / 365.25);
 }
 
-@if (Model is null)
-{
-    <div class="page-header">
-        <div><h1 class="page-header-title">My Dashboard</h1></div>
-    </div>
-    <div class="dash-card text-center py-5">
-        <div class="patients-empty-icon">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
-            </svg>
-        </div>
-        <h3 class="patients-empty-title">No patient record linked</h3>
-        <p class="text-muted small">Your account is not yet linked to a patient record.<br>Contact your care team to get this set up.</p>
-    </div>
-    return;
-}
-
 @{
     var p    = Model.Dashboard.Profile;
     var next = Model.NextAppointment;
@@ -83,7 +66,7 @@
         <div class="glass-card">
             <div class="section-label">Next appointment</div>
             <div class="dash-hero-value">@(daysUntil == 0 ? "Today" : daysUntil == 1 ? "Tomorrow" : $"In {daysUntil} days")</div>
-            <div>@next.ScheduledAtUtc.ToString("dddd, MMM d") at @next.ScheduledAtUtc.ToString("HH:mm") · @next.DurationMinutes min</div>
+            <div><partial name="_LocalTime" model="next.ScheduledAtUtc" /> · @next.DurationMinutes min</div>
             <div>Dr. @next.DoctorName · @next.Type</div>
             @if (!string.IsNullOrWhiteSpace(next.Reason))
             {
@@ -286,8 +269,7 @@
                                 {
                                     <tr>
                                         <td>
-                                            <div class="fw-semibold">@a.ScheduledAtUtc.ToString("MMM d, yyyy")</div>
-                                            <div class="text-muted small">@a.ScheduledAtUtc.ToString("HH:mm")</div>
+                                            <div class="fw-semibold"><partial name="_LocalTime" model="a.ScheduledAtUtc" /></div>
                                         </td>
                                         <td class="fw-semibold small">Dr. @a.DoctorName</td>
                                         <td><span class="pt-mrn-badge">@a.Type</span></td>

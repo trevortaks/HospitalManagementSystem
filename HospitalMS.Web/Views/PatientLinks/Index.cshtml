@@ -1,0 +1,90 @@
+@model PatientLinksViewModel
+@using HospitalMS.Common.Constants
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = "Portal Requests";
+    ViewData["ActivePage"] = "PatientLinks";
+    var isAdmin = Context.Session.GetString("role") == UserRoles.Admin;
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-header-title">Portal Requests</h1>
+        <div class="page-header-subtitle">Patients who want to see their record online. Waiting: <strong>@Model.Pending.Count</strong></div>
+    </div>
+</div>
+
+<div class="dash-card mb-4">
+    <div class="dash-card-header"><h2 class="dash-card-title">Waiting for an identity check</h2></div>
+    @if (Model.Pending.Count == 0)
+    {
+        <div class="dash-card-note">No requests are waiting.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="patients-table">
+                <thead>
+                    <tr><th>Name</th><th>Date of Birth</th><th>MRN given</th><th>Account</th><th>Sent</th><th>Possible records</th><th><span class="visually-hidden">Actions</span></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Pending)
+                    {
+                        <tr>
+                            <td class="pt-fullname">@r.FirstName @r.LastName</td>
+                            <td>@r.DateOfBirth.ToString("MMM d, yyyy")</td>
+                            <td>@(r.MedicalRecordNumber ?? "—")</td>
+                            <td>@r.Username</td>
+                            <td><partial name="_LocalTime" model="r.RequestedAtUtc" /></td>
+                            <td>@r.Matches.Count</td>
+                            <td class="text-end"><a asp-action="Review" asp-route-id="@r.Id" class="btn btn-sm btn-outline-primary">Review</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="dash-card">
+    <div class="dash-card-header"><h2 class="dash-card-title">Recently decided</h2></div>
+    @if (Model.Reviewed.Count == 0)
+    {
+        <div class="dash-card-note">Decisions appear here.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="patients-table">
+                <thead>
+                    <tr><th>Account</th><th>Decision</th><th>Patient record</th><th>By</th><th>When</th><th>Reason</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Reviewed)
+                    {
+                        <tr>
+                            <td class="pt-fullname">@r.Username</td>
+                            <td>@r.Status</td>
+                            <td>@(r.PatientName is null ? "—" : $"{r.PatientName} ({r.PatientMrn})")</td>
+                            <td>@r.ReviewedBy</td>
+                            <td><partial name="_LocalTime" model="r.ReviewedAtUtc!.Value" /></td>
+                            <td>
+                                @if (isAdmin && r.Status == PatientLinkStatus.Approved)
+                                {
+                                    <form asp-action="Revoke" asp-route-id="@r.Id" method="post" class="d-flex gap-2">
+                                        <input name="Reason" class="form-control form-control-sm" maxlength="500" required placeholder="Reason, shown to the patient" aria-label="Reason for removing the link" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap" data-confirm="Remove this account's access to the patient record?">Remove link</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    @(r.ReviewNotes ?? "—")
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

@@ -33,10 +33,36 @@ Phase 1, 2 and 3 are the current milestone.
 - [ ] `BCrypt.Net-Core` is unmaintained; `BCrypt.Net-Next` reads the same hashes. Needs a test with existing hashes
 
 ### Phase 2: security and authentication
-In progress.
+Details are in [SECURITY.md](SECURITY.md).
+- [x] No signing secret in tracked files; missing or published secrets stop the applications
+- [x] First Admin needs a setup password; staff accounts only from an Admin; account and password rules
+- [x] Public sign-up creates Patient accounts only, without access to any record
+- [x] Deactivated accounts lose access at once; the last active Admin cannot be deactivated
+- [x] CORS closed by default; session cookie `Secure` and `SameSite=Lax`; every API endpoint needs an account by default
+- [x] Diagnostics limited to Admins. Dispensing, bed discharge and manual audit entries record the signed-in user
+- [x] Tests list every anonymous endpoint and page, and check that roles are refused
+- [ ] Payments, purchase orders, lab, imaging and bed admission still take "performed by" from the form. The audit trail does record the real user
+- [ ] Email verification and password reset: there is no mail service yet
+- [ ] A page to deactivate accounts (`POST /api/users/{id}/toggle-active` exists)
+- [ ] Sessions are in memory, so a deploy signs everyone out
+- [ ] Sign-up has rate limits but no CAPTCHA
+
+### Decided on the way
+- Reception, not only Admins, may link accounts, because reception sees the identity document. Only Admins may undo it.
+- Patients may cancel or move an appointment until 2 hours before it starts, and book up to 180 days ahead (`PortalService`).
 
 ### Phase 3: patient onboarding and portal
-In progress.
+- [x] Request, identity check, approval, refusal and removal of links between accounts and records
+- [x] Page for accounts without a record, for new and existing patients
+- [x] Doctor directory with name and specialization only
+- [x] Booking, cancelling and rescheduling, always for the signed-in patient; no overlap with the doctor's or the patient's appointments
+- [x] Upcoming appointments and history, in the reader's own time zone
+- [x] Staff notes on appointments are no longer sent to the portal
+- [x] Workflow tests through web, API and PostgreSQL
+- [ ] Tell patients by email or SMS when they are linked or an appointment changes: needs a mail or SMS service
+- [ ] Portal bookings take turns on PostgreSQL, but staff bookings can still overlap them (first item to do in Phase 4)
+
+**Resume here:** Phase 4, starting with the rules for staff bookings.
 
 ### Phase 4: appointment scheduling
 - [ ] Doctor working hours, leave and unavailable dates (HR leave requests exist but do not affect booking)
@@ -62,7 +88,7 @@ In progress.
 
 ### Phase 8: database and tests
 - [ ] The schema is raw SQL in `DataAccessExtensions.cs`. The EF migrations are stale: their snapshot still has a Tenant table. Create a baseline migration that existing databases record without running
-- [ ] Browser tests with Playwright; concurrent booking and payment tests on PostgreSQL
+- [ ] Browser tests with Playwright in CI; concurrent payment tests on PostgreSQL (concurrent portal booking is covered)
 
 ### Phase 9: UI
 - [ ] Search, sorting and pagination on long lists (patients and appointments load every row)

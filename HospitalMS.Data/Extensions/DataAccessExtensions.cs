@@ -982,6 +982,52 @@ public static class DataAccessExtensions
         INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
         VALUES ('20261228100000_AddCalendarFeedToken', '10.0.8')
         ON CONFLICT ("MigrationId") DO NOTHING
+        """,
+
+        // Patients ask for their account to be linked to their record; staff decide
+        """
+        CREATE TABLE IF NOT EXISTS "PatientLinkRequests" (
+            "Id" uuid NOT NULL,
+            "UserId" uuid NOT NULL,
+            "FirstName" character varying(100) NOT NULL,
+            "LastName" character varying(100) NOT NULL,
+            "DateOfBirth" timestamp with time zone NOT NULL,
+            "PhoneNumber" character varying(20) NOT NULL,
+            "MedicalRecordNumber" character varying(32),
+            "Status" character varying(20) NOT NULL DEFAULT 'Pending',
+            "RequestedAtUtc" timestamp with time zone NOT NULL,
+            "PatientId" uuid,
+            "ReviewedByUserId" uuid,
+            "ReviewedAtUtc" timestamp with time zone,
+            "ReviewNotes" character varying(500),
+            CONSTRAINT "PK_PatientLinkRequests" PRIMARY KEY ("Id"),
+            CONSTRAINT "FK_PatientLinkRequests_User" FOREIGN KEY ("UserId") REFERENCES "Users" ("Id") ON DELETE RESTRICT,
+            CONSTRAINT "FK_PatientLinkRequests_Patient" FOREIGN KEY ("PatientId") REFERENCES "Patients" ("Id") ON DELETE RESTRICT,
+            CONSTRAINT "FK_PatientLinkRequests_ReviewedBy" FOREIGN KEY ("ReviewedByUserId") REFERENCES "Users" ("Id") ON DELETE RESTRICT
+        )
+        """,
+        """CREATE UNIQUE INDEX IF NOT EXISTS "UX_PatientLinkRequests_UserId_Pending" ON "PatientLinkRequests" ("UserId") WHERE "Status" = 'Pending'""",
+        """CREATE INDEX IF NOT EXISTS "IX_PatientLinkRequests_Status" ON "PatientLinkRequests" ("Status")""",
+        // One account per patient. Creating the index fails if an old database already breaks the rule, and
+        // that must not stop the application from starting; the services check the rule as well.
+        """
+        DO $$
+        BEGIN
+            IF EXISTS (
+                SELECT 1 FROM "Users" WHERE "LinkedPatientId" IS NOT NULL
+                GROUP BY "LinkedPatientId" HAVING count(*) > 1
+            ) THEN
+                RAISE WARNING 'Some patients are linked to more than one account; UX_Users_LinkedPatientId was not created.';
+            ELSE
+                CREATE UNIQUE INDEX IF NOT EXISTS "UX_Users_LinkedPatientId" ON "Users" ("LinkedPatientId") WHERE "LinkedPatientId" IS NOT NULL;
+            END IF;
+        END $$
+        """,
+
+        """
+        INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+        VALUES ('20261228160000_AddPatientLinkRequests', '10.0.16')
+        ON CONFLICT ("MigrationId") DO NOTHING
         """
     ];
 }

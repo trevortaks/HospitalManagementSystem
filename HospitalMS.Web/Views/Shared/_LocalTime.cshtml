@@ -1,0 +1,3 @@
+@model DateTime
+@* A time stored in UTC; js/site.js rewrites it in the reader's own time zone. *@
+<time datetime="@Model.ToString("yyyy-MM-ddTHH:mm:ssZ")" data-local>@Model.ToString("MMM d, yyyy HH:mm") UTC</time>

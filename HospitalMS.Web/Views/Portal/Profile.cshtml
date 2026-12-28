@@ -1,4 +1,4 @@
-@model HospitalMS.Business.Models.PortalProfileResponse?
+@model HospitalMS.Business.Models.PortalProfileResponse
 @{
     ViewData["Title"] = "My Profile";
     ViewData["ActivePage"] = "Portal";
@@ -20,15 +20,6 @@
         Portal Home
     </a>
 </div>
-
-@if (ViewBag.NoLinkedPatient == true || Model is null)
-{
-    <div class="dash-card" style="text-align:center;padding:3rem 2rem">
-        <h3 class="patients-empty-title">No patient record linked</h3>
-        <p class="patients-empty-text">Contact your care team to link your account to a patient record.</p>
-    </div>
-    return;
-}
 
 @if (TempData["SuccessMessage"] is string msg)
 {

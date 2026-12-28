@@ -113,20 +113,8 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
     private async Task<IActionResult> PatientDashboard(CancellationToken ct)
     {
         var client   = Api();
-        var response = await client.GetAsync("/api/portal/dashboard", ct);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            ViewData["NoLinkedPatient"] = true;
-            return View("PatientIndex", (PatientDashboardViewModel?)null);
-        }
-
-        var dashboard = await response.Content.ReadFromJsonAsync<PortalDashboardResponse>(cancellationToken: ct);
-        if (dashboard is null)
-        {
-            ViewData["NoLinkedPatient"] = true;
-            return View("PatientIndex", (PatientDashboardViewModel?)null);
-        }
+        var dashboard = await GetLinkedAsync<PortalDashboardResponse>(client, "/api/portal/dashboard", ct);
+        if (dashboard is null) return RedirectToAction("Link", "Portal");
 
         var next = dashboard.UpcomingAppointments
             .Where(a => a.ScheduledAtUtc >= DateTime.UtcNow
@@ -134,7 +122,7 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
             .OrderBy(a => a.ScheduledAtUtc)
             .FirstOrDefault();
 
-        await TryLogPortalSessionAsync(client, dashboard.Profile.PatientId, ct);
+        await TryLogPortalSessionAsync(client, ct);
 
         return View("PatientIndex", new PatientDashboardViewModel
         {
@@ -143,12 +131,13 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
         });
     }
 
-    private async Task TryLogPortalSessionAsync(HttpClient client, Guid patientId, CancellationToken ct)
+    private async Task TryLogPortalSessionAsync(HttpClient client, CancellationToken ct)
     {
         try
         {
             await client.PostAsJsonAsync("/api/portal/session",
-                new { UserId = Guid.Empty, PatientId = patientId, IpAddress = (string?)null, UserAgent = (string?)null }, ct);
+                new LogPortalSessionRequest(
+                HttpContext.Connection.RemoteIpAddress?.ToString(), Request.Headers.UserAgent.ToString()), ct);
         }
         catch { }
     }

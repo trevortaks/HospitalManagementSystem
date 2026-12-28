@@ -14,6 +14,23 @@
 - Use `CreateContext()` to open additional contexts against the same in-memory database when you want to verify persisted state separately from the write operation.
 - See `HospitalMS.Tests/IntegrationTests/SampleRepositoryTests.cs` for an example repository test.
 
+## Tests with PostgreSQL
+
+Unique indexes, locks, the schema script and the complete portal workflows need a real database. Tests marked
+`[PostgresFact]` are skipped unless `HOSPITALMS_TEST_POSTGRES` names a server on which they may create databases.
+Each test creates its own and drops it again. CI always runs them.
+
+```bash
+docker run -d --name hospitalms-test -e POSTGRES_PASSWORD=postgres -p 5433:5432 postgres:16
+```
+
+```bash
+HOSPITALMS_TEST_POSTGRES="Host=localhost;Port=5433;Username=postgres;Password=postgres" dotnet test
+```
+
+- `PostgresSchemaTests`: the schema on new and existing databases, and simultaneous requests.
+- `PortalWorkflowTests`: sign-up to cancellation through the real web app and API.
+
 ## Test fixtures and helpers
 
 - `TestFixtures.cs` contains reusable patient and user factories plus database option helpers.

@@ -39,6 +39,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
     public DbSet<Medication> Medications => Set<Medication>();
     public DbSet<Prescription> Prescriptions => Set<Prescription>();
     public DbSet<PatientPortalSession> PatientPortalSessions => Set<PatientPortalSession>();
+    public DbSet<PatientLinkRequest> PatientLinkRequests => Set<PatientLinkRequest>();
     public DbSet<LabOrderPanel> LabOrderPanels => Set<LabOrderPanel>();
     public DbSet<LabOrder> LabOrders => Set<LabOrder>();
     public DbSet<LabResult> LabResults => Set<LabResult>();
@@ -152,6 +153,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .WithMany()
                 .HasForeignKey(u => u.LinkedPatientId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(u => u.LinkedPatientId).IsUnique();
         });
 
         modelBuilder.Entity<Appointment>(entity =>
@@ -334,6 +336,38 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
 
             entity.HasIndex(s => s.UserId);
             entity.HasIndex(s => s.PatientId);
+        });
+
+        modelBuilder.Entity<PatientLinkRequest>(entity =>
+        {
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.FirstName).HasMaxLength(100).IsRequired();
+            entity.Property(r => r.LastName).HasMaxLength(100).IsRequired();
+            entity.Property(r => r.PhoneNumber).HasMaxLength(20).IsRequired();
+            entity.Property(r => r.MedicalRecordNumber).HasMaxLength(32);
+            entity.Property(r => r.Status).HasMaxLength(20).IsRequired();
+            entity.Property(r => r.ReviewNotes).HasMaxLength(500);
+            entity.Property(r => r.Version).IsRowVersion();
+
+            entity.HasOne(r => r.User)
+                .WithMany()
+                .HasForeignKey(r => r.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(r => r.Patient)
+                .WithMany()
+                .HasForeignKey(r => r.PatientId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(r => r.ReviewedByUser)
+                .WithMany()
+                .HasForeignKey(r => r.ReviewedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(r => r.UserId)
+                .IsUnique()
+                .HasFilter($"\"Status\" = '{PatientLinkStatus.Pending}'");
+            entity.HasIndex(r => r.Status);
         });
 
         modelBuilder.Entity<LabOrderPanel>(entity =>

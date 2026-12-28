@@ -12,7 +12,8 @@
    - `POSTGRES_USER`
    - `POSTGRES_PASSWORD`
    - `POSTGRES_DB`
-   - `JWT_SECRET`
+   - `JWT_SECRET` (required; generate it with `openssl rand -hex 48`)
+   - `SETUP_TOKEN` (asked for when you create the first Admin at `/auth/register`)
    - `CONNECTION_STRING`
    - `ASPNETCORE_ENVIRONMENT`
 

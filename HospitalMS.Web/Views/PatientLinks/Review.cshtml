@@ -1,0 +1,125 @@
+@model PatientLinkReviewViewModel
+@{
+    ViewData["Title"] = "Review Portal Request";
+    ViewData["ActivePage"] = "PatientLinks";
+    var r = Model.Request;
+}
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-action="Index" class="pf-breadcrumb-link">Portal Requests</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="pf-breadcrumb-current">Review</span>
+        </div>
+        <h1 class="page-header-title">@r.FirstName @r.LastName</h1>
+        <div class="page-header-subtitle">Compare with an identity document. Anyone can type these details.</div>
+    </div>
+</div>
+
+<div class="row g-4 align-items-start">
+    <div class="col-lg-6">
+        <div class="dash-card mb-4">
+            <div class="dash-card-header"><h2 class="dash-card-title">What the person told us</h2></div>
+            <div class="pf-body">
+                <dl class="row mb-0">
+                    <dt class="col-5">Date of Birth</dt><dd class="col-7">@r.DateOfBirth.ToString("MMM d, yyyy")</dd>
+                    <dt class="col-5">Phone</dt><dd class="col-7">@r.PhoneNumber</dd>
+                    <dt class="col-5">MRN given</dt><dd class="col-7">@(r.MedicalRecordNumber ?? "—")</dd>
+                    <dt class="col-5">Account</dt><dd class="col-7">@r.Username</dd>
+                    <dt class="col-5">Email</dt><dd class="col-7">@r.Email</dd>
+                    <dt class="col-5">Sent</dt><dd class="col-7"><partial name="_LocalTime" model="r.RequestedAtUtc" /></dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="dash-card">
+            <div class="dash-card-header"><h2 class="dash-card-title">Possible records</h2></div>
+            @if (r.Matches.Count == 0)
+            {
+                <div class="dash-card-note">No record has this number, or this last name and date of birth.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="patients-table">
+                        <tbody>
+                            @foreach (var m in r.Matches)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="pt-fullname">@m.Name</div>
+                                        <div class="pt-mrn-sub">@m.MedicalRecordNumber · born @m.DateOfBirth.ToString("MMM d, yyyy") · @(m.PhoneNumber ?? "no phone")</div>
+                                        <div class="small">
+                                            Name @(m.SameName ? "matches" : "differs"),
+                                            date of birth @(m.SameDateOfBirth ? "matches" : "differs"),
+                                            MRN @(m.SameMedicalRecordNumber ? "matches" : "differs or not given")
+                                        </div>
+                                    </td>
+                                    <td class="text-end">
+                                        @if (m.HasAccount)
+                                        {
+                                            <span class="text-muted small">Already has an account</span>
+                                        }
+                                        else
+                                        {
+                                            <a asp-action="Review" asp-route-id="@r.Id" asp-route-patientId="@m.PatientId" class="btn btn-sm btn-outline-primary">Choose</a>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <form asp-action="Approve" asp-route-id="@r.Id" method="post" class="dash-card mb-4" data-busy="Linking…">
+            <div class="dash-card-header"><h2 class="dash-card-title">Link to an existing record</h2></div>
+            <div class="pf-body">
+                <div class="pf-field mb-3">
+                    <label class="pf-label" for="PatientSearch">Patient <span class="pf-required">*</span></label>
+                    <partial name="_PatientPicker" model="Model.Patient" />
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" name="IdentityChecked" value="true" id="checkedExisting" required />
+                    <label class="form-check-label" for="checkedExisting">I checked this person's identity document against the record.</label>
+                </div>
+                <button type="submit" class="btn-primary-dash">Link account</button>
+            </div>
+        </form>
+
+        <form asp-action="Approve" asp-route-id="@r.Id" method="post" class="dash-card mb-4" data-busy="Creating…">
+            <div class="dash-card-header"><h2 class="dash-card-title">New to the hospital</h2></div>
+            <div class="pf-body">
+                <div class="pf-field mb-3">
+                    <label class="pf-label" for="NewMedicalRecordNumber">New Medical Record Number <span class="pf-required">*</span></label>
+                    <input class="pf-input" id="NewMedicalRecordNumber" name="NewMedicalRecordNumber" maxlength="32" required autocomplete="off" placeholder="e.g. MRN-2026-001" />
+                    <span class="pf-hint">Creates a patient record from the details on this page.</span>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" name="IdentityChecked" value="true" id="checkedNew" required />
+                    <label class="form-check-label" for="checkedNew">I checked this person's identity document, and they have no record yet.</label>
+                </div>
+                <button type="submit" class="btn-primary-dash">Create record and link</button>
+            </div>
+        </form>
+
+        <form asp-action="Reject" asp-route-id="@r.Id" method="post" class="dash-card" data-busy="Declining…">
+            <div class="dash-card-header"><h2 class="dash-card-title">Decline</h2></div>
+            <div class="pf-body">
+                <div class="pf-field mb-3">
+                    <label class="pf-label" for="Reason">Reason, shown to the patient <span class="pf-required">*</span></label>
+                    <input class="pf-input" id="Reason" name="Reason" maxlength="500" required autocomplete="off" />
+                </div>
+                <button type="submit" class="btn btn-outline-danger">Decline request</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/search-pick.js" asp-append-version="true"></script>
+}

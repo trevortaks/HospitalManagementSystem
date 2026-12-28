@@ -31,12 +31,14 @@ Until the first Admin account exists, the browser asks for `SITE_USER` and `SITE
 showing the site.
 
 1. Open the site, pass the browser prompt, and create the first Admin account at `/auth/register`.
+   It asks for a setup password: enter `SITE_PASSWORD` again.
 2. Run **Actions → Deploy → Run workflow** again. That deploy sees the account and removes the prompt.
 
-That page works without signing in only until the first Admin exists. After that, an Admin adds every
-other account from **Add account** in the menu.
+That page works without signing in only until the first Admin exists. After that, an Admin adds staff
+accounts from **Add account** in the menu.
 
-From then on anyone can open the home page and the sign-in page; everything else needs an account.
+From then on anyone can open the home page, sign in, and create a patient account, which shows nothing until
+reception links it to a record (**Portal Requests**, see [SECURITY.md](SECURITY.md)). Everything else needs an account.
 Doctors' calendar feeds (`/calendar-feeds/<secret>.ics`) never ask for a password, because Outlook and
 Google cannot answer one; the secret in the address protects them.
 The database and the API are not reachable from the internet, with or without the prompt.
