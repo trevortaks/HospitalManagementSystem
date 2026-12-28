@@ -56,6 +56,15 @@ Everything is in `/opt/hospitalms`.
   rolled back.
 - Users have to sign in again after each deploy, because sessions are kept in memory.
 
+## Stock and automatic charges
+
+This release adds tables and columns at the first start of the API and changes no existing row. The previous
+release runs on the new schema. Nothing takes from stock or charges by itself until it is set up:
+
+1. **Medications**, Stock item: link each medication to the stock item it is dispensed from. The item must be
+   counted in what is handed out (tablets, not boxes). Count its stock first.
+2. **Automatic Charges**: choose the charge items. Care given before that is not charged afterwards.
+
 ## Settings for appointments
 
 This release adds tables, columns and indexes at the first start of the API and changes no existing row. The

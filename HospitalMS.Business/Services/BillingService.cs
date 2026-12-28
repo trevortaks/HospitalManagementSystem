@@ -240,6 +240,13 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
             if (invoice.Status is InvoiceStatus.Voided or InvoiceStatus.Draft)
                 throw new InvalidOperationException($"Cannot record payment on a {invoice.Status.ToLowerInvariant()} invoice.");
 
+            // Also catches the same payment sent twice.
+            var balance = invoice.TotalAmount - invoice.PaidAmount;
+            if (request.Amount > balance)
+                throw new InvalidOperationException(balance <= 0
+                    ? "This invoice is already paid."
+                    : $"Only {balance:N2} is still to be paid. Record that amount and give the rest back as change.");
+
             var payment = new Payment
             {
                 InvoiceId = request.InvoiceId,
@@ -260,6 +267,24 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
             return true;
         }, cancellationToken);
         return ToInvoiceResponse(await LoadInvoiceAsync(request.InvoiceId, cancellationToken)!);
+    }
+
+    public async Task<PaymentReceipt?> GetReceiptAsync(Guid invoiceId, Guid paymentId, CancellationToken cancellationToken = default)
+    {
+        if (await GetInvoiceByIdAsync(invoiceId, cancellationToken) is not { } invoice) return null;
+        var payments = invoice.Payments.OrderBy(p => p.PaidAtUtc).ThenBy(p => p.Id).ToList();
+        var index = payments.FindIndex(p => p.Id == paymentId);
+        if (index < 0) return null;
+        var payment = payments[index];
+        var before = payments.Take(index).Sum(p => p.Amount);
+        var by = await dbContext.Payments.Where(p => p.Id == paymentId)
+            .Select(p => new { p.RecordedByUser.FirstName, p.RecordedByUser.LastName }).SingleAsync(cancellationToken);
+        var name = $"{by.FirstName} {by.LastName}".Trim();
+        return new PaymentReceipt(
+            $"RCT-{payment.PaidAtUtc:yyyyMMdd}-{payment.Id.ToString("N")[..8].ToUpperInvariant()}",
+            invoice.Id, invoice.InvoiceNumber, invoice.PatientName, invoice.PatientMrn,
+            payment.Amount, payment.Method, payment.ReferenceNumber, name.Length > 0 ? name : payment.RecordedByName, payment.PaidAtUtc,
+            invoice.TotalAmount, before, invoice.TotalAmount - before - payment.Amount, invoice.Status == InvoiceStatus.Voided);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────

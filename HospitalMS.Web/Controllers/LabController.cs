@@ -124,7 +124,8 @@ public sealed class LabController(IHttpClientFactory f) : AppController(f)
     public async Task<IActionResult> CollectOrder(Guid id, CancellationToken cancellationToken)
     {
         var client = Api();
-        await client.PatchAsync($"/api/lab-orders/{id}/collect", null, cancellationToken);
+        using var response = await client.PatchAsync($"/api/lab-orders/{id}/collect", null, cancellationToken);
+        if (!response.IsSuccessStatusCode) TempData["Error"] = await ApiErrorAsync(response, "The order could not be changed.", cancellationToken);
         return RedirectToAction(nameof(OrderDetail), new { id });
     }
 
@@ -132,7 +133,9 @@ public sealed class LabController(IHttpClientFactory f) : AppController(f)
     public async Task<IActionResult> CancelOrder(Guid id, Guid? patientId, CancellationToken cancellationToken)
     {
         var client = Api();
-        await client.PatchAsync($"/api/lab-orders/{id}/cancel", null, cancellationToken);
+        using var response = await client.PatchAsync($"/api/lab-orders/{id}/cancel", null, cancellationToken);
+        if (response.IsSuccessStatusCode) TempData["SuccessMessage"] = "Lab order cancelled.";
+        else TempData["Error"] = await ApiErrorAsync(response, "The order could not be cancelled.", cancellationToken);
         return RedirectToAction(nameof(Orders), new { patientId });
     }
 

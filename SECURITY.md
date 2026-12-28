@@ -102,6 +102,10 @@ services.AddDbContext<HospitalDbContext>((serviceProvider, options) =>
 - `InventoryItem`, `Invoice` and `PurchaseOrder` have a concurrency token (PostgreSQL `xmin`). Stock
   movements, payments and goods receipts re-read and retry when another request got there first. Other
   saves of these records answer 409 instead of overwriting.
+- Dispensing, its stock movement and its charge are one transaction. A unique index allows one charge for each
+  order, prescription and visit. Payments cannot exceed what is still to be paid.
+- Stock movements, dispensing, goods receipts, invoices and payments are recorded under the signed-in user;
+  an id in the request is ignored.
 
 ## Security middleware
 

@@ -90,7 +90,9 @@ public sealed class ImagingController(IHttpClientFactory f) : AppController(f)
     public async Task<IActionResult> Cancel(Guid id, Guid? patientId, CancellationToken cancellationToken)
     {
         var client = Api();
-        await client.PatchAsync($"/api/imaging-requests/{id}/cancel", null, cancellationToken);
+        using var response = await client.PatchAsync($"/api/imaging-requests/{id}/cancel", null, cancellationToken);
+        if (response.IsSuccessStatusCode) TempData["SuccessMessage"] = "Imaging request cancelled.";
+        else TempData["Error"] = await ApiErrorAsync(response, "The request could not be cancelled.", cancellationToken);
         return RedirectToAction(nameof(Index), new { patientId });
     }
 
@@ -98,7 +100,8 @@ public sealed class ImagingController(IHttpClientFactory f) : AppController(f)
     public async Task<IActionResult> UpdateStatus(Guid id, [FromForm] string status, CancellationToken cancellationToken)
     {
         var client = Api();
-        await client.PatchAsJsonAsync($"/api/imaging-requests/{id}/status", status, cancellationToken);
+        using var response = await client.PatchAsJsonAsync($"/api/imaging-requests/{id}/status", status, cancellationToken);
+        if (!response.IsSuccessStatusCode) TempData["Error"] = await ApiErrorAsync(response, "The request could not be changed.", cancellationToken);
         return RedirectToAction(nameof(RequestDetail), new { id });
     }
 

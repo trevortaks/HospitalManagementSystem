@@ -240,4 +240,25 @@ public sealed class PostgresChargeTests : IAsyncLifetime
         await OrderLabAsync();
         Assert.Empty(await InvoicesAsync());
     }
+
+    [PostgresFact]
+    public async Task Payments_AtTheSameMoment_NeverExceedTheInvoice_AndEachHasItsReceipt()
+    {
+        await SetAllPricesAsync();
+        for (var i = 0; i < 4; i++) await OrderLabAsync(); // 60.00
+        var id = (await InvoicesAsync()).Single().Id;
+        await WithAsync(c => new BillingService(c).IssueInvoiceAsync(id));
+
+        Assert.Equal(3, await CountSuccessesAsync(Enumerable.Repeat<Func<Task>>(
+            () => WithAsync(c => new BillingService(c).RecordPaymentAsync(new RecordPaymentRequest(id, 20, PaymentMethod.Cash, _doctor.Id))), 5)));
+
+        var invoice = (await WithAsync(c => new BillingService(c).GetInvoiceByIdAsync(id)))!;
+        Assert.Equal((InvoiceStatus.Paid, 60m, 0m), (invoice.Status, invoice.PaidAmount, invoice.BalanceDue));
+        var receipts = new List<PaymentReceipt>();
+        foreach (var payment in invoice.Payments) receipts.Add((await WithAsync(c => new BillingService(c).GetReceiptAsync(id, payment.Id)))!);
+        Assert.Equal([40m, 20m, 0m], receipts.Select(r => r.BalanceAfter).OrderDescending());
+        Assert.All(receipts, r => Assert.Equal(60, r.PaidBefore + r.Amount + r.BalanceAfter));
+        Assert.Equal(3, receipts.Select(r => r.ReceiptNumber).Distinct().Count());
+        Assert.Null(await WithAsync(c => new BillingService(c).GetReceiptAsync(Guid.NewGuid(), invoice.Payments[0].Id)));
+    }
 }

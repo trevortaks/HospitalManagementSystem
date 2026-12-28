@@ -100,17 +100,22 @@ Baseline when this work began: 386 tests, 374 passing and 12 skipped without Pos
 - Patients see appointments, encounters and prescriptions in the timeline. Whether to release lab and imaging results is for the hospital to decide.
 - "Undo check-in" gives a new queue number at the next check-in.
 - The browser walk-through used Playwright scripts run by hand; they are not part of CI (Phase 8).
-- Without a locale on the server, amounts show the sign `¤`. That was so before; a currency setting belongs to Phase 6.
 
 ### Resume here
-Phase 6, next task: payment receipts that can be printed, and payments signed by the signed-in user.
+Phase 6 is finished. Next: Phase 7, the inpatient workflow.
 
 ### Phase 6: pharmacy, inventory and billing
 - [x] Dispensing takes from stock, once, in the same transaction (`StockLedger`). The pharmacy links a medication to a stock item on its Stock item page; without a link, dispensing works as before. When the records have too little, a reason is required and the shortage is listed under Stock to Check. Recorded stock goes below zero until it is corrected, so a delivery entered late makes it right by itself
 - [x] Batches with expiry date: entered with a delivery or stock-in, used first to expire first or as chosen, never after they expire. Stock from before has no batch number and stays usable
 - [x] Automatic charges (`VisitCharging`): one draft invoice per visit, in the transaction that records the care. Laboratory and imaging when ordered, medications when dispensed, the consultation when the visit is completed. The database allows one charge per order, prescription and visit. An Admin chooses the charge items under Automatic Charges; without them nothing is charged. A cancelled order comes off a draft; after issuing, accounts are told under To Invoice, as they are about missing prices and voided invoices
 - [x] Dashboards no longer count draft invoices as outstanding
-- [ ] Payment receipts (partial payments and concurrent payments already work)
+- [x] Printable receipt for each payment, with the balance right after it. Payments and invoices are signed by the signed-in user, and a payment cannot exceed the balance
+
+Known limits of Phase 6:
+- Amounts have no currency sign, except for the `$` on the stock, purchasing and revenue pages. There is no currency setting.
+- Medications are charged by quantity dispensed; there is no price per box.
+- There are no refunds: an issued invoice can be voided, but a payment cannot be taken back in the system.
+- A service that is no longer wanted after the invoice was issued is listed for accounts, who decide by hand.
 
 ### Phase 7: inpatient
 - [ ] Admission, inpatient notes, medication administration, ward rounds, accommodation charges, discharge summary (bed allocation, transfer and discharge exist)

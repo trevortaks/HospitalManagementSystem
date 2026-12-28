@@ -33,9 +33,11 @@ No secret needs to be set up for this. Open `/auth/register` to create the first
 | Nurse | `/triage` | Vitals, notes, hand-over to the doctor |
 | Doctor | `/doctor-queue` | Consultation, orders, results to review, follow-up, completion |
 | Lab, imaging, doctors | `/results` | Orders waiting, results and their review |
-| Accounts | `/billing/unbilled` | Finished encounters without an invoice |
+| Pharmacy | `/prescriptions/queue`, `/inventory/checks` | Dispensing from stock; shortages and batches that expire |
+| Accounts | `/billing/unbilled` | Drafts to issue, charges that need a decision, finished encounters without an invoice |
 | Everyone who books | `/appointments/calendar` | Day, week and month, with free times |
 | Admins | `/settings` | The hospital's time zone |
+| Admins | `/billing/automatic-charges` | Which charge item each consultation, test, examination and medication puts on the draft invoice |
 | Admins, doctors | `/schedules` | Working hours, breaks and days off |
 
 A visit goes from Scheduled (or Confirmed) to Checked in, In triage, Waiting for doctor, In progress and

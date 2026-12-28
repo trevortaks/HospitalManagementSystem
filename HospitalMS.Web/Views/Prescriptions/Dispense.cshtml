@@ -38,7 +38,7 @@
                     }
                     <div class="pf-field mb-4">
                         <label for="quantityDispensed" class="pf-label">Quantity@(stock is null ? "" : $" ({stock.Unit})") <span class="pf-required">*</span></label>
-                        <input type="number" id="quantityDispensed" name="quantityDispensed" class="pf-input" min="1" required value="@Model.Quantity" autofocus />
+                        <input type="number" id="quantityDispensed" name="quantityDispensed" class="pf-input" min="1" required value="@Model.Quantity" autofocus="@(Model.Error is null)" />
                     </div>
                     @if (stock is not null)
                     {
@@ -62,7 +62,7 @@
                         }
                         <div class="pf-field">
                             <label for="shortageReason" class="pf-label">Reason, if there is less in the records</label>
-                            <input id="shortageReason" name="shortageReason" class="pf-input" maxlength="500" value="@Model.ShortageReason" aria-describedby="reasonHint" />
+                            <input id="shortageReason" name="shortageReason" class="pf-input" maxlength="500" value="@Model.ShortageReason" aria-describedby="reasonHint" autofocus="@(Model.Error is not null)" />
                             <span class="pf-hint" id="reasonHint">Needed only for more than @stock.Available @stock.Unit. The difference is then listed under Stock to Check.</span>
                         </div>
                     }

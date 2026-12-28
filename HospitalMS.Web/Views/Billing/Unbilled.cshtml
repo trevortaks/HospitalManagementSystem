@@ -10,6 +10,7 @@
         <h1 class="page-header-title">To Invoice</h1>
         <div class="page-header-subtitle">What accounts still have to decide</div>
     </div>
+    <a asp-action="Invoices" asp-route-status="Draft" class="btn-primary-dash">Drafts to check and issue</a>
 </div>
 
 @if (Model.Charges.Count > 0)

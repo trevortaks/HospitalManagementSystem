@@ -22,5 +22,6 @@ public interface IBillingService
     Task<InvoiceResponse> VoidInvoiceAsync(Guid id, CancellationToken cancellationToken = default);
 
     // Payments
+    Task<PaymentReceipt?> GetReceiptAsync(Guid invoiceId, Guid paymentId, CancellationToken cancellationToken = default);
     Task<InvoiceResponse> RecordPaymentAsync(RecordPaymentRequest request, CancellationToken cancellationToken = default);
 }

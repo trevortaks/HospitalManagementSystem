@@ -5,7 +5,6 @@
     ViewData["Title"] = $"Invoice {Model.InvoiceNumber}";
     ViewData["ActivePage"] = "Billing";
     var chargeItems  = ViewBag.ChargeItems  as IReadOnlyList<HospitalMS.Business.Models.ChargeItemResponse> ?? [];
-    var accountsStaff = ViewBag.AccountsStaff as IReadOnlyList<HospitalMS.Business.Models.StaffMember> ?? [];
     var claims       = ViewBag.Claims        as IReadOnlyList<HospitalMS.Business.Models.InsuranceClaimResponse> ?? [];
     var policies     = ViewBag.Policies      as IReadOnlyList<HospitalMS.Business.Models.PatientInsuranceResponse> ?? [];
     var canManageClaims = ViewBag.CanManageClaims as bool? ?? false;
@@ -194,7 +193,7 @@
             {
                 <div class="table-responsive">
                     <table class="patients-table">
-                        <thead><tr><th>Amount</th><th>Method</th><th>Reference</th><th>Recorded By</th><th>Date</th></tr></thead>
+                        <thead><tr><th>Amount</th><th>Method</th><th>Reference</th><th>Recorded By</th><th>Date</th><th class="no-print"><span class="visually-hidden">Receipt</span></th></tr></thead>
                         <tbody>
                             @foreach (var p in Model.Payments)
                             {
@@ -204,6 +203,7 @@
                                     <td>@(p.ReferenceNumber ?? "—")</td>
                                     <td>@p.RecordedByName</td>
                                     <td>@Clock.ToLocal(p.PaidAtUtc).ToString("MMM d, yyyy HH:mm")</td>
+                                    <td class="no-print"><a asp-action="Receipt" asp-route-id="@Model.Id" asp-route-paymentId="@p.Id" class="btn btn-sm btn-outline-primary">Receipt</a></td>
                                 </tr>
                             }
                         </tbody>
@@ -223,7 +223,7 @@
                         @Html.AntiForgeryToken()
                         <div class="pf-field" style="width:120px">
                             <label class="pf-label">Amount</label>
-                            <input name="amount" type="number" step="0.01" min="0.01" class="pf-input" placeholder="0.00" required />
+                            <input name="amount" type="number" step="0.01" min="0.01" max="@Model.BalanceDue.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" class="pf-input" placeholder="0.00" required />
                         </div>
                         <div class="pf-field" style="width:140px">
                             <label class="pf-label">Method</label>
@@ -231,16 +231,6 @@
                                 @foreach (var m in PaymentMethod.All)
                                 {
                                     <option value="@m">@m</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="pf-field" style="flex:1;min-width:160px">
-                            <label class="pf-label">Recorded By</label>
-                            <select name="recordedByUserId" class="pf-input" required>
-                                <option value="">— Select —</option>
-                                @foreach (var u in accountsStaff)
-                                {
-                                    <option value="@u.Id">@u.Name</option>
                                 }
                             </select>
                         </div>
