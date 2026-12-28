@@ -1,0 +1,72 @@
+@model MedicationRoundPage
+@{
+    ViewData["Title"] = "Medication Round";
+    ViewData["ActivePage"] = "Inpatients";
+    var now = DateTime.UtcNow;
+}
+
+<div class="page-header" data-refresh="60">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-action="Index" class="pf-breadcrumb-link">Inpatients</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="pf-breadcrumb-current">@ViewData["Title"]</span>
+        </div>
+        <h1 class="page-header-title">Medication Round</h1>
+        <div class="page-header-subtitle">Overdue, and due in the next 12 hours · Times in @Clock.ZoneName</div>
+    </div>
+    <a asp-action="Index" asp-route-wardId="@Model.WardId" class="pf-back-btn">Inpatients</a>
+</div>
+
+<form method="get" asp-action="Medication" class="filter-bar">
+    <div class="filter-field">
+        <label for="wardId" class="pf-label">Ward</label>
+        <select id="wardId" name="wardId" class="pf-input" data-autosubmit>
+            <option value="">All wards</option>
+            @foreach (var w in Model.Wards) { <option value="@w.Id" selected="@(w.Id == Model.WardId)">@w.Name</option> }
+        </select>
+    </div>
+    <noscript><button class="btn btn-outline-primary">Show</button></noscript>
+</form>
+
+<div class="dash-card">
+    @if (Model.Doses.Count == 0)
+    {
+        <div class="dash-card-note">No dose is due. Times are set on the page of each patient.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="dash-table">
+                <thead><tr><th>Due</th><th>Bed</th><th>Patient</th><th>Medication</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+                <tbody>
+                    @foreach (var d in Model.Doses)
+                    {
+                        var due = Clock.ToLocal(d.DueAtUtc).ToString(Clock.LocalDate(d.DueAtUtc) == Clock.Today ? "HH:mm" : "d MMM, HH:mm");
+                        <tr>
+                            <td><strong>@due</strong>@if (d.DueAtUtc <= now) { <div><span class="appt-status-badge appt-badge--cancelled">Overdue</span></div> }</td>
+                            <td>@d.BedNumber<div class="patient-mrn">@d.WardName</div></td>
+                            <td><a asp-action="Detail" asp-route-id="@d.AdmissionId" class="patient-name">@d.PatientName</a><div class="patient-mrn">@d.PatientMrn</div>
+                                @if (!string.IsNullOrWhiteSpace(d.Allergies)) { <div class="text-danger small">Allergies: @d.Allergies</div> }</td>
+                            <td>@d.Medication<div class="patient-mrn">@d.Dose@(string.IsNullOrWhiteSpace(d.Instructions) ? "" : $" · {d.Instructions}")</div></td>
+                            <td class="text-end">
+                                @if (Model.CanRecord)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#doseModal"
+                                            data-action="@Url.Action("RecordDose", new { prescriptionId = d.PrescriptionId })" data-dose-id="@Guid.NewGuid()" data-due="@d.DueAtUtc.ToString("O")"
+                                            data-patient="@d.PatientName (@d.PatientMrn), bed @d.BedNumber" data-medication="@d.Medication, @d.Dose" data-when="Due @due">Record</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@if (Model.CanRecord) { <partial name="_DoseDialogs" /> }
+
+@section Scripts {
+    <script src="~/js/pages/inpatients.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,94 @@
+@model InpatientsPage
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = "Inpatients";
+    ViewData["ActivePage"] = "Inpatients";
+    var isDoctor = Context.Session.GetString("role") == "Doctor";
+}
+
+<div class="page-header" data-refresh="60">
+    <div>
+        <div class="section-label">Wards</div>
+        <h1 class="page-header-title">Inpatients</h1>
+        <div class="page-header-subtitle">@Clock.Today.ToString("dddd d MMMM yyyy") · Times in @Clock.ZoneName</div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a asp-action="Past" class="pf-back-btn">Past stays</a>
+        <a asp-action="Medication" asp-route-wardId="@Model.WardId" class="pf-back-btn">Medication round</a>
+        <a asp-action="Admit" class="btn-primary-dash">Admit patient</a>
+    </div>
+</div>
+
+<dl class="count-row">
+    <div><dt>In the hospital</dt><dd>@Model.Patients.Count</dd></div>
+    <div><dt>Not seen on a ward round today</dt><dd>@Model.Patients.Count(p => p.LastWardRoundAtUtc is null || Clock.LocalDate(p.LastWardRoundAtUtc.Value) < Clock.Today)</dd></div>
+    <div><dt>Doses overdue</dt><dd>@Model.Patients.Sum(p => p.DosesOverdue)</dd></div>
+    <div><dt>Ready to leave</dt><dd>@Model.Patients.Count(p => p.Status == AdmissionStatus.DischargeApproved)</dd></div>
+</dl>
+
+<form method="get" asp-action="Index" class="filter-bar">
+    <div class="filter-field">
+        <label for="wardId" class="pf-label">Ward</label>
+        <select id="wardId" name="wardId" class="pf-input" data-autosubmit>
+            <option value="">All wards</option>
+            @foreach (var w in Model.Wards) { <option value="@w.Id" selected="@(w.Id == Model.WardId)">@w.Name</option> }
+        </select>
+    </div>
+    @if (isDoctor)
+    {
+        <div class="filter-field">
+            <label for="mine" class="pf-label">Doctor</label>
+            <select id="mine" name="mine" class="pf-input" data-autosubmit>
+                <option value="false">All doctors</option>
+                <option value="true" selected="@Model.Mine">My patients</option>
+            </select>
+        </div>
+    }
+    <noscript><button class="btn btn-outline-primary">Show</button></noscript>
+</form>
+
+<div class="dash-card">
+    @if (Model.Patients.Count == 0)
+    {
+        <div class="dash-card-note">Nobody is in the hospital@(Model.WardId is null && !Model.Mine ? "" : " for this choice").</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="dash-table">
+                <thead><tr><th>Bed</th><th>Patient</th><th>Reason</th><th>Admitted</th><th>Ward round</th><th>Medication</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var p in Model.Patients)
+                    {
+                        <tr>
+                            <td><strong>@p.BedNumber</strong><div class="patient-mrn">@p.WardName</div></td>
+                            <td>
+                                @if (p.AdmissionId is { } id) { <a asp-action="Detail" asp-route-id="@id" class="patient-name">@p.PatientName</a> }
+                                else { <span class="patient-name">@p.PatientName</span> }
+                                <div class="patient-mrn">@p.PatientMrn</div>
+                            </td>
+                            @if (p.AdmissionId is null)
+                            {
+                                <td colspan="5">Has had a bed since @Clock.ToLocal(p.AdmittedAtUtc).ToString("d MMM yyyy"), before stays were recorded.
+                                    <a asp-action="Register" asp-route-allocationId="@p.AllocationId">Register the stay</a></td>
+                            }
+                            else
+                            {
+                                var nights = Clock.Today.DayNumber - Clock.LocalDate(p.AdmittedAtUtc).DayNumber;
+                                <td class="text-break" style="min-width:9rem">@p.Reason<div class="patient-mrn">@p.DoctorName</div></td>
+                                <td>@Clock.ToLocal(p.AdmittedAtUtc).ToString("d MMM, HH:mm")<div class="patient-mrn">@nights night@(nights == 1 ? "" : "s")</div></td>
+                                <td>
+                                    @if (p.LastWardRoundAtUtc is not { } round) { <span>Not yet</span> }
+                                    else if (Clock.LocalDate(round) == Clock.Today) { <text>Today, @Clock.ToLocal(round).ToString("HH:mm")</text> }
+                                    else { @Clock.ToLocal(round).ToString("d MMM, HH:mm") }
+                                </td>
+                                <td>@if (p.DosesOverdue > 0) { <span class="appt-status-badge appt-badge--cancelled">@p.DosesOverdue overdue</span> } else { <text>—</text> }</td>
+                                <td><span class="appt-status-badge @(p.Status == AdmissionStatus.DischargeApproved ? "appt-badge--completed" : "appt-badge--confirmed")">@(p.Status == AdmissionStatus.DischargeApproved ? "Ready to leave" : "Admitted")</span></td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

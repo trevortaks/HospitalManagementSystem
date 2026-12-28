@@ -1,0 +1,10 @@
+@model (IReadOnlyList<HospitalMS.Business.Models.BedResponse> Beds, Guid? Selected)
+<select id="bedId" name="bedId" class="pf-input" required>
+    <option value="">Choose a free bed</option>
+    @foreach (var ward in Model.Beds.GroupBy(b => b.WardName))
+    {
+        <optgroup label="@ward.Key">
+            @foreach (var b in ward) { <option value="@b.Id" selected="@(b.Id == Model.Selected)">@b.BedNumber@(b.BedType == "Standard" ? "" : $" · {b.BedType}")</option> }
+        </optgroup>
+    }
+</select>

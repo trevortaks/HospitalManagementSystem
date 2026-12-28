@@ -65,6 +65,16 @@ release runs on the new schema. Nothing takes from stock or charges by itself un
    counted in what is handed out (tablets, not boxes). Count its stock first.
 2. **Automatic Charges**: choose the charge items. Care given before that is not charged afterwards.
 
+## Hospital stays
+
+The release that adds stays creates `Admissions`, `AdmissionNotes`, `MedicationSchedules` and `MedicationDoses` when the API
+starts. Existing wards, beds and allocations are not changed. After that release:
+
+1. **Inpatients** lists patients who already had a bed. Register the stay of each, with the doctor and the reason; until then they
+   cannot be discharged. Their nights count from the day they got the bed.
+2. **Automatic Charges, Hospital stay**: choose the price of a night for each ward type. Without one, nights are not charged. Set the
+   prices before the first discharge is approved: nights of stays that ended earlier are not charged afterwards.
+
 ## Settings for appointments
 
 This release adds tables, columns and indexes at the first start of the API and changes no existing row. The

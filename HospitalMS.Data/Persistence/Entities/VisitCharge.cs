@@ -11,7 +11,9 @@ public static class ChargeSource
     public const string Imaging = "Imaging";
     /// <summary>Priced by medication, for each unit dispensed.</summary>
     public const string Medication = "Medication";
-    public static readonly string[] All = [Consultation, Lab, Imaging, Medication];
+    /// <summary>Priced by ward type, for each night of a stay.</summary>
+    public const string Accommodation = "Accommodation";
+    public static readonly string[] All = [Consultation, Lab, Imaging, Medication, Accommodation];
 }
 
 /// <summary>Which charge item an Admin chose for one kind of care. Without any price for a source, nothing of it is charged.</summary>
@@ -19,7 +21,7 @@ public sealed class AutomaticPrice
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public required string Source { get; set; }
-    /// <summary>The encounter type, the modality, or the id of the panel or medication.</summary>
+    /// <summary>The encounter type, the modality, the ward type, or the id of the panel or medication.</summary>
     public required string SourceKey { get; set; }
     public Guid ChargeItemId { get; set; }
     public ChargeItem ChargeItem { get; set; } = null!;
@@ -47,7 +49,7 @@ public sealed class VisitCharge
     public Guid Id { get; set; } = Guid.NewGuid();
     public uint Version { get; set; }
     public required string Source { get; set; }
-    /// <summary>The appointment (or an encounter without one), lab order, imaging request or prescription.</summary>
+    /// <summary>The appointment (or an encounter without one), lab order, imaging request or prescription. Nights are counted for the stay, so each of their rows has an id of its own.</summary>
     public Guid SourceId { get; set; }
     public required string PriceKey { get; set; }
     public Guid EncounterId { get; set; }

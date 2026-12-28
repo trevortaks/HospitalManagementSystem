@@ -42,7 +42,7 @@ Details are in [SECURITY.md](SECURITY.md).
 - [x] Diagnostics limited to Admins. Dispensing, bed discharge and manual audit entries record the signed-in user
 - [x] Tests list every anonymous endpoint and page, and check that roles are refused
 - [x] Lab orders and results, imaging, prescriptions and vitals are signed with the signed-in user; only an Admin may name another doctor
-- [ ] Payments, purchase orders and bed admission still take "performed by" from the form. The audit trail does record the real user
+- [x] Payments, purchase orders and bed admission are signed with the signed-in user
 - [ ] Email verification and password reset: there is no mail service yet
 - [ ] A page to deactivate accounts (`POST /api/users/{id}/toggle-active` exists)
 - [ ] Sessions are in memory, so a deploy signs everyone out
@@ -102,7 +102,7 @@ Baseline when this work began: 386 tests, 374 passing and 12 skipped without Pos
 - The browser walk-through used Playwright scripts run by hand; they are not part of CI (Phase 8).
 
 ### Resume here
-Phase 6 is finished. Next: Phase 7, the inpatient workflow.
+Phase 7 is finished. Next: Phase 8, database and tests.
 
 ### Phase 6: pharmacy, inventory and billing
 - [x] Dispensing takes from stock, once, in the same transaction (`StockLedger`). The pharmacy links a medication to a stock item on its Stock item page; without a link, dispensing works as before. When the records have too little, a reason is required and the shortage is listed under Stock to Check. Recorded stock goes below zero until it is corrected, so a delivery entered late makes it right by itself
@@ -118,7 +118,19 @@ Known limits of Phase 6:
 - A service that is no longer wanted after the invoice was issued is listed for accounts, who decide by hand.
 
 ### Phase 7: inpatient
-- [ ] Admission, inpatient notes, medication administration, ward rounds, accommodation charges, discharge summary (bed allocation, transfer and discharge exist)
+- [x] Stays (`/inpatients`): admission by an Admin, doctor or nurse. A stay owns one inpatient encounter, so orders, prescriptions, vitals and the draft invoice work as for a visit. The database allows one current stay per patient and one patient per bed
+- [x] Ward round notes by doctors and nursing notes by nurses. Notes are never changed, only corrected with another note
+- [x] Medication round (`/inpatients/medication`): staff set the times of each prescription, nurses and doctors record each dose as given, refused or withheld with a reason. A wrong record stays visible, crossed out
+- [x] Discharge in two steps: a doctor approves the discharge summary, then a nurse records that the patient has left, which frees the bed for cleaning. An open bill is shown and does not block. This replaces the one-click discharge
+- [x] Nights at the price of the ward type (`InpatientStay`), once an Admin has set one: the ward where the patient was at midnight, at least one night. They go on the draft invoice at approval, and later nights when the patient leaves
+- [x] Printable discharge summary; past stays with search
+- [x] Patients who already had a bed are listed until someone registers their stay
+
+Known limits of Phase 7:
+- "Overdue" only means that the time has passed. There are no reminders and no clinical rules on doses.
+- Recording a dose does not take from stock; dispensing does.
+- If an approval is withdrawn, nights already charged stay on the invoice; they are not charged again.
+- Patients do not see their stays or discharge summaries in the portal. Whether to release them is for the hospital to decide.
 
 ### Phase 8: database and tests
 - [ ] The schema is raw SQL in `DataAccessExtensions.cs`. The EF migrations are stale: their snapshot still has a Tenant table. Create a baseline migration that existing databases record without running

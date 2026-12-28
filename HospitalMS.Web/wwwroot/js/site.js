@@ -72,7 +72,8 @@ if (board) setInterval(() => {
 // Listens on the document, so that a form's own checks can stop the submit first.
 document.addEventListener('submit', e => {
     if (e.defaultPrevented || !e.target.dataset.busy) return;
-    const button = e.target.querySelector('[type="submit"]');
+    const button = e.submitter ?? e.target.querySelector('button:not([type="button"])');
+    if (!button) return;
     button.disabled = true;
     button.textContent = e.target.dataset.busy;
 });

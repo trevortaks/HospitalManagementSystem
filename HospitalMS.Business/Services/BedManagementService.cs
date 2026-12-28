@@ -1,12 +1,15 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace HospitalMS.Business.Services;
 
-public sealed class BedManagementService(HospitalDbContext dbContext) : IBedManagementService
+public sealed class BedManagementService(HospitalDbContext dbContext, HospitalClock? hospitalClock = null) : IBedManagementService
 {
+    private readonly HospitalClock clock = hospitalClock ?? new HospitalClock();
+
     // ── Wards ────────────────────────────────────────────────────────────────
 
     public async Task<IReadOnlyList<WardResponse>> GetAllWardsAsync(bool? activeOnly = null, CancellationToken cancellationToken = default)
@@ -74,6 +77,14 @@ public sealed class BedManagementService(HospitalDbContext dbContext) : IBedMana
         return beds.Select(ToBedResponse).ToArray();
     }
 
+    public async Task<IReadOnlyList<BedResponse>> GetFreeBedsAsync(CancellationToken cancellationToken = default)
+    {
+        var beds = await dbContext.Beds.AsNoTracking().Include(b => b.Ward)
+            .Where(b => b.IsActive && b.Ward.IsActive && b.Status == BedStatus.Available)
+            .OrderBy(b => b.Ward.Name).ThenBy(b => b.BedNumber).ToListAsync(cancellationToken);
+        return beds.Select(ToBedResponse).ToArray();
+    }
+
     public async Task<BedResponse?> GetBedByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var bed = await dbContext.Beds.AsNoTracking()
@@ -100,20 +111,34 @@ public sealed class BedManagementService(HospitalDbContext dbContext) : IBedMana
 
     public async Task<BedResponse> UpdateBedStatusAsync(Guid id, string status, CancellationToken cancellationToken = default)
     {
+        if (!BedStatus.All.Contains(status) || status == BedStatus.Occupied)
+            throw new ArgumentException("Choose Available, Reserved, Cleaning or OutOfService. A bed is occupied by admitting someone.");
+        await using var transaction = await dbContext.BeginLockedAsync([InpatientStay.BedKey(id)], cancellationToken);
         var bed = await dbContext.Beds.FindAsync([id], cancellationToken)
             ?? throw new KeyNotFoundException($"Bed '{id}' not found.");
+        await CheckEmptyAsync(id, cancellationToken);
         bed.Status = status;
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return ToBedResponse(await LoadBedAsync(id, cancellationToken)!);
     }
 
     public async Task<BedResponse> ToggleBedActiveAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        await using var transaction = await dbContext.BeginLockedAsync([InpatientStay.BedKey(id)], cancellationToken);
         var bed = await dbContext.Beds.FindAsync([id], cancellationToken)
             ?? throw new KeyNotFoundException($"Bed '{id}' not found.");
+        if (bed.IsActive) await CheckEmptyAsync(id, cancellationToken);
         bed.IsActive = !bed.IsActive;
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return ToBedResponse(await LoadBedAsync(id, cancellationToken)!);
+    }
+
+    private async Task CheckEmptyAsync(Guid bedId, CancellationToken cancellationToken)
+    {
+        if (await dbContext.BedAllocations.AnyAsync(a => a.BedId == bedId && a.DischargedAtUtc == null, cancellationToken))
+            throw new InvalidOperationException("There is a patient in this bed. Transfer or discharge them first.");
     }
 
     // ── Allocations ──────────────────────────────────────────────────────────
@@ -131,7 +156,13 @@ public sealed class BedManagementService(HospitalDbContext dbContext) : IBedMana
             query = query.Where(a => a.Bed.WardId == wardId.Value);
 
         var allocations = await query.OrderBy(a => a.AdmittedAtUtc).ToListAsync(cancellationToken);
-        return allocations.Select(ToAllocationResponse).ToArray();
+        var encounters = allocations.Select(a => a.EncounterId).ToArray();
+        var stays = await dbContext.Admissions.Where(a => encounters.Contains(a.EncounterId))
+            .ToDictionaryAsync(a => a.EncounterId, a => a.Id, cancellationToken);
+        return allocations.Select(a => ToAllocationResponse(a) with
+        {
+            AdmissionId = a.EncounterId is { } id && stays.TryGetValue(id, out var stay) ? stay : null
+        }).ToArray();
     }
 
     public async Task<BedAllocationResponse?> GetPatientCurrentAllocationAsync(Guid patientId, CancellationToken cancellationToken = default)
@@ -150,6 +181,7 @@ public sealed class BedManagementService(HospitalDbContext dbContext) : IBedMana
         var bed = await dbContext.Beds.FindAsync([request.BedId], cancellationToken)
             ?? throw new KeyNotFoundException($"Bed '{request.BedId}' not found.");
 
+        if (!bed.IsActive) throw new InvalidOperationException("This bed is not in use.");
         if (bed.Status != BedStatus.Available)
             throw new InvalidOperationException($"Bed is currently {bed.Status} and cannot be allocated.");
 
@@ -163,7 +195,8 @@ public sealed class BedManagementService(HospitalDbContext dbContext) : IBedMana
             BedId = request.BedId,
             PatientId = request.PatientId,
             EncounterId = request.EncounterId,
-            AdmittedByUserId = request.AdmittedByUserId
+            AdmittedByUserId = request.AdmittedByUserId,
+            AdmittedAtUtc = clock.UtcNow
         };
         dbContext.BedAllocations.Add(allocation);
 
@@ -183,7 +216,7 @@ public sealed class BedManagementService(HospitalDbContext dbContext) : IBedMana
         if (allocation.DischargedAtUtc.HasValue)
             throw new InvalidOperationException("Patient has already been discharged.");
 
-        allocation.DischargedAtUtc = DateTime.UtcNow;
+        allocation.DischargedAtUtc = clock.UtcNow;
         allocation.DischargeReason = request.DischargeReason;
         allocation.DischargedByUserId = request.DischargedByUserId;
         allocation.TransferredToBedId = request.TransferToBedId;
@@ -195,6 +228,7 @@ public sealed class BedManagementService(HospitalDbContext dbContext) : IBedMana
             var targetBed = await dbContext.Beds.FindAsync([request.TransferToBedId.Value], cancellationToken)
                 ?? throw new KeyNotFoundException($"Transfer bed '{request.TransferToBedId}' not found.");
 
+            if (!targetBed.IsActive) throw new InvalidOperationException("This bed is not in use.");
             if (targetBed.Status != BedStatus.Available)
                 throw new InvalidOperationException($"Transfer bed is {targetBed.Status}; cannot transfer.");
 
@@ -203,7 +237,8 @@ public sealed class BedManagementService(HospitalDbContext dbContext) : IBedMana
                 BedId = targetBed.Id,
                 PatientId = allocation.PatientId,
                 EncounterId = allocation.EncounterId,
-                AdmittedByUserId = request.DischargedByUserId
+                AdmittedByUserId = request.DischargedByUserId,
+                AdmittedAtUtc = allocation.DischargedAtUtc.Value
             };
             dbContext.BedAllocations.Add(transferAllocation);
             targetBed.Status = BedStatus.Occupied;

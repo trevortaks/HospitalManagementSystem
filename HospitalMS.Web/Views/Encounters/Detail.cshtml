@@ -24,9 +24,20 @@
         {
             <a asp-controller="AppointmentOrders" asp-action="Index" asp-route-id="@Model.AppointmentId" class="pf-back-btn">Notes &amp; Orders</a>
         }
+        @if (ViewBag.AdmissionId is Guid stay)
+        {
+            <a asp-controller="Inpatients" asp-action="Detail" asp-route-id="@stay" class="btn-primary-dash">Hospital stay</a>
+        }
+        else if (!Model.IsClosed)
+        {
+            <a asp-roles="Admin,Doctor,Nurse" asp-controller="Inpatients" asp-action="Admit" asp-route-patientId="@Model.PatientId" class="pf-back-btn">Admit to a ward</a>
+        }
         @if (!Model.IsClosed)
         {
             <a asp-action="Edit" asp-route-id="@Model.Id" class="pf-back-btn">Edit</a>
+        }
+        @if (!Model.IsClosed && ViewBag.AdmissionId is null)
+        {
             <form asp-action="Close" asp-route-id="@Model.Id" method="post" class="d-inline">
                 @Html.AntiForgeryToken()
                 <button type="submit" class="btn-primary-dash btn-confirm"
@@ -38,7 +49,7 @@
                 </button>
             </form>
         }
-        else
+        else if (Model.IsClosed)
         {
             <span class="appt-status-badge appt-badge--completed" style="font-size:.9rem;padding:.4rem .9rem">Closed</span>
         }
