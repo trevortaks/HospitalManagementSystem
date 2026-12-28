@@ -29,6 +29,8 @@ jobs:
     env:
       # Without this the PostgreSQL tests are skipped; see TESTING.md.
       HOSPITALMS_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Password=postgres
+      # The runner has Chrome installed. If it is ever missing, the browser tests fail instead of being skipped.
+      HOSPITALMS_TEST_BROWSER: /usr/bin/google-chrome
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5

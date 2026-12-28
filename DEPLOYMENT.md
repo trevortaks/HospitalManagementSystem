@@ -56,6 +56,22 @@ Everything is in `/opt/hospitalms`.
   rolled back.
 - Users have to sign in again after each deploy, because sessions are kept in memory.
 
+## Changing the database
+
+The API applies pending migrations when it starts, and the deploy makes a database dump before that. If a migration fails, nothing
+of it stays, the API does not start and the deploy goes back to the previous release. That release must still work with the new
+tables: add tables and columns, and remove old ones only in a later release.
+
+```bash
+dotnet tool restore
+```
+
+```bash
+cd HospitalMS.Data && dotnet ef migrations add WhatChanges -o Persistence/Migrations
+```
+
+Read the generated file before you commit it. Never change a migration, or `BaselineSchema`, that has been deployed.
+
 ## Stock and automatic charges
 
 This release adds tables and columns at the first start of the API and changes no existing row. The previous

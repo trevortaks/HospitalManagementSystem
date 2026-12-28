@@ -165,7 +165,8 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .WithMany()
                 .HasForeignKey(u => u.LinkedPatientId)
                 .OnDelete(DeleteBehavior.Restrict);
-            entity.HasIndex(u => u.LinkedPatientId).IsUnique();
+            entity.HasIndex(u => u.LinkedPatientId, "UX_Users_LinkedPatientId").IsUnique().HasFilter("\"LinkedPatientId\" IS NOT NULL"); // see LateIndexes
+            entity.HasIndex(u => u.LinkedPatientId, "IX_Users_LinkedPatientId").HasFilter("\"LinkedPatientId\" IS NOT NULL");
         });
 
         modelBuilder.Entity<Appointment>(entity =>
@@ -210,6 +211,11 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
 
         modelBuilder.Entity<DoctorSchedule>(entity =>
         {
+            entity.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_DoctorSchedules_Dates", "\"EffectiveTo\" IS NULL OR \"EffectiveTo\" >= \"EffectiveFrom\"");
+                t.HasCheckConstraint("CK_DoctorSchedules_Slot", "\"SlotMinutes\" BETWEEN 5 AND 240");
+            });
             entity.HasKey(s => s.Id);
             entity.Property(s => s.Version).IsRowVersion();
             entity.HasOne(s => s.DoctorUser).WithMany().HasForeignKey(s => s.DoctorUserId).OnDelete(DeleteBehavior.Restrict);
@@ -219,6 +225,10 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
 
         modelBuilder.Entity<DoctorSchedulePeriod>(entity =>
         {
+            entity.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_DoctorSchedulePeriods_Times", "\"DayOfWeek\" BETWEEN 0 AND 6 AND \"StartMinute\" >= 0 AND \"StartMinute\" < \"EndMinute\" AND \"EndMinute\" <= 1440");
+            });
             entity.ToTable("DoctorSchedulePeriods");
             entity.HasKey(p => p.Id);
             entity.Property(p => p.Kind).HasMaxLength(10).IsRequired();
@@ -227,6 +237,11 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
 
         modelBuilder.Entity<DoctorDateChange>(entity =>
         {
+            entity.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_DoctorDateChanges_Dates", "\"EndDate\" >= \"StartDate\"");
+                t.HasCheckConstraint("CK_DoctorDateChanges_Times", "(\"StartMinute\" IS NULL) = (\"EndMinute\" IS NULL) AND (\"StartMinute\" IS NULL OR (\"StartMinute\" >= 0 AND \"StartMinute\" < \"EndMinute\" AND \"EndMinute\" <= 1440))");
+            });
             entity.HasKey(c => c.Id);
             entity.Property(c => c.Kind).HasMaxLength(20).IsRequired();
             entity.Property(c => c.Note).HasMaxLength(500);
@@ -292,7 +307,9 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(e => e.PatientId);
-            entity.HasIndex(e => e.AppointmentId);
+            entity.HasIndex(e => e.AppointmentId, "IX_ClinicalEncounters_AppointmentId");
+            entity.HasIndex(e => e.AppointmentId, "UX_ClinicalEncounters_OpenAppointment").IsUnique()
+                .HasFilter("\"AppointmentId\" IS NOT NULL AND NOT \"IsClosed\""); // see LateIndexes
         });
 
         modelBuilder.Entity<Diagnosis>(entity =>
@@ -342,6 +359,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.Property(m => m.RouteOfAdministration).HasMaxLength(50);
             entity.HasIndex(m => m.GenericName);
             entity.HasOne(m => m.InventoryItem).WithMany().HasForeignKey(m => m.InventoryItemId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.InventoryItemId);
         });
 
         modelBuilder.Entity<Prescription>(entity =>
@@ -429,7 +447,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .HasForeignKey(r => r.ReviewedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            entity.HasIndex(r => r.UserId)
+            entity.HasIndex(r => r.UserId, "UX_PatientLinkRequests_UserId_Pending")
                 .IsUnique()
                 .HasFilter($"\"Status\" = '{PatientLinkStatus.Pending}'");
             entity.HasIndex(r => r.Status);
@@ -553,6 +571,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .WithMany()
                 .HasForeignKey(r => r.RadiologyUserId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.RequestId).IsUnique();
         });
 
         modelBuilder.Entity<ChargeItem>(entity =>
@@ -652,7 +671,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.Property(p => p.Source).HasMaxLength(20);
             entity.Property(p => p.SourceKey).HasMaxLength(50);
             entity.HasOne(p => p.ChargeItem).WithMany().HasForeignKey(p => p.ChargeItemId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasIndex(p => new { p.Source, p.SourceKey }).IsUnique();
+            entity.HasIndex(p => new { p.Source, p.SourceKey }, "UX_AutomaticPrices_Source_SourceKey").IsUnique();
         });
 
         modelBuilder.Entity<VisitCharge>(entity =>
@@ -668,8 +687,10 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.HasOne(c => c.Invoice).WithMany().HasForeignKey(c => c.InvoiceId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<InvoiceLineItem>().WithMany().HasForeignKey(c => c.InvoiceLineItemId).OnDelete(DeleteBehavior.SetNull);
             entity.HasOne<User>().WithMany().HasForeignKey(c => c.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasIndex(c => new { c.Source, c.SourceId }).IsUnique();
+            entity.HasIndex(c => new { c.Source, c.SourceId }, "UX_VisitCharges_Source_SourceId").IsUnique();
+            entity.HasIndex(c => c.CreatedAtUtc, "IX_VisitCharges_ToDecide").HasFilter("\"Status\" IN ('Open', 'CancelledAfterIssue')");
             entity.HasIndex(c => c.InvoiceId);
+            entity.HasIndex(x => x.InvoiceLineItemId);
         });
 
         modelBuilder.Entity<Payment>(entity =>
@@ -799,6 +820,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .WithMany()
                 .HasForeignKey(l => l.PurchaseOrderLineId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.GoodsReceiptId);
         });
 
         modelBuilder.Entity<InventoryCategory>(entity =>
@@ -849,6 +871,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
 
             entity.HasIndex(t => t.ItemId);
             entity.HasIndex(t => t.TransactedAtUtc);
+            entity.HasIndex(x => x.BatchId);
         });
 
         modelBuilder.Entity<StockBatch>(entity =>
@@ -857,7 +880,9 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.Property(b => b.Version).IsRowVersion();
             entity.Property(b => b.BatchNumber).HasMaxLength(64);
             entity.HasOne(b => b.Item).WithMany().HasForeignKey(b => b.ItemId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasIndex(b => new { b.ItemId, b.BatchNumber }).IsUnique();
+            entity.HasIndex(b => new { b.ItemId, b.BatchNumber }, "UX_StockBatches_ItemId_BatchNumber").IsUnique();
+            entity.HasIndex(b => b.ExpiryDate).HasFilter("\"Quantity\" > 0");
+            entity.ToTable(t => t.HasCheckConstraint("CK_StockBatches_Quantity", "\"Quantity\" >= 0"));
         });
 
         modelBuilder.Entity<StockShortage>(entity =>
@@ -870,7 +895,8 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.HasOne(s => s.Prescription).WithMany().HasForeignKey(s => s.PrescriptionId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(s => s.CreatedByUser).WithMany().HasForeignKey(s => s.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(s => s.ResolvedByUser).WithMany().HasForeignKey(s => s.ResolvedByUserId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasIndex(s => s.PrescriptionId).IsUnique();
+            entity.HasIndex(s => s.PrescriptionId, "UX_StockShortages_PrescriptionId").IsUnique();
+            entity.HasIndex(s => s.ItemId, "IX_StockShortages_Open").HasFilter("\"ResolvedAtUtc\" IS NULL");
         });
 
         modelBuilder.Entity<Ward>(entity =>
@@ -912,8 +938,9 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.HasOne(a => a.AdmittedByUser).WithMany().HasForeignKey(a => a.AdmittedByUserId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(a => a.ApprovedByUser).WithMany().HasForeignKey(a => a.ApprovedByUserId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(a => a.LeftRecordedByUser).WithMany().HasForeignKey(a => a.LeftRecordedByUserId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasIndex(a => a.EncounterId).IsUnique();
-            entity.HasIndex(a => a.PatientId);
+            entity.HasIndex(a => a.EncounterId, "UX_Admissions_EncounterId").IsUnique();
+            entity.HasIndex(a => a.PatientId, "IX_Admissions_PatientId");
+            entity.HasIndex(a => a.PatientId, "UX_Admissions_PatientId_Current").IsUnique().HasFilter("\"LeftAtUtc\" IS NULL");
         });
 
         modelBuilder.Entity<AdmissionNote>(entity =>
@@ -932,10 +959,14 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.Property(s => s.Times).HasMaxLength(100);
             entity.HasOne(s => s.Prescription).WithMany().HasForeignKey(s => s.PrescriptionId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(s => s.CreatedByUser).WithMany().HasForeignKey(s => s.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => x.PrescriptionId);
         });
 
         modelBuilder.Entity<MedicationDose>(entity =>
         {
+            entity.HasIndex(d => d.PrescriptionId);
+            entity.HasIndex(d => new { d.PrescriptionId, d.DueAtUtc }, "UX_MedicationDoses_PrescriptionId_DueAtUtc").IsUnique()
+                .HasFilter("\"VoidedAtUtc\" IS NULL AND \"DueAtUtc\" IS NOT NULL");
             entity.HasKey(d => d.Id);
             entity.Property(d => d.Status).HasMaxLength(20);
             entity.Property(d => d.Remark).HasMaxLength(500);
@@ -947,6 +978,8 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
 
         modelBuilder.Entity<BedAllocation>(entity =>
         {
+            entity.HasIndex(a => a.BedId, "IX_BedAllocations_BedId");
+            entity.HasIndex(a => a.BedId, "IX_BedAllocations_BedId_Active").IsUnique().HasFilter("\"DischargedAtUtc\" IS NULL");
             entity.HasKey(a => a.Id);
             entity.Property(a => a.DischargeReason).HasMaxLength(500);
 
@@ -981,7 +1014,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .OnDelete(DeleteBehavior.SetNull);
 
             entity.HasIndex(a => a.PatientId);
-            entity.HasIndex(a => a.BedId);
+            entity.HasIndex(x => x.EncounterId);
         });
 
         modelBuilder.Entity<AuditEntry>(entity =>
@@ -995,7 +1028,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
 
             entity.HasIndex(a => a.EntityType);
             entity.HasIndex(a => a.PerformedByUserId);
-            entity.HasIndex(a => a.PerformedAtUtc);
+            entity.HasIndex(a => a.PerformedAtUtc).IsDescending();
         });
 
         modelBuilder.Entity<Room>(entity =>
@@ -1026,6 +1059,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .WithMany()
                 .HasForeignKey(e => e.LocationRoomId)
                 .OnDelete(DeleteBehavior.SetNull);
+            entity.HasIndex(x => x.LocationRoomId);
         });
 
         modelBuilder.Entity<MaintenanceRequest>(entity =>
@@ -1059,7 +1093,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(m => m.Status);
-            entity.HasIndex(m => m.RequestedAtUtc);
+            entity.HasIndex(m => m.RequestedAtUtc).IsDescending();
         });
 
         modelBuilder.Entity<QualityIncident>(entity =>
@@ -1090,7 +1124,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .OnDelete(DeleteBehavior.SetNull);
 
             entity.HasIndex(q => q.Status);
-            entity.HasIndex(q => q.OccurredAtUtc);
+            entity.HasIndex(q => q.OccurredAtUtc).IsDescending();
         });
 
         modelBuilder.Entity<PatientFeedback>(entity =>
@@ -1109,7 +1143,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .OnDelete(DeleteBehavior.SetNull);
 
             entity.HasIndex(f => f.PatientId);
-            entity.HasIndex(f => f.SubmittedAtUtc);
+            entity.HasIndex(f => f.SubmittedAtUtc).IsDescending();
         });
 
         modelBuilder.Entity<Department>(entity =>
@@ -1172,5 +1206,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.HasIndex(l => l.Status);
             entity.HasIndex(l => l.EmployeeRecordId);
         });
+
+        BaselineNames.Apply(modelBuilder);
     }
 }
