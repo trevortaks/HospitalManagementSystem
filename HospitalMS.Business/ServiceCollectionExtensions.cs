@@ -58,6 +58,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAppointmentScheduler, AppointmentScheduler>();
         services.AddScoped<AppointmentOverlapGuard>();
         services.AddScoped<IAppointmentService, AppointmentService>();
+        services.AddScoped<IVisitQueueService, VisitQueueService>();
+        services.AddScoped<IResultReviewService, ResultReviewService>();
+        services.AddScoped<IPatientTimelineService, PatientTimelineService>();
         services.AddScoped<ICalendarFeedService, CalendarFeedService>();
         services.AddScoped<IEncounterService, EncounterService>();
         services.AddScoped<IMedicationService, MedicationService>();

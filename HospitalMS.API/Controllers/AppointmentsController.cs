@@ -24,7 +24,7 @@ public sealed class AppointmentsController(IAppointmentService appointmentServic
         CancellationToken cancellationToken)
     {
         var appointments = await appointmentService.GetAllAsync(
-            patientId, doctorUserId, status, ToUtc(fromUtc), ToUtc(toUtc), cancellationToken);
+            patientId, doctorUserId, status, QueryDates.ToUtc(fromUtc), QueryDates.ToUtc(toUtc), cancellationToken);
         return Ok(appointments);
     }
 
@@ -33,15 +33,7 @@ public sealed class AppointmentsController(IAppointmentService appointmentServic
     public async Task<IActionResult> Search(
         [FromQuery] AppointmentSearch search, CancellationToken cancellationToken, [FromQuery] int page = 1, [FromQuery] int pageSize = 25) =>
         Ok(await appointmentService.SearchAsync(
-            search with { FromUtc = ToUtc(search.FromUtc), ToUtc = ToUtc(search.ToUtc) }, page, pageSize, cancellationToken));
-
-    /// <summary>A date in a query string is read in the server's own zone; bring it back.</summary>
-    private static DateTime? ToUtc(DateTime? value) => value?.Kind switch
-    {
-        DateTimeKind.Local => value.Value.ToUniversalTime(),
-        DateTimeKind.Unspecified => DateTime.SpecifyKind(value.Value, DateTimeKind.Utc),
-        _ => value
-    };
+            search with { FromUtc = QueryDates.ToUtc(search.FromUtc), ToUtc = QueryDates.ToUtc(search.ToUtc) }, page, pageSize, cancellationToken));
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)

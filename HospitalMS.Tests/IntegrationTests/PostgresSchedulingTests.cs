@@ -1,6 +1,7 @@
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Constants;
+using HospitalMS.Common.Time;
 using HospitalMS.Data.Extensions;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
@@ -243,6 +244,30 @@ public sealed class PostgresSchedulingTests : IAsyncLifetime
         Assert.Equal(_doctors[0].Username, page.Items[0].DoctorName);
         Assert.Empty((await service.SearchAsync(new(Text: "nobody"), 1, 10)).Items);
         Assert.Single(await service.GetAllAsync(patientId: _patients[0].Id));
+    }
+
+    [PostgresFact]
+    public async Task BoardsResultsAndTimeline_RunOnPostgres()
+    {
+        var sample = new VisitSample();
+        await using (var context = _database.CreateContext()) await sample.SaveAsync(context);
+        var clock = new HospitalClock(TimeZoneInfo.Utc, new FixedTime(VisitSample.Now.AddHours(1)));
+        var doctor = new TestUser(sample.Doctor.Id, UserRoles.Doctor);
+
+        await using var check = _database.CreateContext();
+        var visits = new VisitQueueService(check, clock);
+        var visit = Assert.Single((await visits.GetBoardAsync(null, sample.Doctor.Id, [AppointmentStatus.InProgress], "jane")).Visits);
+        Assert.Equal((1, 2, sample.Encounter.Id), (visit.PendingResults, visit.ResultsToReview, visit.OpenEncounterId));
+        Assert.Empty(await visits.GetUnbilledAsync(30));
+
+        Assert.Equal(1, await CountSuccessesAsync(4, (context, _) =>
+            new ResultReviewService(context, clock, doctor).ReviewAsync(ResultKind.Lab, sample.Resulted.Id)));
+        var results = await new ResultReviewService(check, clock, doctor).GetWorklistAsync(new());
+        Assert.Equal((3, 1, 1, 1), (results.Page.Total, results.Counts[ResultState.AwaitingProcessing],
+            results.Counts[ResultState.AwaitingReview], results.Counts[ResultState.Reviewed]));
+
+        var timeline = await new PatientTimelineService(check, doctor).GetAsync(sample.Patient.Id, new(Take: 100));
+        Assert.Equal(TimelineEventType.All.Order(), timeline!.Events.Select(e => e.Type).Distinct().Order());
     }
 
     // ── The constraint in the database ──────────────────────────────────────

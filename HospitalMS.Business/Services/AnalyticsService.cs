@@ -1,25 +1,27 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace HospitalMS.Business.Services;
 
-public sealed class AnalyticsService(HospitalDbContext dbContext) : IAnalyticsService
+public sealed class AnalyticsService(HospitalDbContext dbContext, HospitalClock clock) : IAnalyticsService
 {
     public async Task<DashboardSummary> GetDashboardSummaryAsync(CancellationToken cancellationToken = default)
     {
-        var now = DateTime.UtcNow;
-        var todayStart = now.Date;
-        var weekStart = todayStart.AddDays(-(int)now.DayOfWeek);
-        var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        // Days, weeks and months begin at midnight in the hospital.
+        var today = clock.Today;
+        var (todayStart, tomorrowStart) = clock.Day(today);
+        var weekStart = clock.Day(today.AddDays(-(int)today.DayOfWeek)).FromUtc;
+        var monthStart = clock.Day(new DateOnly(today.Year, today.Month, 1)).FromUtc;
 
         var totalPatients        = await dbContext.Patients.CountAsync(cancellationToken);
         var newPatientsThisMonth = await dbContext.Patients
             .CountAsync(p => p.CreatedAtUtc >= monthStart, cancellationToken);
 
         var appointmentsToday = await dbContext.Appointments
-            .CountAsync(a => a.ScheduledAtUtc >= todayStart && a.ScheduledAtUtc < todayStart.AddDays(1), cancellationToken);
+            .CountAsync(a => a.ScheduledAtUtc >= todayStart && a.ScheduledAtUtc < tomorrowStart, cancellationToken);
         var appointmentsThisWeek = await dbContext.Appointments
             .CountAsync(a => a.ScheduledAtUtc >= weekStart, cancellationToken);
 
@@ -49,7 +51,7 @@ public sealed class AnalyticsService(HospitalDbContext dbContext) : IAnalyticsSe
 
     public async Task<PatientDemographicsReport> GetPatientDemographicsAsync(CancellationToken cancellationToken = default)
     {
-        var now = DateTime.UtcNow;
+        var now = clock.Now;
         var patients = await dbContext.Patients
             .Select(p => new { p.Gender, p.DateOfBirth, p.CreatedAtUtc })
             .ToListAsync(cancellationToken);
@@ -76,10 +78,11 @@ public sealed class AnalyticsService(HospitalDbContext dbContext) : IAnalyticsSe
             .OrderBy(x => x.Label)
             .ToArray();
 
-        var monthStart12 = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-11);
+        var monthStart12 = new DateTime(now.Year, now.Month, 1).AddMonths(-11);
         var newPerMonth = patients
-            .Where(p => p.CreatedAtUtc >= monthStart12)
-            .GroupBy(p => new { p.CreatedAtUtc.Year, p.CreatedAtUtc.Month })
+            .Select(p => clock.ToLocal(p.CreatedAtUtc))
+            .Where(at => at >= monthStart12)
+            .GroupBy(at => new { at.Year, at.Month })
             .Select(g => new MonthlyCount(g.Key.Year, g.Key.Month,
                 $"{g.Key.Year}-{g.Key.Month:00}", g.Count()))
             .OrderBy(x => x.Year).ThenBy(x => x.Month)
@@ -105,11 +108,12 @@ public sealed class AnalyticsService(HospitalDbContext dbContext) : IAnalyticsSe
             .OrderByDescending(x => x.Count)
             .ToArray();
 
-        var cutoff = DateTime.UtcNow.AddMonths(-11);
-        var cutoffDate = new DateTime(cutoff.Year, cutoff.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var cutoff = clock.Today.AddMonths(-11);
+        var cutoffDate = new DateTime(cutoff.Year, cutoff.Month, 1);
         var perMonth = appointments
-            .Where(a => a.ScheduledAtUtc >= cutoffDate)
-            .GroupBy(a => new { a.ScheduledAtUtc.Year, a.ScheduledAtUtc.Month })
+            .Select(a => clock.ToLocal(a.ScheduledAtUtc))
+            .Where(at => at >= cutoffDate)
+            .GroupBy(at => new { at.Year, at.Month })
             .Select(g => new MonthlyCount(g.Key.Year, g.Key.Month,
                 $"{g.Key.Year}-{g.Key.Month:00}", g.Count()))
             .OrderBy(x => x.Year).ThenBy(x => x.Month)
@@ -132,11 +136,12 @@ public sealed class AnalyticsService(HospitalDbContext dbContext) : IAnalyticsSe
         var totalRevenue = payments.Sum(p => p.Amount);
         var outstanding  = invoices.Sum(i => i.Balance > 0 ? i.Balance : 0);
 
-        var cutoff = DateTime.UtcNow.AddMonths(-11);
-        var cutoffDate = new DateTime(cutoff.Year, cutoff.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var cutoff = clock.Today.AddMonths(-11);
+        var cutoffDate = new DateTime(cutoff.Year, cutoff.Month, 1);
         var perMonth = payments
-            .Where(p => p.PaidAtUtc >= cutoffDate)
-            .GroupBy(p => new { p.PaidAtUtc.Year, p.PaidAtUtc.Month })
+            .Select(p => new { p.Amount, PaidAt = clock.ToLocal(p.PaidAtUtc) })
+            .Where(p => p.PaidAt >= cutoffDate)
+            .GroupBy(p => new { p.PaidAt.Year, p.PaidAt.Month })
             .Select(g => new MonthlyRevenue(g.Key.Year, g.Key.Month,
                 $"{g.Key.Year}-{g.Key.Month:00}", g.Sum(p => p.Amount)))
             .OrderBy(x => x.Year).ThenBy(x => x.Month)

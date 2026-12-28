@@ -35,7 +35,7 @@ public sealed class AnalyticsServiceTests : IntegrationTestBase
     public override async Task InitializeAsync()
     {
         await base.InitializeAsync();
-        _service = new AnalyticsService(Context);
+        _service = new AnalyticsService(Context, new HospitalMS.Common.Time.HospitalClock());
     }
 
     // ── Dashboard ───────────────────────────────────────────────────────────
