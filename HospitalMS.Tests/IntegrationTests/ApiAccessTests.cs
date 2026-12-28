@@ -28,7 +28,7 @@ public sealed class ApiAccessTests : IDisposable
     public ApiAccessTests()
     {
         var users = new Mock<IUserService>();
-        users.Setup(s => s.IsActiveInRoleAsync(ActiveUser, It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        users.Setup(s => s.IsCurrentAsync(ActiveUser, It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         _api = new WebApplicationFactory<AuthController>().WithWebHostBuilder(host => host.ConfigureTestServices(services =>
         {
@@ -56,16 +56,26 @@ public sealed class ApiAccessTests : IDisposable
 
     private static readonly string[] ExpectedOpen =
     [
+        "Auth.ForgotPassword", // always the same answer
         "Auth.Login",
+        "Auth.Options", // whether passwords can be replaced by email
         "Auth.Register", // needs the setup password, and only until the first Admin exists
+        "Auth.ResetPassword", // the secret of a link is the key
+        "Auth.SecondFactor", // needs the secret of the first step
         "Auth.SetupRequired",
         "Auth.SignUp",
+        "Auth.VerifyEmail", // the secret of a link is the key
         "CalendarFeed.Events" // the secret in the address is the key
     ];
 
     [Theory]
     [InlineData("GET", "/api/users")]
     [InlineData("POST", "/api/users")]
+    [InlineData("GET", "/api/users/search")]
+    [InlineData("GET", "/api/users/0b8f7a52-5a3c-4f0e-9d43-0c3b8b1b7a10/activity")]
+    [InlineData("PUT", "/api/users/0b8f7a52-5a3c-4f0e-9d43-0c3b8b1b7a10/active")]
+    [InlineData("POST", "/api/users/0b8f7a52-5a3c-4f0e-9d43-0c3b8b1b7a10/reset-password")]
+    [InlineData("POST", "/api/users/0b8f7a52-5a3c-4f0e-9d43-0c3b8b1b7a10/reset-second-factor")]
     [InlineData("GET", "/api/patients")]
     [InlineData("GET", "/api/appointments")]
     [InlineData("POST", "/api/appointments")]

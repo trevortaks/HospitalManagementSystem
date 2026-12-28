@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.OpenApi;
 
 if (args.Contains(DatabaseCheckCommand.Name)) return await DatabaseCheckCommand.RunAsync(args);
+if (args.Contains(ResetSecondFactorCommand.Name)) return await ResetSecondFactorCommand.RunAsync(args);
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +24,7 @@ builder.Services.AddHospitalSecurity(builder.Configuration, builder.Environment)
 builder.Services.AddCurrentAccountCheck();
 builder.Services.AddSingleton<AdminSetupGate>();
 builder.Services.AddHospitalBusinessServices();
+builder.Services.AddHostedService<AccountMailWorker>();
 
 // The API only ever sees the web app's address, so sign-ins are limited per username here and
 // per client address in HospitalMS.Web.
@@ -40,6 +42,13 @@ builder.Services.AddRateLimiter(opts =>
     });
     // Everyone shares this one; HospitalMS.Web also limits each address.
     opts.AddFixedWindowLimiter("sign-up", limiter =>
+    {
+        limiter.PermitLimit = 60;
+        limiter.Window = TimeSpan.FromMinutes(1);
+        limiter.QueueLimit = 0;
+    });
+    // Forgotten passwords and links from emails. Emails are also limited per account, see AccountRecoveryService.
+    opts.AddFixedWindowLimiter("recovery", limiter =>
     {
         limiter.PermitLimit = 60;
         limiter.Window = TimeSpan.FromMinutes(1);
@@ -70,6 +79,7 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 var app = builder.Build();
+_ = app.Services.GetRequiredService<AccountOptions>(); // a wrong setting stops the start, not the first visitor
 
 if (app.Environment.IsDevelopment())
 {

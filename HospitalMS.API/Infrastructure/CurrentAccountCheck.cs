@@ -6,7 +6,8 @@ namespace HospitalMS.API.Infrastructure;
 
 /// <summary>
 /// A token stays valid until it expires, so ask the database whether its account is still active and
-/// still has that role. Otherwise a deactivated user could keep working for up to an hour.
+/// still has that role, and whether its sessions were ended since. Otherwise a deactivated user could
+/// keep working for up to an hour.
 /// </summary>
 public static class CurrentAccountCheck
 {
@@ -19,9 +20,11 @@ public static class CurrentAccountCheck
         var users = context.HttpContext.RequestServices.GetRequiredService<IUserService>();
         var role = context.Principal?.FindFirstValue(ClaimTypes.Role);
 
+        var stamp = context.Principal?.FindFirstValue(IUserService.SessionStampClaim);
+
         if (!Guid.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)
             || role is null
-            || !await users.IsActiveInRoleAsync(userId, role, context.HttpContext.RequestAborted))
+            || !await users.IsCurrentAsync(userId, role, Guid.TryParse(stamp, out var value) ? value : null, context.HttpContext.RequestAborted))
         {
             context.Fail("The account is no longer active.");
         }

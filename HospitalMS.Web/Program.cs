@@ -26,6 +26,7 @@ builder.Services.AddControllersWithViews(options =>
 builder.Services.AddHospitalDataAccess(builder.Configuration);
 builder.Services.AddHospitalSecurity(builder.Configuration, builder.Environment);
 builder.Services.AddHospitalBusinessServices();
+builder.AddSessionStore();
 builder.Services.AddSession(options =>
 {
     options.IdleTimeout = TimeSpan.FromMinutes(60);
@@ -49,6 +50,9 @@ builder.Services.AddSingleton(_ => new SignInRateLimiter(
 // Counted apart from sign-ins, and much lower: one address rarely needs several new accounts.
 builder.Services.AddKeyedSingleton(SignInRateLimiter.SignUpKey, (_, _) => new SignInRateLimiter(
     builder.Configuration.GetValue(SignInRateLimiter.SignUpsPerAddressSetting, SignInRateLimiter.DefaultSignUpsPerAddress)));
+// Forgotten passwords and links from emails.
+builder.Services.AddKeyedSingleton(SignInRateLimiter.RecoveryKey, (_, _) => new SignInRateLimiter(
+    builder.Configuration.GetValue(SignInRateLimiter.RecoveriesPerAddressSetting, SignInRateLimiter.DefaultRecoveriesPerAddress)));
 
 var app = builder.Build();
 

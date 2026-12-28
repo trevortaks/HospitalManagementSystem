@@ -1,0 +1,78 @@
+@model AccountListPage
+@using HospitalMS.Business.Models
+@using HospitalMS.Common.Constants
+@{
+    ViewData["Title"] = "Users";
+    ViewData["ActivePage"] = "Users";
+    var q = Model.Query;
+}
+
+<div class="page-header">
+    <div>
+        <div class="section-label">Administration</div>
+        <h1 class="page-header-title">Users</h1>
+        <div class="page-header-subtitle">Total: <strong>@Model.Result.Total</strong></div>
+    </div>
+    <a asp-controller="Auth" asp-action="Register" class="btn-primary-dash">Add account</a>
+</div>
+
+<form method="get" class="filter-bar" role="search">
+    <div class="filter-field filter-field--wide">
+        <label class="pf-label" for="text">Search</label>
+        <input id="text" name="text" type="search" class="pf-input" value="@q.Text" maxlength="100" placeholder="Name, username or email…" />
+    </div>
+    <div class="filter-field">
+        <label class="pf-label" for="role">Role</label>
+        <select id="role" name="role" class="pf-input">
+            <option value="">All roles</option>
+            @foreach (var r in UserRoles.All.Order()) { <option value="@r" selected="@(r == q.Role)">@ViewHelpers.Words(r)</option> }
+        </select>
+    </div>
+    <div class="filter-field">
+        <label class="pf-label" for="active">Status</label>
+        <select id="active" name="active" class="pf-input">
+            <option value="">Active and inactive</option>
+            <option value="true" selected="@(q.Active == true)">Active</option>
+            <option value="false" selected="@(q.Active == false)">Inactive</option>
+        </select>
+    </div>
+    <div class="filter-actions">
+        <button type="submit" class="btn-primary-dash">Search</button>
+        @if (Model.Filtered) { <a asp-action="Index" class="pf-btn-cancel">Clear</a> }
+    </div>
+</form>
+
+<div class="dash-card">
+    @if (Model.Result.Total == 0)
+    {
+        <div class="patients-empty">
+            <h2 class="patients-empty-title">No accounts match</h2>
+            <p class="patients-empty-text">Change or clear the search.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="patients-table">
+                <thead><tr><th>Account</th><th>Email</th><th>Role</th><th>Status</th><th>Authenticator app</th><th>Patient record</th></tr></thead>
+                <tbody>
+                    @foreach (var u in Model.Result.Items)
+                    {
+                        <tr>
+                            <td>
+                                <a asp-action="Details" asp-route-id="@u.Id" class="pt-fullname">@(u.Name.Length > 0 ? u.Name : u.Username)</a>
+                                @if (u.Name.Length > 0) { <div class="pt-mrn-sub">@u.Username</div> }
+                            </td>
+                            <td>@u.Email<div class="pt-mrn-sub">@(u.EmailVerifiedAtUtc is null ? "Not confirmed" : "Confirmed")</div></td>
+                            <td>@ViewHelpers.Words(u.Role)</td>
+                            <td><span class="appt-status-badge @(u.IsActive ? "appt-badge--confirmed" : "appt-badge--cancelled")">@(u.IsActive ? "Active" : "Inactive")</span></td>
+                            <td>@(u.HasSecondFactor ? "Yes" : "No")</td>
+                            <td>@(u.RecordLink switch { null => "—", RecordLink.Linked => "Connected", RecordLink.Requested => "Asked for", _ => "Not connected" })</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_Pager" model="Model.Pager" />
+    }
+</div>

@@ -17,6 +17,7 @@ public sealed class UserService(
     IOptions<JwtSettings> jwtOptions) : IUserService
 {
     private readonly JwtSettings _jwtSettings = jwtOptions.Value;
+    private static string? _nobodysHash;
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
     {
@@ -94,8 +95,8 @@ public sealed class UserService(
         return user;
     }
 
-    public Task<bool> IsActiveInRoleAsync(Guid userId, string role, CancellationToken cancellationToken = default) =>
-        dbContext.Users.AnyAsync(u => u.Id == userId && u.IsActive && u.Role == role, cancellationToken);
+    public Task<bool> IsCurrentAsync(Guid userId, string role, Guid? sessionStamp, CancellationToken cancellationToken = default) =>
+        dbContext.Users.AnyAsync(u => u.Id == userId && u.IsActive && u.Role == role && u.SessionStamp == sessionStamp, cancellationToken);
 
     public async Task<bool> IsSetupRequiredAsync(CancellationToken cancellationToken = default) =>
         !await dbContext.Users.AnyAsync(u => u.Role == UserRoles.Admin, cancellationToken);
@@ -112,12 +113,22 @@ public sealed class UserService(
     {
         var user = await dbContext.Users
             .AsNoTracking()
-            .SingleOrDefaultAsync(u => u.Username == request.Username && u.IsActive, cancellationToken)
-            ?? throw new UnauthorizedAccessException("Invalid username or password.");
+            .SingleOrDefaultAsync(u => u.Username == request.Username && u.IsActive, cancellationToken);
 
-        if (!passwordHasher.VerifyPassword(request.Password, user.PasswordHash))
-            throw new UnauthorizedAccessException("Invalid username or password.");
+        // Always the same work: a quick refusal would tell that there is no such account.
+        var known = !string.IsNullOrWhiteSpace(request.Password)
+            && passwordHasher.VerifyPassword(request.Password, user?.PasswordHash ?? (_nobodysHash ??= passwordHasher.HashPassword(OneTimeSecret.Create())));
+        if (user is null || !known) throw new UnauthorizedAccessException("Invalid username or password.");
 
+        if (await dbContext.UserAuthenticators.AnyAsync(a => a.UserId == user.Id && a.EnabledAtUtc != null, cancellationToken))
+        {
+            var (row, secret) = dbContext.AddAccountToken(user.Id, AccountTokenPurpose.SecondFactor, SecondFactorService.SignInTime);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return new AuthResponse("", "", "", row.ExpiresAtUtc!.Value, SecondFactorToken: secret);
+        }
+
+        dbContext.AddAccountEvent(user, AuditAction.LoggedIn);
+        await dbContext.SaveChangesAsync(cancellationToken);
         return BuildAuthResponse(user);
     }
 
@@ -177,39 +188,38 @@ public sealed class UserService(
         return ToSummary(user);
     }
 
-    public async Task<UserSummary> ToggleActiveAsync(Guid id, CancellationToken cancellationToken = default)
+    public Task<UserSummary> ToggleActiveAsync(Guid id, CancellationToken cancellationToken = default) => SetActiveAsync(id, null, cancellationToken);
+
+    public async Task<UserSummary> SetActiveAsync(Guid id, bool? active, CancellationToken cancellationToken = default)
     {
+        await using var transaction = await dbContext.BeginLockedAsync([AccountParts.AdminsLock, AccountParts.Lock(id)], cancellationToken);
         var user = await dbContext.Users.FindAsync([id], cancellationToken)
             ?? throw new KeyNotFoundException($"User {id} not found.");
+        var wanted = active ?? !user.IsActive;
+        if (wanted == user.IsActive) return ToSummary(user);
 
         // Setup only runs while no Admin account exists at all, so this could not be undone from the site.
-        if (user is { IsActive: true, Role: UserRoles.Admin }
+        if (!wanted && user.Role == UserRoles.Admin
             && !await dbContext.Users.AnyAsync(u => u.Id != id && u.IsActive && u.Role == UserRoles.Admin, cancellationToken))
             throw new InvalidOperationException("This is the only active administrator, so it cannot be deactivated.");
 
-        user.IsActive = !user.IsActive;
+        user.IsActive = wanted;
+        // Otherwise a sign-in from before would work again after a quick reactivation, and so would an old link.
+        if (!wanted)
+        {
+            await dbContext.EndSessionsAsync(user, cancellationToken);
+            await dbContext.UseUpAsync(id, AccountTokenPurpose.PasswordReset, cancellationToken);
+        }
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return ToSummary(user);
     }
 
-    private static UserSummary ToSummary(User u) => new(
+    internal static UserSummary ToSummary(User u) => new(
         u.Id, u.Username, u.Email, u.Role, u.IsActive, u.CreatedAtUtc,
         u.FirstName, u.LastName, u.PhoneNumber,
         u.AddressLine1, u.City, u.PostalCode, u.Country,
         u.Specialization, u.LicenseNumber, u.Bio);
 
-    private AuthResponse BuildAuthResponse(User user)
-    {
-        var token = jwtTokenProvider.GenerateToken(
-            userId: user.Id.ToString(),
-            userName: user.Username,
-            roles: [user.Role]);
-
-        return new AuthResponse(
-            Token: token,
-            Username: user.Username,
-            Role: user.Role,
-            ExpiresAt: DateTime.UtcNow.AddMinutes(_jwtSettings.ExpiryMinutes),
-            UserId: user.Id);
-    }
+    private AuthResponse BuildAuthResponse(User user) => jwtTokenProvider.SignedIn(_jwtSettings, user);
 }

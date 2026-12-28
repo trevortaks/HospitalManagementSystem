@@ -7,6 +7,7 @@ using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,7 +38,11 @@ public abstract class WebWorkflow(string? timeZone = null) : IAsyncLifetime
             host.UseSetting(HospitalClock.Setting, timeZone);
             ConfigureApi(host);
         });
-        _web = new WebApplicationFactory<WebAuthController>().WithWebHostBuilder(host =>
+        _web = CreateWeb();
+    }
+
+    private WebApplicationFactory<WebAuthController> CreateWeb() =>
+        new WebApplicationFactory<WebAuthController>().WithWebHostBuilder(host =>
         {
             host.UseEnvironment("Production");
             host.UseStaticWebAssets(); // the files of a build; only published ones are found without this
@@ -45,13 +50,28 @@ public abstract class WebWorkflow(string? timeZone = null) : IAsyncLifetime
             host.UseSetting(JwtSecret.SettingName, "test-only-secret-of-at-least-32-characters");
             host.UseSetting(HospitalClock.Setting, timeZone);
             host.UseSetting("RateLimiting:SignUpsPerMinutePerAddress", "100");
+            host.UseSetting("RateLimiting:RecoveriesPerMinutePerAddress", "100");
+            ConfigureWeb(host);
             host.ConfigureTestServices(services => services.AddHttpClient("HospitalAPI")
                 .ConfigurePrimaryHttpMessageHandler(() => _api.Server.CreateHandler()));
         });
+
+    /// <summary>What a deploy does to the web app: a new process that knows only what was stored.</summary>
+    protected async Task RestartWebAsync()
+    {
+        await _web.DisposeAsync();
+        _web = CreateWeb();
     }
+
+    /// <summary>A browser that keeps its cookies when the web app restarts.</summary>
+    protected PageBrowser Browser(CookieContainer cookies) => new(_web.CreateDefaultClient(
+        new Uri("https://localhost"), new RedirectHandler(), new CookieContainerHandler(cookies)));
 
     /// <summary>Settings of the API that a test needs.</summary>
     protected virtual void ConfigureApi(IWebHostBuilder host) { }
+
+    /// <summary>Settings of the web app that a test needs.</summary>
+    protected virtual void ConfigureWeb(IWebHostBuilder host) { }
 
     public virtual async Task DisposeAsync()
     {
@@ -101,10 +121,10 @@ public abstract class WebWorkflow(string? timeZone = null) : IAsyncLifetime
     protected PageBrowser Browser() => new(_web.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") })); // the session cookie is Secure
 
-    protected async Task<PageBrowser> SignInAsync(string username)
+    protected async Task<PageBrowser> SignInAsync(string username, string password = Password, PageBrowser? browser = null)
     {
-        var browser = Browser();
-        var page = await browser.SubmitAsync("/auth/login", "/auth/login", ("Username", username), ("Password", Password));
+        browser ??= Browser();
+        var page = await browser.SubmitAsync("/auth/login", "/auth/login", ("Username", username), ("Password", password));
         Assert.DoesNotContain("Invalid username or password", page);
         return browser;
     }

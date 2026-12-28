@@ -31,6 +31,9 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
 
     public DbSet<Patient> Patients => Set<Patient>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<AccountToken> AccountTokens => Set<AccountToken>();
+    public DbSet<UserAuthenticator> UserAuthenticators => Set<UserAuthenticator>();
+    public DbSet<WebSession> WebSessions => Set<WebSession>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<AppointmentVitals> AppointmentVitals => Set<AppointmentVitals>();
     public DbSet<ClinicalEncounter> ClinicalEncounters => Set<ClinicalEncounter>();
@@ -168,6 +171,31 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(u => u.LinkedPatientId, "UX_Users_LinkedPatientId").IsUnique().HasFilter("\"LinkedPatientId\" IS NOT NULL"); // see LateIndexes
             entity.HasIndex(u => u.LinkedPatientId, "IX_Users_LinkedPatientId").HasFilter("\"LinkedPatientId\" IS NOT NULL");
+        });
+
+        modelBuilder.Entity<AccountToken>(entity =>
+        {
+            entity.HasKey(t => t.Id);
+            entity.Property(t => t.Purpose).HasMaxLength(30).IsRequired();
+            entity.Property(t => t.TokenHash).HasMaxLength(64).IsRequired();
+            entity.Property(t => t.Email).HasMaxLength(256);
+            entity.HasIndex(t => t.TokenHash).IsUnique();
+            entity.HasIndex(t => new { t.UserId, t.Purpose, t.CreatedAtUtc });
+            entity.HasOne(t => t.User).WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserAuthenticator>(entity =>
+        {
+            entity.HasKey(a => a.UserId);
+            entity.Property(a => a.Secret).HasMaxLength(200).IsRequired();
+            entity.HasOne(a => a.User).WithOne().HasForeignKey<UserAuthenticator>(a => a.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<WebSession>(entity =>
+        {
+            entity.HasKey(s => s.Id);
+            entity.Property(s => s.Id).HasMaxLength(64);
+            entity.HasIndex(s => s.ExpiresAtUtc);
         });
 
         modelBuilder.Entity<Appointment>(entity =>

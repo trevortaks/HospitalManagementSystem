@@ -1,0 +1,35 @@
+@model HospitalMS.Business.Models.VerifyEmailRequest
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Confirm your email address";
+}
+
+<section class="hero auth-hero">
+    <partial name="_HeroMark" />
+    <div class="site-wrap site-wrap--single">
+    <div class="auth-card">
+        <h1 class="auth-heading mb-3">@ViewData["Title"]</h1>
+        @if (ViewData["Verified"] is true)
+        {
+            <p role="status">Thank you. Your email address is confirmed.</p>
+            <a asp-controller="Dashboard" asp-action="Index" class="btn btn-primary w-100">Continue</a>
+        }
+        else
+        {
+            <form asp-action="VerifyEmail" method="post" autocomplete="off">
+            @if (!ViewData.ModelState.IsValid) { <div asp-validation-summary="All" class="alert alert-danger py-2 small" role="alert"></div> }
+            <div class="mb-3" data-link-token-field>
+                <label for="Token" class="form-label">Code from the link</label>
+                <input asp-for="Token" class="form-control" autocomplete="off" required data-link-token />
+                <div class="form-text">The part of the link after the # sign.</div>
+            </div>
+                <button type="submit" class="btn btn-primary w-100">Confirm</button>
+            </form>
+        }
+    </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script src="~/js/pages/account-link.js" asp-append-version="true"></script>
+}

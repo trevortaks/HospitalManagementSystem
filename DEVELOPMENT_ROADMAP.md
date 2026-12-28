@@ -30,7 +30,7 @@ Phase 1, 2 and 3 are the current milestone.
 - [x] Aspire 9.5.2 to 13.6.5; vulnerable indirect packages overridden. The scan reports none
 - [x] CI on pull requests: restore, vulnerability scan, build, tests with PostgreSQL. The deploy runs the same job
 - [ ] 40 nullable warnings (`CS8604`) where a service re-reads a row it just saved
-- [ ] `BCrypt.Net-Core` is unmaintained; `BCrypt.Net-Next` reads the same hashes. Needs a test with existing hashes
+- [x] `BCrypt.Net-Core` is unmaintained: replaced in Phase 12
 
 ### Phase 2: security and authentication
 Details are in [SECURITY.md](SECURITY.md).
@@ -101,7 +101,7 @@ Baseline when this work began: 386 tests, 374 passing and 12 skipped without Pos
 - "Undo check-in" gives a new queue number at the next check-in.
 
 ### Resume here
-Phases 1 to 11 are finished; Phase 12 is next: start with the account pages (`UserService`, `StaffController`), then password recovery. What remains open is listed under each phase as its known limits.
+Phases 1 to 12 are finished; Phase 13 is next. The hospital has to take the decisions listed there first; what does not depend on them (credit notes, reports) can start. What remains open is listed under each phase as its known limits.
 
 ### Phase 6: pharmacy, inventory and billing
 - [x] Dispensing takes from stock, once, in the same transaction (`StockLedger`). The pharmacy links a medication to a stock item on its Stock item page; without a link, dispensing works as before. When the records have too little, a reason is required and the shortage is listed under Stock to Check. Recorded stock goes below zero until it is corrected, so a delivery entered late makes it right by itself
@@ -194,12 +194,23 @@ Known limits of Phase 11:
 - A currency chosen by mistake cannot be changed in the application once it is fixed.
 
 ### Phase 12: accounts and authentication
-- [ ] Page for Admins to find, create, edit, activate and deactivate accounts, with their history; the last Admin stays protected
-- [ ] Forgotten passwords by email: single use, limited in time and number, no hint whether an account exists, ends open sessions
-- [ ] Optional email verification that locks nobody out after the upgrade
-- [ ] A maintained BCrypt library, proven with existing hashes
-- [ ] Optional sessions that survive a deploy
-- [ ] Optional second factor (TOTP) with recovery codes
+- [x] `/users` for Admins (`AccountAdminService`): search, role and status, profile, email, activation, sign-out everywhere, new password, history, whether a patient's record is connected. The last active Admin stays, also when two Admins deactivate each other at the same moment
+- [x] Forgotten passwords (`AccountRecoveryService`): a link by email, or one that an Admin hands over, which needs no email. Random, stored as a hash, works once, limited in time and to three an hour. The answer is the same for unknown accounts and is given before the account is looked up. The secret stands behind the `#` of the link, so no server logs it
+- [x] Ended sessions: sign-in tokens carry `User.SessionStamp`. A new password, deactivation, a new authenticator app and "Sign out everywhere" change it. Tokens from before the upgrade stay valid until then
+- [x] Everyone changes their own password at `/account`
+- [x] Confirming email addresses, off by default: `Invite` asks, `Required` makes patients confirm before they ask to be connected to a record. Nobody is ever kept from signing in
+- [x] `BCrypt.Net-Next` instead of the unmaintained `BCrypt.Net-Core`. Tests hold hashes made by the old library. No hash is changed, and the old library reads the new ones, so a rollback works
+- [x] Sessions that survive a deploy (`SESSION_STORE=Database`): encrypted in the database with keys in a volume of the web app
+- [x] Authenticator app (TOTP) for staff who want it, once the operator has set `MFA_KEY`: enrolment with QR code, ten recovery codes, reset by another Admin or by the operator
+- [x] Email over SMTP with required encryption; off until configured. Development and tests write files instead
+
+Known limits of Phase 12:
+- Emails about accounts are not retried. If the mail server is down, or the API restarts at that moment, the person asks again. Phase 15 plans an outbox for other messages; links to choose a password must not be stored in one.
+- The role and the username of an account cannot be changed; a new account is needed.
+- Nobody is obliged to use an authenticator app, and there is no "trust this device".
+- Wrong passwords are limited (ten a minute per username) but not listed in the history of the account.
+- The API sees all visitors under the address of the web app, so the audit log has no addresses of visitors.
+- Real mail servers were not tried: the tests use a small server of their own, without encryption.
 
 ### Phase 13: financial operations
 - [ ] Refunds and reversals as new records beside the payment, approved, never above what was paid, safe when done twice at once

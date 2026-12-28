@@ -1,3 +1,4 @@
+using HospitalMS.Business;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
@@ -13,7 +14,8 @@ namespace HospitalMS.API.Controllers;
 [Route("api/auth")]
 [AllowAnonymous]
 public sealed class AuthController(
-    IUserService userService, SignInRateLimiter signInLimiter, AdminSetupGate setupGate) : ControllerBase
+    IUserService userService, SignInRateLimiter signInLimiter, AdminSetupGate setupGate,
+    ISecondFactorService secondFactor, IAccountRecoveryService recovery, AccountMailQueue mail) : ControllerBase
 {
     [HttpGet("setup-required")]
     [DisableRateLimiting]
@@ -62,7 +64,12 @@ public sealed class AuthController(
     [EnableRateLimiting("sign-up")]
     public async Task<IActionResult> SignUp([FromBody] PatientSignUpRequest request, CancellationToken cancellationToken)
     {
-        try { return Ok(await userService.SignUpPatientAsync(request, cancellationToken)); }
+        try
+        {
+            var result = await userService.SignUpPatientAsync(request, cancellationToken);
+            mail.Add(new AccountMail(AccountMailKind.EmailVerification, UserId: result.UserId));
+            return Ok(result);
+        }
         catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
         catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
     }
@@ -89,4 +96,44 @@ public sealed class AuthController(
             return Unauthorized(new { error = "Invalid username or password." });
         }
     }
+
+    /// <summary>The second step, for accounts with an authenticator app. Tries are counted per account in the database.</summary>
+    [HttpPost("second-factor")]
+    public async Task<IActionResult> SecondFactor([FromBody] SecondFactorRequest request, CancellationToken cancellationToken)
+    {
+        try { return Ok(await secondFactor.SignInAsync(request, cancellationToken)); }
+        catch (UnauthorizedAccessException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (TimeoutException ex) { return Unauthorized(new { message = ex.Message }); }
+        catch (InvalidOperationException ex) { return StatusCode(StatusCodes.Status429TooManyRequests, new { message = ex.Message }); }
+    }
+
+    /// <summary>Always the same answer, at once: whether there is such an account is found out afterwards.</summary>
+    [HttpPost("forgot-password")]
+    [EnableRateLimiting("recovery")]
+    public IActionResult ForgotPassword([FromBody] ForgotPasswordRequest request)
+    {
+        if (request.Account is { Length: > 0 and <= AccountRules.MaxEmailLength }) mail.Add(new AccountMail(AccountMailKind.PasswordReset, request.Account));
+        return Accepted();
+    }
+
+    [HttpPost("reset-password")]
+    [EnableRateLimiting("recovery")]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        try { await recovery.ResetPasswordAsync(request, cancellationToken); return NoContent(); }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+    }
+
+    [HttpPost("verify-email")]
+    [EnableRateLimiting("recovery")]
+    public async Task<IActionResult> VerifyEmail([FromBody] VerifyEmailRequest request, CancellationToken cancellationToken)
+    {
+        try { await recovery.VerifyEmailAsync(request.Token, cancellationToken); return NoContent(); }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+    }
+
+    /// <summary>What the public pages may offer. Nothing about any account.</summary>
+    [HttpGet("options")]
+    [DisableRateLimiting]
+    public IActionResult Options([FromServices] AccountOptions options) => Ok(new SignInOptions(options.EmailReady));
 }

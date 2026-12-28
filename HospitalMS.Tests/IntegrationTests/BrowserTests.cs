@@ -28,7 +28,11 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
     private readonly List<string> _problems = [];
     private readonly DirectoryInfo _files = Directory.CreateTempSubdirectory("hms-files-");
 
-    protected override void ConfigureApi(IWebHostBuilder host) => host.UseSetting("FileStorage:BasePath", _files.FullName);
+    protected override void ConfigureApi(IWebHostBuilder host)
+    {
+        host.UseSetting("FileStorage:BasePath", _files.FullName);
+        host.UseSetting("Accounts:MfaKey", Convert.ToBase64String(new byte[32]));
+    }
 
     public override async Task InitializeAsync()
     {
@@ -106,7 +110,7 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
         await Parallel.ForEachAsync(roles.Select(r => $"the-{r}").Append("the-patient"), new ParallelOptions { MaxDegreeOfParallelism = 3 }, async (username, _) =>
         {
             var page = await SignInPageAsync(username, phone: true);
-            var links = await page.Locator("a.sidebar-link").EvaluateAllAsync<string[]>("links => links.map(l => l.getAttribute('href')).filter(h => h && h.startsWith('/'))");
+            var links = await page.Locator("a.sidebar-link, a.sidebar-footer").EvaluateAllAsync<string[]>("links => links.map(l => l.getAttribute('href')).filter(h => h && h.startsWith('/'))");
             Assert.NotEmpty(links);
             foreach (var link in links.Distinct())
             {
@@ -116,6 +120,61 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
             await page.Context.CloseAsync();
         });
         AssertNone(_problems.Concat(tooWide));
+    }
+
+    [BrowserFact]
+    public async Task ANewPassword_AndAnAuthenticatorApp_FromLinkToCode()
+    {
+        await AddStaffAsync("boss", UserRoles.Admin);
+        var user = await AddStaffAsync("sister", UserRoles.Nurse);
+        var boss = await SignInPageAsync("boss", phone: true);
+        await boss.GotoAsync($"/users/{user.Id}");
+        Assert.False(await IsTooWideAsync(boss));
+        await boss.GetByRole(AriaRole.Button, new() { Name = "Create a link to hand over" }).ClickAsync();
+        var link = await boss.Locator("#resetLink").InnerTextAsync();
+        Assert.False(await IsTooWideAsync(boss));
+
+        // The secret moves from the address into the form, and out of the address bar.
+        var context = await _browser.NewContextAsync(new() { ViewportSize = new() { Width = 390, Height = 844 } });
+        var visitor = await context.NewPageAsync();
+        await visitor.GotoAsync(link);
+        await Expect(visitor.Locator("#Token")).ToBeHiddenAsync();
+        Assert.DoesNotContain("#", visitor.Url);
+        const string password = "chosen-in-the-browser";
+        await visitor.FillAsync("#Password", password);
+        await visitor.FillAsync("#repeat", password);
+        await visitor.GetByRole(AriaRole.Button, new() { Name = "Save the password" }).ClickAsync();
+        await Expect(visitor.GetByText("Your new password is saved")).ToBeVisibleAsync();
+
+        async Task EnterPasswordAsync()
+        {
+            await visitor.FillAsync("[name=Username]", "sister");
+            await visitor.FillAsync("[name=Password]", password);
+            await visitor.ClickAsync("button[type=submit]");
+        }
+        visitor.Dialog += (_, dialog) => _ = dialog.AcceptAsync();
+        visitor.Console += (_, m) => { if (m.Type == "error") lock (_problems) _problems.Add($"visitor on {visitor.Url}: {m.Text}"); };
+        await EnterPasswordAsync();
+        await Expect(visitor.Locator("#dashBody")).ToBeVisibleAsync();
+        await visitor.GotoAsync(_address + "account");
+        await visitor.FillAsync("#startPassword", password);
+        await visitor.GetByRole(AriaRole.Button, new() { Name = "Set up" }).ClickAsync();
+        await Expect(visitor.Locator(".qr-code svg")).ToBeVisibleAsync();
+        Assert.False(await IsTooWideAsync(visitor));
+        var key = (await visitor.Locator(".secret-text").InnerTextAsync()).Replace(" ", "");
+        string Code(int ahead) => new OtpNet.Totp(OtpNet.Base32Encoding.ToBytes(key)).ComputeTotp(DateTime.UtcNow.AddSeconds(30 * ahead));
+        await visitor.FillAsync("#code", Code(0));
+        await visitor.GetByRole(AriaRole.Button, new() { Name = "Switch on" }).ClickAsync();
+        await Expect(visitor.Locator(".recovery-codes li")).ToHaveCountAsync(10);
+        Assert.False(await IsTooWideAsync(visitor));
+
+        await visitor.Context.ClearCookiesAsync();
+        await visitor.GotoAsync(_address + "auth/login");
+        await EnterPasswordAsync();
+        await visitor.FillAsync("#code", Code(1));
+        await visitor.ClickAsync("button[type=submit]");
+        await Expect(visitor.Locator("#dashBody")).ToBeVisibleAsync();
+        AssertNone(_problems);
     }
 
     [BrowserFact]

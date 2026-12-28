@@ -6,7 +6,9 @@
     var f = Model.Filter;
 
     var entityTypes = new[] { "Admission", "Appointment", "BedAllocation", "ClinicalEncounter", "ImagingRequest", "InventoryItem", "Invoice", "LabOrder", "LeaveRequest", "MedicationDose", "Patient", "Payment", "Prescription", "PurchaseOrder", "User" };
-    var actions     = new[] { "Created", "Updated", "Deleted", "StatusChanged", "LoggedIn", "LoggedOut", "Viewed", "Exported" };
+    var actions     = new[] { "Created", "Updated", "Deleted", "StatusChanged", "LoggedIn", "LoggedOut", "Viewed", "Exported",
+        "PasswordResetRequested", "PasswordReset", "PasswordChanged", "EmailVerified", "SessionsEnded",
+        "SecondFactorEnabled", "SecondFactorDisabled", "SecondFactorReset", "SecondFactorFailed", "RecoveryCodeUsed", "RecoveryCodesReplaced" };
 }
 
 <div class="page-header">

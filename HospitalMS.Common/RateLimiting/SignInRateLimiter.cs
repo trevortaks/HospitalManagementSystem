@@ -22,6 +22,11 @@ public sealed class SignInRateLimiter(int attemptsPerMinute) : IDisposable
     public const string SignUpsPerAddressSetting = "RateLimiting:SignUpsPerMinutePerAddress";
     public const int DefaultSignUpsPerAddress = 5;
 
+    /// <summary>Key of the separate limiter for forgotten passwords and links from emails, per client address.</summary>
+    public const string RecoveryKey = "recovery";
+    public const string RecoveriesPerAddressSetting = "RateLimiting:RecoveriesPerMinutePerAddress";
+    public const int DefaultRecoveriesPerAddress = 10;
+
     // Longer than any stored username; stops huge submitted names from being kept in memory.
     private const int MaxUsernameKeyLength = 128;
 

@@ -610,6 +610,12 @@
 
                 @if (canAudit)
                 {
+                <a asp-controller="Users" asp-action="Index" class="sidebar-link @(activePage == "Users" ? "active" : "")">
+                    <svg class="sidebar-link-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M20 8v6"/><path d="M23 11h-6"/>
+                    </svg>
+                    <span class="sidebar-link-text">Users</span>
+                </a>
                 <a asp-controller="Settings" asp-action="Index" class="sidebar-link @(activePage == "Settings" ? "active" : "")">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="3"/>
@@ -630,13 +636,13 @@
         </div>
 
         <!-- Sidebar footer: logged-in user -->
-        <div class="sidebar-footer">
+        <a class="sidebar-footer" asp-controller="Account" asp-action="Index" title="My account">
             <div class="sidebar-user-avatar">@initials</div>
             <div class="sidebar-user-info">
                 <div class="sidebar-user-name">@username</div>
                 <div class="sidebar-user-role">@role</div>
             </div>
-        </div>
+        </a>
     </aside>
 
     <!-- ── Main area ── -->

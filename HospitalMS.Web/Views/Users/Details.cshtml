@@ -1,0 +1,132 @@
+@model AccountPage
+@using HospitalMS.Business.Models
+@using HospitalMS.Common.Constants
+@{
+    var a = Model.Account;
+    var p = Model.Details.Profile;
+    ViewData["Title"] = a.Username;
+    ViewData["ActivePage"] = "Users";
+}
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb"><a asp-action="Index" class="pf-breadcrumb-link">Users</a></div>
+        <h1 class="page-header-title">@(a.Name.Length > 0 ? a.Name : a.Username)</h1>
+        <div class="page-header-subtitle">@a.Username · @ViewHelpers.Words(a.Role)
+            <span class="appt-status-badge @(a.IsActive ? "appt-badge--confirmed" : "appt-badge--cancelled")">@(a.IsActive ? "Active" : "Inactive")</span></div>
+    </div>
+    <a asp-action="Edit" asp-route-id="@a.Id" class="btn-primary-dash">Edit profile</a>
+</div>
+
+@if (Model.ResetLink is { } link)
+{
+    <div class="alert alert-warning" role="status">
+        <p><strong>Give this link to @a.Username.</strong> It is shown only now and works once.@if (Model.ResetLinkUntilUtc is { } until) { <text> It ends on <partial name="_LocalTime" model="until" /></text> }</p>
+        <p>Whoever has it can choose the password, so make sure who you are talking to.</p>
+        <p class="secret-text mb-0" id="resetLink">@link</p>
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <section class="dash-card h-100" aria-labelledby="account">
+            <div class="dash-card-header"><h2 class="dash-card-title" id="account">Account</h2></div>
+            <div class="pf-body">
+                <dl class="receipt-lines">
+                    <dt>Email</dt><dd class="text-break">@a.Email (@if (a.EmailVerifiedAtUtc is { } v) { <text>confirmed @Clock.ToLocal(v).ToString(Clock.DateFormat)</text> } else { <text>not confirmed</text> })</dd>
+                    <dt>Created</dt><dd><partial name="_LocalTime" model="a.CreatedAtUtc" /></dd>
+                    <dt>Last sign-in</dt><dd>@if (Model.Details.LastSignInAtUtc is { } l) { <partial name="_LocalTime" model="l" /> } else { <text>None recorded</text> }</dd>
+                    <dt>Authenticator app</dt><dd>@(a.HasSecondFactor ? $"Yes, {Model.Details.RecoveryCodesLeft} recovery codes left" : "No")</dd>
+                    @if (a.RecordLink is { } record)
+                    {
+                        <dt>Patient record</dt>
+                        <dd>
+                            @switch (record)
+                            {
+                                case RecordLink.Linked: <a asp-controller="Patients" asp-action="Details" asp-route-id="@Model.Details.PatientId">Connected to @Model.Details.PatientNumber</a> break;
+                                case RecordLink.Requested: <a asp-controller="PatientLinks" asp-action="Index">Asked to be connected</a> break;
+                                default: <text>Not connected</text> break;
+                            }
+                        </dd>
+                    }
+                    @if (p.PhoneNumber is not null) { <dt>Phone</dt><dd>@p.PhoneNumber</dd> }
+                    @if (p.Specialization is not null) { <dt>Specialization</dt><dd>@p.Specialization</dd> }
+                    @if (p.LicenseNumber is not null) { <dt>License</dt><dd>@p.LicenseNumber</dd> }
+                </dl>
+                @if (a.Role == UserRoles.Doctor) { <a asp-controller="Doctors" asp-action="Details" asp-route-id="@a.Id">Open the doctor's page</a> }
+                @if (a.Role == UserRoles.Nurse) { <a asp-controller="Nurses" asp-action="Details" asp-route-id="@a.Id">Open the nurse's page</a> }
+            </div>
+        </section>
+    </div>
+    <div class="col-lg-6">
+        <section class="dash-card h-100" aria-labelledby="access">
+            <div class="dash-card-header"><h2 class="dash-card-title" id="access">Access</h2></div>
+            <div class="pf-body">
+                <form asp-action="ChangeEmail" asp-route-id="@a.Id" method="post" class="pf-field mb-4">
+                    <label for="email" class="pf-label">Email address</label>
+                    <div class="d-flex gap-2">
+                        <input id="email" name="email" type="email" class="pf-input" maxlength="256" value="@a.Email" required />
+                        <button type="submit" class="pf-back-btn">Save</button>
+                    </div>
+                    <span class="pf-hint">Links to choose a new password go here.</span>
+                </form>
+
+                @if (a.IsActive)
+                {
+                    <div class="pf-label">New password</div>
+                    <form asp-action="ResetPassword" asp-route-id="@a.Id" method="post" class="account-actions mb-4">
+                        @if (Model.Details.EmailReady) { <button type="submit" name="sendEmail" value="true" class="pf-back-btn">Email a link</button> }
+                        <button type="submit" name="sendEmail" value="false" class="pf-back-btn">Create a link to hand over</button>
+                    </form>
+                }
+
+                <div class="pf-label">Sessions</div>
+                <div class="account-actions">
+                    <form asp-action="EndSessions" asp-route-id="@a.Id" method="post">
+                        <button type="submit" class="pf-back-btn" data-confirm="Sign this account out everywhere? A doctor's calendar link stops working too.">Sign out everywhere</button>
+                    </form>
+                    @if (a.HasSecondFactor && !Model.IsMe)
+                    {
+                        <form asp-action="ResetSecondFactor" asp-route-id="@a.Id" method="post">
+                            <button type="submit" class="pf-back-btn" data-confirm="Remove the authenticator app? The password alone is then enough. Make sure who asked for this.">Remove authenticator app</button>
+                        </form>
+                    }
+                    <form asp-action="SetActive" asp-route-id="@a.Id" method="post">
+                        <input type="hidden" name="active" value="@(a.IsActive ? "false" : "true")" />
+                        @if (a.IsActive) { <button type="submit" class="btn btn-outline-danger btn-sm" data-confirm="Deactivate this account? The person is signed out at once and cannot sign in.">Deactivate</button> }
+                        else { <button type="submit" class="btn-primary-dash">Activate</button> }
+                    </form>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+<section class="dash-card mt-4" aria-labelledby="activity">
+    <div class="dash-card-header"><h2 class="dash-card-title" id="activity">Activity</h2></div>
+    @if (Model.Activity.Total == 0)
+    {
+        <div class="pf-body">Nothing recorded yet.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="patients-table">
+                <thead><tr><th>When</th><th>What</th><th>Record</th><th>By</th><th>Details</th></tr></thead>
+                <tbody>
+                    @foreach (var e in Model.Activity.Items)
+                    {
+                        <tr>
+                            <td class="text-nowrap">@Clock.ToLocal(e.PerformedAtUtc).ToString(Clock.DateTimeFormat)</td>
+                            <td>@ViewHelpers.Words(e.Action)</td>
+                            <td>@(e.EntityId == a.Id ? "This account" : ViewHelpers.Words(e.EntityType))</td>
+                            <td>@(e.PerformedByUsername ?? "—")</td>
+                            <td class="text-truncate cell-details" title="@e.Details">@(e.Details ?? "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_Pager" model="Model.Pager" />
+    }
+</section>

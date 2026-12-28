@@ -28,6 +28,16 @@ public sealed class User
     [SensitiveData]
     public string? CalendarFeedTokenHash { get; set; }
 
+    /// <summary>
+    /// Changes when every open session of the account must end: sign-in tokens carry the value they were made with.
+    /// Null until that happens for the first time.
+    /// </summary>
+    [SensitiveData]
+    public Guid? SessionStamp { get; set; }
+
+    /// <summary>When the owner showed that <see cref="Email"/> reaches them; null when that is not known.</summary>
+    public DateTime? EmailVerifiedAtUtc { get; set; }
+
     // Phase 3 — links a Patient-role user to their patient record
     public Guid? LinkedPatientId { get; set; }
     public Patient? LinkedPatient { get; set; }

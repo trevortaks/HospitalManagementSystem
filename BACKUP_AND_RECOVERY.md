@@ -55,7 +55,7 @@ bash /opt/hospitalms/backup/backup.sh install
 
 **5. Test that it can be restored** ([below](#testing-a-restore)). Until then you do not know that you have a backup.
 
-Also keep a copy of `/opt/hospitalms/.env` and `backup.env` somewhere safe. They are not in the backups. A new server
+Also keep a copy of `/opt/hospitalms/.env` (with `MFA_KEY`, if you set one) and `backup.env` somewhere safe. They are not in the backups. A new server
 can do without them, but then everyone has to sign in again and you have to write the settings again.
 
 ### Copies off the server

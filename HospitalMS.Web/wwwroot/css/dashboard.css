@@ -1194,3 +1194,14 @@ select.pf-input {
 .dose-list { list-style: none; padding-left: 0; margin: .5rem 0 0; display: grid; gap: .5rem; }
 .dose-list.pf-body { padding: 1.5rem; margin: 0; }
 .settings-logo { max-width: 200px; max-height: 100px; object-fit: contain; align-self: flex-start; }
+
+/* Accounts */
+a.sidebar-footer { color: inherit; text-decoration: none; }
+a.sidebar-footer:hover { background: var(--row-hover); }
+.qr-code { width: 200px; max-width: 100%; }
+.qr-code svg { display: block; width: 100%; height: auto; }
+.secret-text { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.recovery-codes { columns: 2 12rem; padding: 0; margin: 0; list-style: none; font-family: ui-monospace, monospace; line-height: 1.9; }
+.cell-details { max-width: 260px; }
+.account-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+@media print { .recovery-codes { break-inside: avoid; } }

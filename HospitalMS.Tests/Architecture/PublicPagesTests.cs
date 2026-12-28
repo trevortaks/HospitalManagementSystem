@@ -10,10 +10,14 @@ public sealed class PublicPagesTests
 {
     private static readonly string[] Public =
     [
+        "AuthController.Code", // only after the password was right
+        "AuthController.ForgotPassword", // always the same answer
         "AuthController.Login",
         "AuthController.Logout",
         "AuthController.Register", // the API allows it without an account only until the first Admin exists
+        "AuthController.ResetPassword", // the secret of a link is the key
         "AuthController.SignUp", // creates a Patient account that sees nothing until staff link it
+        "AuthController.VerifyEmail", // the secret of a link is the key
         "CalendarFeedController.Feed", // the secret in the address is the key
         "HomeController.Error",
         "HomeController.Index",

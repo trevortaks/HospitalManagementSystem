@@ -1,0 +1,87 @@
+@model HospitalMS.Business.Models.UpdateUserProfileRequest
+@{
+    ViewData["Title"] = "Edit profile";
+    ViewData["ActivePage"] = "Users";
+    var username = ViewData["Username"] as string;
+}
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb"><a asp-action="Index" class="pf-breadcrumb-link">Users</a></div>
+        <h1 class="page-header-title">Edit profile</h1>
+        <div class="page-header-subtitle">@username</div>
+    </div>
+</div>
+
+<form asp-action="Edit" asp-route-id="@ViewContext.RouteData.Values["id"]" method="post">
+    <input type="hidden" name="username" value="@username" />
+    <div class="dash-card">
+        <div class="pf-body">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small mb-4" role="alert"></div>
+            <div class="pf-grid-2 mb-4">
+                <div class="pf-field">
+                    <label asp-for="FirstName" class="pf-label">First name</label>
+                    <input asp-for="FirstName" class="pf-input" maxlength="100" />
+                    <span asp-validation-for="FirstName" class="pf-error"></span>
+                </div>
+                <div class="pf-field">
+                    <label asp-for="LastName" class="pf-label">Last name</label>
+                    <input asp-for="LastName" class="pf-input" maxlength="100" />
+                    <span asp-validation-for="LastName" class="pf-error"></span>
+                </div>
+            </div>
+            <div class="pf-grid-2 mb-4">
+                <div class="pf-field">
+                    <label asp-for="PhoneNumber" class="pf-label">Phone</label>
+                    <input asp-for="PhoneNumber" class="pf-input" maxlength="20" />
+                    <span asp-validation-for="PhoneNumber" class="pf-error"></span>
+                </div>
+                <div class="pf-field">
+                    <label asp-for="AddressLine1" class="pf-label">Address</label>
+                    <input asp-for="AddressLine1" class="pf-input" maxlength="200" />
+                    <span asp-validation-for="AddressLine1" class="pf-error"></span>
+                </div>
+            </div>
+            <div class="pf-grid-2 mb-4">
+                <div class="pf-field">
+                    <label asp-for="City" class="pf-label">City</label>
+                    <input asp-for="City" class="pf-input" maxlength="100" />
+                    <span asp-validation-for="City" class="pf-error"></span>
+                </div>
+                <div class="pf-field">
+                    <label asp-for="PostalCode" class="pf-label">Postal code</label>
+                    <input asp-for="PostalCode" class="pf-input" maxlength="20" />
+                    <span asp-validation-for="PostalCode" class="pf-error"></span>
+                </div>
+            </div>
+            <div class="pf-grid-2 mb-4">
+                <div class="pf-field">
+                    <label asp-for="Country" class="pf-label">Country</label>
+                    <input asp-for="Country" class="pf-input" maxlength="100" />
+                    <span asp-validation-for="Country" class="pf-error"></span>
+                </div>
+                <div class="pf-field">
+                    <label asp-for="Specialization" class="pf-label">Ward or specialization</label>
+                    <input asp-for="Specialization" class="pf-input" maxlength="200" />
+                    <span asp-validation-for="Specialization" class="pf-error"></span>
+                </div>
+            </div>
+            <div class="pf-grid-2 mb-4">
+                <div class="pf-field">
+                    <label asp-for="LicenseNumber" class="pf-label">License or registration number</label>
+                    <input asp-for="LicenseNumber" class="pf-input" maxlength="100" />
+                    <span asp-validation-for="LicenseNumber" class="pf-error"></span>
+                </div>
+            </div>
+            <div class="pf-field">
+                <label asp-for="Bio" class="pf-label">About</label>
+                <textarea asp-for="Bio" class="pf-input" rows="4" maxlength="1000"></textarea>
+                <span asp-validation-for="Bio" class="pf-error"></span>
+            </div>
+        </div>
+        <div class="pf-footer">
+            <a asp-action="Details" asp-route-id="@ViewContext.RouteData.Values["id"]" class="pf-btn-cancel">Cancel</a>
+            <button type="submit" class="btn-primary-dash">Save</button>
+        </div>
+    </div>
+</form>

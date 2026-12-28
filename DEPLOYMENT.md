@@ -56,7 +56,56 @@ Everything is in `/opt/hospitalms`.
 - The nginx site is `/etc/nginx/conf.d/hospitalms.conf`. It is rewritten on every deploy.
 - A release that does not become healthy is rolled back to the previous images. The database is not
   rolled back.
-- Users have to sign in again after each deploy, because sessions are kept in memory.
+- Users have to sign in again after each deploy, because sessions are kept in memory. `SESSION_STORE` changes that, see below.
+
+## Accounts and email
+
+The release that adds account management creates `AccountTokens`, `UserAuthenticators` and `WebSessions` and two empty columns in
+`Users` when the API starts. Existing accounts, passwords and open sessions stay valid. **None of the settings below is needed**:
+without them an Admin replaces forgotten passwords with a link to hand over (**Users**, the account, *Create a link to hand over*).
+
+Add settings to `/opt/hospitalms/.env`, then run **Actions → Deploy → Run workflow**. A wrong value stops the API at the start,
+with the name of the setting in its log, and the deploy goes back to the previous release.
+
+| Setting | Meaning |
+| --- | --- |
+| `EMAIL_PROVIDER` | `Smtp` switches email on. Empty: nothing is sent. |
+| `EMAIL_FROM`, `EMAIL_HOST`, `EMAIL_PORT` | Sender, mail server and port (587 without a setting). |
+| `EMAIL_SECURITY` | `StartTls` (the default) or `Tls`, usually with port 465. Unencrypted email is refused. |
+| `EMAIL_USERNAME`, `EMAIL_PASSWORD` | Sign-in at the mail server. |
+| `PASSWORD_RESET_MINUTES` | How long a link to choose a password works: 5 to 1440, 60 without a setting. |
+| `EMAIL_VERIFICATION` | `Invite` asks new accounts to confirm their address. `Required` also makes patients confirm before they can ask to be connected to a record. Nobody is kept from signing in. Start with `Invite`, see under **Users** that addresses get confirmed, then choose `Required`. |
+| `MFA_KEY` | Lets staff protect their account with an authenticator app, under **My account**. See below. |
+| `SESSION_STORE` | `Database` keeps people signed in when the web app restarts. See below. |
+
+### Authenticator app
+
+Make the key on the server and add it to `.env`. It encrypts what the apps are set up with:
+
+```bash
+echo "MFA_KEY=$(openssl rand -base64 32)" | sudo tee -a /opt/hospitalms/.env > /dev/null
+```
+
+Nothing changes for anybody until they set up the app themselves. Try it with one account first, and have two Admins.
+
+- **Keep the key with your copy of `.env`.** If it is lost or replaced, codes of the app are refused. Recovery codes still work.
+- Phone and recovery codes lost: another Admin opens the account under **Users** and removes the app.
+- The only Admin is locked out: remove it on the server. The password stays.
+
+```bash
+sudo docker exec hospitalms-api-1 dotnet HospitalMS.API.dll --reset-second-factor USERNAME
+```
+
+- **Rollback:** a release from before this one does not ask for codes, so the password alone is enough while it runs.
+
+### Sessions that survive a deploy
+
+`SESSION_STORE=Database` keeps sessions in the database, encrypted with keys in the Docker volume `web-keys`. Cookies stay as they
+are, sessions still end after an hour without use, and the API still refuses the sign-in of a deactivated account at once. A sign-in
+lasts at most an hour either way. Everybody signs in once more when you switch.
+
+**Rollback:** remove the setting and deploy; everybody signs in again. An earlier release ignores the table and the volume.
+If you suspect that somebody copied the volume, delete its content and restart the web app: all stored sessions become useless.
 
 ## Changing the database
 

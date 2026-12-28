@@ -27,4 +27,5 @@ public record AuditEntryFilter(
     Guid? PerformedByUserId = null,
     DateTime? From = null,
     DateTime? To = null,
-    string? User = null);
+    string? User = null,
+    Guid? AccountId = null);

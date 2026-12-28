@@ -1,3 +1,4 @@
+using HospitalMS.Business.Email;
 using HospitalMS.Business.Repositories;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Audit;
@@ -9,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace HospitalMS.Business;
@@ -57,6 +59,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMedicationRoundService, MedicationRoundService>();
         services.AddScoped<IVisitChargeService, VisitChargeService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddSingleton(sp => EmailOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<IHostEnvironment>()));
+        services.AddSingleton(sp => AccountOptions.FromConfiguration(
+            sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<IHostEnvironment>(), sp.GetRequiredService<EmailOptions>()));
+        services.AddSingleton<IEmailSender, EmailSender>();
+        services.AddSingleton<AccountMailQueue>();
+        services.AddScoped<IAccountRecoveryService, AccountRecoveryService>();
+        services.AddScoped<ISecondFactorService, SecondFactorService>();
+        services.AddScoped<IAccountAdminService, AccountAdminService>();
         services.AddSingleton(sp => SchedulingOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>()));
         services.AddScoped<IAvailabilityService, AvailabilityService>();
         services.AddScoped<IDoctorScheduleService, DoctorScheduleService>();

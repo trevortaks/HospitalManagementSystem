@@ -27,6 +27,10 @@
             {
                 <div class="alert alert-danger py-2 small" role="alert">@error</div>
             }
+            @if (TempData["Done"] is string done)
+            {
+                <div class="alert alert-success py-2 small" role="status">@done</div>
+            }
             <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
 
             <form asp-action="Login" method="post" novalidate>
@@ -60,7 +64,7 @@
                 </button>
             </form>
 
-            <div class="auth-note">New patient? <a asp-action="SignUp">Create an account</a><br />Staff accounts come from your administrator.</div>
+            <div class="auth-note"><a asp-action="ForgotPassword">Forgot your password?</a><br />New patient? <a asp-action="SignUp">Create an account</a><br />Staff accounts come from your administrator.</div>
         </div>
     </div>
 </section>

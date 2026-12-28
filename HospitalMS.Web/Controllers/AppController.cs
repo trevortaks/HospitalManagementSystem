@@ -19,6 +19,16 @@ public abstract class AppController(IHttpClientFactory httpClientFactory) : Cont
         return client;
     }
 
+    /// <summary>Signs the browser in, or replaces its sign-in by a new one of the same person.</summary>
+    protected void StartSession(AuthResponse auth)
+    {
+        HttpContext.Session.Clear(); // nothing of a previous user may remain
+        HttpContext.Session.SetString("jwt_token", auth.Token);
+        HttpContext.Session.SetString("username", auth.Username);
+        HttpContext.Session.SetString("role", auth.Role);
+        HttpContext.Session.SetString("userId", auth.UserId.ToString());
+    }
+
     /// <summary>Reads part of a page the user's role may not be allowed to see: null when the API refuses it.</summary>
     protected static async Task<T?> GetIfAllowedAsync<T>(HttpClient client, string url, CancellationToken cancellationToken = default)
     {

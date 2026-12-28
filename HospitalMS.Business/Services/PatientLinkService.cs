@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HospitalMS.Business.Services;
 
-public sealed class PatientLinkService(HospitalDbContext dbContext) : IPatientLinkService
+public sealed class PatientLinkService(HospitalDbContext dbContext, AccountOptions? accounts = null) : IPatientLinkService
 {
     private const int MaxNameLength = 100;
     private const int MaxPhoneLength = 20;
@@ -34,6 +34,8 @@ public sealed class PatientLinkService(HospitalDbContext dbContext) : IPatientLi
             ?? throw new InvalidOperationException("Only patient accounts can be linked to a patient record.");
         if (user.LinkedPatientId is not null)
             throw new InvalidOperationException("Your account is already linked to your patient record.");
+        if (accounts?.Verification == EmailVerification.Required && user.EmailVerifiedAtUtc is null)
+            throw new InvalidOperationException("Confirm your email address first: open the link we sent you, or ask for a new one under My account.");
         if (await dbContext.PatientLinkRequests.AnyAsync(
                 r => r.UserId == userId && r.Status == PatientLinkStatus.Pending, cancellationToken))
             throw new InvalidOperationException("Your request is already waiting for the hospital to check it.");
