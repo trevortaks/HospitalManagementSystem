@@ -20,6 +20,10 @@
         <div class="page-header-subtitle">@Model.PatientName &bull; @Model.PatientMrn</div>
     </div>
     <div class="d-flex gap-2">
+        @if (Model.AppointmentId is not null && canEditDiagnoses)
+        {
+            <a asp-controller="AppointmentOrders" asp-action="Index" asp-route-id="@Model.AppointmentId" class="pf-back-btn">Notes &amp; Orders</a>
+        }
         @if (!Model.IsClosed)
         {
             <a asp-action="Edit" asp-route-id="@Model.Id" class="pf-back-btn">Edit</a>

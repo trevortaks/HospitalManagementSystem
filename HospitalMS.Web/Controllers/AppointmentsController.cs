@@ -128,6 +128,9 @@ public sealed class AppointmentsController(IHttpClientFactory f) : AppController
         var response = await client.PatchAsJsonAsync($"/api/appointments/{id}/status",
             new PatchAppointmentStatusRequest(status), cancellationToken);
 
+        if (response.IsSuccessStatusCode && status == "InProgress")
+            return RedirectToAction("Index", "AppointmentOrders", new { id });
+
         if (response.IsSuccessStatusCode)
             TempData["SuccessMessage"] = $"Appointment marked {StatusLabel(status)}.";
         else
