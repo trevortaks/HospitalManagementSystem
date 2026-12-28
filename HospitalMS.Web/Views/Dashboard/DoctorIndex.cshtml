@@ -14,18 +14,6 @@
         "InProgress" => "bg-primary",
         _            => "bg-secondary"
     };
-
-    string VitalsIndicator(HospitalMS.Business.Models.AppointmentVitalsResponse? v)
-    {
-        if (v is null) return "<span class=\"badge bg-warning text-dark\">No vitals</span>";
-        var parts = new List<string>();
-        if (v.BloodPressureSystolic.HasValue) parts.Add($"{v.BloodPressureSystolic}/{v.BloodPressureDiastolic}");
-        if (v.TemperatureCelsius.HasValue) parts.Add($"{v.TemperatureCelsius:0.0}°C");
-        if (v.HeartRateBpm.HasValue) parts.Add($"{v.HeartRateBpm} bpm");
-        return parts.Any()
-            ? $"<span class=\"badge bg-success bg-opacity-15 text-success\">{string.Join(" · ", parts)}</span>"
-            : "<span class=\"badge bg-success\">Recorded</span>";
-    }
 }
 
 @{
@@ -148,7 +136,16 @@
                                         <div class="text-muted" style="font-size:.78rem">@a.PatientMrn</div>
                                     </td>
                                     <td class="text-muted small">@a.Type</td>
-                                    <td>@Html.Raw(VitalsIndicator(a.PreConsultVitals))</td>
+                                    <td>
+                                        @if (a.PreConsultVitals is null)
+                                        {
+                                            <span class="badge bg-warning text-dark">No vitals</span>
+                                        }
+                                        else
+                                        {
+                                            <partial name="_VitalsBadges" model="a" />
+                                        }
+                                    </td>
                                     <td><span class="badge @ApptStatusColor(a.Status)" style="font-size:.72rem">@a.Status</span></td>
                                 </tr>
                             }

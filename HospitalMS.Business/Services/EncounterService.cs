@@ -196,7 +196,8 @@ public sealed class EncounterService(HospitalDbContext dbContext) : IEncounterSe
         e.CreatedAtUtc,
         e.UpdatedAtUtc,
         e.Diagnoses.OrderBy(d => d.CreatedAtUtc).Select(ToDiagnosisResponse).ToArray(),
-        e.VitalSigns.OrderByDescending(v => v.RecordedAtUtc).Select(ToVitalsResponse).ToArray());
+        e.VitalSigns.OrderByDescending(v => v.RecordedAtUtc).Select(ToVitalsResponse).ToArray(),
+        e.Patient.DateOfBirth);
 
     private static DiagnosisResponse ToDiagnosisResponse(Diagnosis d) => new(
         d.Id,

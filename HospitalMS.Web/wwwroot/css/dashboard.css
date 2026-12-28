@@ -1006,6 +1006,15 @@ select.pf-input {
 .btn-primary-dash.btn-confirm { background: var(--success); }
 .btn-primary-dash.btn-confirm:hover { background: #125539; }
 
+/* Vital signs: neutral when normal, red when outside the normal range (see VitalRanges.cs). */
+.vital-badge { background: var(--tint-grey); color: var(--text-primary); font-size: 0.75rem; }
+.vital-value { font-weight: 600; color: var(--text-primary); }
+.vital-abnormal { color: var(--danger); font-weight: 700; }
+.vital-badge.vital-abnormal { background: var(--tint-red); box-shadow: inset 0 0 0 1px var(--danger); }
+.form-control.vital-abnormal,
+.form-control.vital-abnormal:focus { border-color: var(--danger); background: var(--tint-red); color: var(--danger); }
+.vital-hint { margin-top: 0.25rem; font-size: 0.8rem; font-weight: 600; color: var(--danger); }
+
 /* ─── Print ────────────────────────────────────────────────────────────────── */
 @media print {
     /* Release the full-height, scrolling shell so every page of a long record prints. */
