@@ -11,6 +11,7 @@ public sealed class EncounterService(HospitalDbContext dbContext) : IEncounterSe
         Guid? patientId = null,
         bool? isClosed = null,
         Guid? attendingDoctorId = null,
+        Guid? appointmentId = null,
         CancellationToken cancellationToken = default)
     {
         var query = dbContext.ClinicalEncounters
@@ -27,12 +28,36 @@ public sealed class EncounterService(HospitalDbContext dbContext) : IEncounterSe
             query = query.Where(e => e.IsClosed == isClosed.Value);
         if (attendingDoctorId.HasValue)
             query = query.Where(e => e.AttendingDoctorId == attendingDoctorId.Value);
+        if (appointmentId.HasValue)
+            query = query.Where(e => e.AppointmentId == appointmentId.Value);
 
         var encounters = await query
             .OrderByDescending(e => e.StartedAtUtc)
             .ToListAsync(cancellationToken);
 
         return encounters.Select(ToResponse).ToArray();
+    }
+
+    public async Task<IReadOnlyList<EncounterChoice>> GetChoicesAsync(Guid patientId, CancellationToken cancellationToken = default)
+    {
+        var encounters = await dbContext.ClinicalEncounters
+            .AsNoTracking()
+            .Where(e => e.PatientId == patientId)
+            .OrderBy(e => e.IsClosed).ThenByDescending(e => e.StartedAtUtc)
+            .Select(e => new
+            {
+                e.Id, e.StartedAtUtc, e.EncounterType, e.IsClosed,
+                e.AttendingDoctor.FirstName, e.AttendingDoctor.LastName, e.AttendingDoctor.Username
+            })
+            .ToListAsync(cancellationToken);
+
+        return encounters
+            .Select(e =>
+            {
+                var fullName = $"{e.FirstName} {e.LastName}".Trim();
+                return new EncounterChoice(e.Id, e.StartedAtUtc, e.EncounterType, fullName.Length > 0 ? fullName : e.Username, e.IsClosed);
+            })
+            .ToArray();
     }
 
     public async Task<EncounterResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -70,6 +95,26 @@ public sealed class EncounterService(HospitalDbContext dbContext) : IEncounterSe
             ?? throw new InvalidOperationException("Encounter was not found after creation.");
     }
 
+    public async Task<EncounterResponse> OpenForAppointmentAsync(Guid appointmentId, CancellationToken cancellationToken = default)
+    {
+        var appointment = await dbContext.Appointments.AsNoTracking()
+            .FirstOrDefaultAsync(a => a.Id == appointmentId, cancellationToken)
+            ?? throw new KeyNotFoundException($"Appointment '{appointmentId}' was not found.");
+
+        if (appointment.Status is AppointmentStatus.Cancelled or AppointmentStatus.NoShow)
+            throw new InvalidOperationException("This appointment was cancelled or missed, so nothing can be ordered for it.");
+
+        var open = await GetAllAsync(isClosed: false, appointmentId: appointmentId, cancellationToken: cancellationToken);
+        return open.Count > 0
+            ? open[0]
+            : await CreateAsync(new CreateEncounterRequest(
+                appointment.PatientId,
+                appointment.DoctorUserId,
+                EncounterType.Outpatient,
+                appointment.Id,
+                ChiefComplaint: appointment.Reason), cancellationToken);
+    }
+
     public async Task<EncounterResponse> UpdateAsync(Guid id, UpdateEncounterRequest request, CancellationToken cancellationToken = default)
     {
         var encounter = await dbContext.ClinicalEncounters.FindAsync([id], cancellationToken)
@@ -104,6 +149,15 @@ public sealed class EncounterService(HospitalDbContext dbContext) : IEncounterSe
         encounter.IsClosed = true;
         encounter.EndedAtUtc = DateTime.UtcNow;
         encounter.UpdatedAtUtc = DateTime.UtcNow;
+
+        // The visit is over once its encounter is closed. A cancelled or missed appointment stays as it is.
+        if (encounter.AppointmentId is { } appointmentId
+            && await dbContext.Appointments.FindAsync([appointmentId], cancellationToken) is { } appointment
+            && appointment.Status is AppointmentStatus.Scheduled or AppointmentStatus.Confirmed or AppointmentStatus.InProgress)
+        {
+            appointment.Status = AppointmentStatus.Completed;
+            appointment.UpdatedAtUtc = DateTime.UtcNow;
+        }
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -196,7 +250,8 @@ public sealed class EncounterService(HospitalDbContext dbContext) : IEncounterSe
         e.CreatedAtUtc,
         e.UpdatedAtUtc,
         e.Diagnoses.OrderBy(d => d.CreatedAtUtc).Select(ToDiagnosisResponse).ToArray(),
-        e.VitalSigns.OrderByDescending(v => v.RecordedAtUtc).Select(ToVitalsResponse).ToArray());
+        e.VitalSigns.OrderByDescending(v => v.RecordedAtUtc).Select(ToVitalsResponse).ToArray(),
+        e.Patient.DateOfBirth);
 
     private static DiagnosisResponse ToDiagnosisResponse(Diagnosis d) => new(
         d.Id,

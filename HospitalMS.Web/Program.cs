@@ -2,15 +2,26 @@ using System;
 using System.Linq;
 using HospitalMS.Business;
 using HospitalMS.Common.Extensions;
+using HospitalMS.Common.RateLimiting;
 using HospitalMS.Data.Extensions;
 using HospitalMS.ServiceDefaults.Extensions;
+using HospitalMS.Web.Controllers;
 using HospitalMS.Web.Filters;
+using HospitalMS.Web.Infrastructure;
+using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 
-builder.Services.AddControllersWithViews(options => options.Filters.Add<ApiErrorFilter>());
+builder.Services.AddControllersWithViews(options =>
+{
+    options.Filters.Add<ApiErrorFilter>();
+    // The browser sends the session cookie by itself, so every form post must also carry a token
+    // that only our own pages contain.
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    options.Filters.Add<ExpiredFormFilter>();
+});
 builder.Services.AddHospitalDataAccess(builder.Configuration);
 builder.Services.AddHospitalSecurity(builder.Configuration);
 builder.Services.AddHospitalBusinessServices();
@@ -20,12 +31,19 @@ builder.Services.AddSession(options =>
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
 });
-builder.Services.AddHttpClient("HospitalAPI", client =>
-{
+void UseApiAddress(HttpClient client) =>
     client.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"] ?? "http://localhost:5002");
-});
+builder.Services.AddHttpClient("HospitalAPI", UseApiAddress);
+// Log lines include the address of the page being served, which for a calendar feed is a secret.
+builder.Services.AddHttpClient(CalendarFeedController.FeedClient, UseApiAddress).RemoveAllLoggers();
+
+builder.Services.AddSingleton(_ => new SignInRateLimiter(
+    builder.Configuration.GetValue(SignInRateLimiter.PerAddressSetting, SignInRateLimiter.DefaultPerAddress)));
 
 var app = builder.Build();
+
+// First, so that everything after it sees the real client address and scheme.
+app.UseTrustedProxyHeaders();
 
 if (!app.Environment.IsDevelopment())
 {

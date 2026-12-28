@@ -1,7 +1,9 @@
+using System.Security.Claims;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
+using HospitalMS.Data.Persistence.Entities;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.API.Controllers;
@@ -9,7 +11,7 @@ namespace HospitalMS.API.Controllers;
 [ApiController]
 [Route("api/appointments")]
 [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.Receptionist)]
-public sealed class AppointmentsController(IAppointmentService appointmentService) : ControllerBase
+public sealed class AppointmentsController(IAppointmentService appointmentService, IEncounterService encounterService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAll(
@@ -18,7 +20,7 @@ public sealed class AppointmentsController(IAppointmentService appointmentServic
         [FromQuery] string? status,
         CancellationToken cancellationToken)
     {
-        var appointments = await appointmentService.GetAllAsync(patientId, doctorUserId, status, cancellationToken);
+        var appointments = await appointmentService.GetAllAsync(patientId, doctorUserId, status, cancellationToken: cancellationToken);
         return Ok(appointments);
     }
 
@@ -74,6 +76,12 @@ public sealed class AppointmentsController(IAppointmentService appointmentServic
         try
         {
             var appointment = await appointmentService.PatchStatusAsync(id, request, cancellationToken);
+
+            // Starting the consultation opens its encounter, so the doctor can write notes and order at once.
+            if (request.Status == AppointmentStatus.InProgress
+                && (await encounterService.GetAllAsync(appointmentId: id, cancellationToken: cancellationToken)).Count == 0)
+                await encounterService.OpenForAppointmentAsync(id, cancellationToken);
+
             return Ok(appointment);
         }
         catch (KeyNotFoundException)
@@ -116,7 +124,7 @@ public sealed class AppointmentsController(IAppointmentService appointmentServic
     [RoleBasedAuth(UserRoles.Admin, UserRoles.Nurse, UserRoles.Doctor)]
     public async Task<IActionResult> RecordVitals(Guid id, [FromBody] RecordAppointmentVitalsRequest request, CancellationToken cancellationToken)
     {
-        var userId = User.FindFirst("sub")?.Value;
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         if (!Guid.TryParse(userId, out var recordedByUserId))
             return Unauthorized();
 

@@ -116,38 +116,7 @@
                                 @if (hasVitals)
                                 {
                                     var v = a.PreConsultVitals!;
-                                    <div class="d-flex flex-wrap gap-1">
-                                        @if (v.BloodPressureSystolic.HasValue)
-                                        {
-                                            <span class="badge bg-danger bg-opacity-15 text-danger" style="font-size:.7rem">
-                                                BP @v.BloodPressureSystolic/@v.BloodPressureDiastolic
-                                            </span>
-                                        }
-                                        @if (v.TemperatureCelsius.HasValue)
-                                        {
-                                            <span class="badge bg-warning text-dark bg-opacity-20" style="font-size:.7rem">
-                                                @v.TemperatureCelsius.Value.ToString("0.0")°C
-                                            </span>
-                                        }
-                                        @if (v.WeightKg.HasValue)
-                                        {
-                                            <span class="badge bg-info bg-opacity-15 text-info" style="font-size:.7rem">
-                                                @v.WeightKg.Value.ToString("0.0") kg
-                                            </span>
-                                        }
-                                        @if (v.HeartRateBpm.HasValue)
-                                        {
-                                            <span class="badge bg-primary bg-opacity-15 text-primary" style="font-size:.7rem">
-                                                @v.HeartRateBpm bpm
-                                            </span>
-                                        }
-                                        @if (v.OxygenSaturationPct.HasValue)
-                                        {
-                                            <span class="badge bg-success bg-opacity-15 text-success" style="font-size:.7rem">
-                                                SpO₂ @v.OxygenSaturationPct.Value.ToString("0")%
-                                            </span>
-                                        }
-                                    </div>
+                                    <partial name="_VitalsBadges" model="a" />
                                     <div class="text-muted mt-1" style="font-size:.72rem">
                                         by @v.RecordedByName at @v.RecordedAtUtc.ToString("HH:mm")
                                     </div>
@@ -164,6 +133,7 @@
                                         data-bs-target="#vitalsModal"
                                         data-appt-id="@a.Id"
                                         data-patient-name="@a.PatientName"
+                                        data-vital-ranges="@VitalRanges.For(a.PatientDateOfBirth, DateTime.UtcNow).ToJson()"
                                         data-return-url="/dashboard"
                                         data-existing-height="@a.PreConsultVitals?.HeightCm"
                                         data-existing-weight="@a.PreConsultVitals?.WeightKg"

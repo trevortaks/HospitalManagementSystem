@@ -5,9 +5,6 @@
 
     var meds    = ViewBag.Medications as IReadOnlyList<HospitalMS.Business.Models.MedicationResponse> ?? [];
     var doctors = ViewBag.Doctors     as IReadOnlyList<HospitalMS.Business.Models.StaffMember>       ?? [];
-    var preEncounterId = ViewBag.PreselectedEncounterId as Guid?;
-    var prePatientId   = ViewBag.PreselectedPatientId   as Guid?;
-    var patients = ViewBag.Patients as IReadOnlyList<HospitalMS.Business.Models.PatientResponse> ?? [];
 }
 
 <div class="page-header">
@@ -51,22 +48,8 @@
 
                     <div class="pf-grid-2 mb-4">
                         <div class="pf-field">
-                            <label asp-for="PatientId" class="pf-label">Patient <span class="pf-required">*</span></label>
-                            <select asp-for="PatientId" class="pf-input">
-                                <option value="">— Select patient —</option>
-                                @foreach (var p in patients)
-                                {
-                                    if (prePatientId == p.Id)
-                                    {
-                                        <option value="@p.Id" selected>@p.FirstName @p.LastName (@p.MedicalRecordNumber)</option>
-                                    }
-                                    else
-                                    {
-                                        <option value="@p.Id">@p.FirstName @p.LastName (@p.MedicalRecordNumber)</option>
-                                    }
-                                }
-                            </select>
-                            <span asp-validation-for="PatientId" class="pf-error"></span>
+                            <label for="PatientSearch" class="pf-label">Patient <span class="pf-required">*</span></label>
+                            <partial name="_PatientPicker" model="@((PatientPicker)ViewBag.PatientPicker)" />
                         </div>
                         <div class="pf-field">
                             <label asp-for="PrescribedByUserId" class="pf-label">Prescribing Doctor <span class="pf-required">*</span></label>
@@ -83,10 +66,10 @@
 
                     <div class="pf-grid-2 mb-4">
                         <div class="pf-field">
-                            <label asp-for="EncounterId" class="pf-label">Encounter ID <span class="pf-required">*</span></label>
-                            <input asp-for="EncounterId" class="pf-input" placeholder="Encounter UUID"
-                                   value="@(preEncounterId?.ToString() ?? "")" />
-                            <span asp-validation-for="EncounterId" class="pf-error"></span>
+                            <label for="EncounterId" class="pf-label">Encounter <span class="pf-required">*</span></label>
+                            <select id="EncounterId" name="EncounterId" class="pf-input" data-options-url="/pick-lists/encounters" data-depends-on="PatientId"
+                                    data-selected="@Model.EncounterId" data-empty="No encounters found for this patient." data-required="Choose an encounter."></select>
+                            <span class="pf-error" role="alert"></span>
                             <span class="pf-hint">The encounter this prescription belongs to.</span>
                         </div>
                         <div class="pf-field">
@@ -167,5 +150,6 @@
 
 @section Scripts {
     @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
+    <script src="~/js/search-pick.js" asp-append-version="true"></script>
     <script src="~/js/pages/prescription-create.js" asp-append-version="true"></script>
 }

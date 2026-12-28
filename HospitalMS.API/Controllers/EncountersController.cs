@@ -17,9 +17,10 @@ public sealed class EncountersController(IEncounterService encounterService) : C
         [FromQuery] Guid? patientId,
         [FromQuery] bool? isClosed,
         [FromQuery] Guid? attendingDoctorId,
+        [FromQuery] Guid? appointmentId,
         CancellationToken cancellationToken)
     {
-        var encounters = await encounterService.GetAllAsync(patientId, isClosed, attendingDoctorId, cancellationToken);
+        var encounters = await encounterService.GetAllAsync(patientId, isClosed, attendingDoctorId, appointmentId, cancellationToken);
         return Ok(encounters);
     }
 
@@ -36,6 +37,15 @@ public sealed class EncountersController(IEncounterService encounterService) : C
     {
         var encounter = await encounterService.CreateAsync(request, cancellationToken);
         return CreatedAtAction(nameof(GetById), new { id = encounter.Id }, encounter);
+    }
+
+    [HttpPost("for-appointment/{appointmentId:guid}")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
+    public async Task<IActionResult> OpenForAppointment(Guid appointmentId, CancellationToken cancellationToken)
+    {
+        try { return Ok(await encounterService.OpenForAppointmentAsync(appointmentId, cancellationToken)); }
+        catch (KeyNotFoundException) { return NotFound(); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
     }
 
     [HttpPut("{id:guid}")]

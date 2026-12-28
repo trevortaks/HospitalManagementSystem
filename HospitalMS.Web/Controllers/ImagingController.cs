@@ -39,8 +39,7 @@ public sealed class ImagingController(IHttpClientFactory f) : AppController(f)
         var client = Api();
         var users = await GetStaffAsync(client, cancellationToken);
         ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
-        ViewBag.PreselectedEncounterId = encounterId;
-        ViewBag.PreselectedPatientId = patientId;
+        ViewBag.PatientPicker = await GetPatientPickerAsync(client, patientId, cancellationToken);
 
         return View(new CreateImagingRequestRequest(
             encounterId ?? Guid.Empty,
@@ -58,6 +57,7 @@ public sealed class ImagingController(IHttpClientFactory f) : AppController(f)
         if (!response.IsSuccessStatusCode)
         {
             ModelState.AddModelError(string.Empty, "Failed to create imaging request.");
+            ViewBag.PatientPicker = await GetPatientPickerAsync(client, request.PatientId, cancellationToken);
             var users = await GetStaffAsync(client, cancellationToken);
             ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
             return View(request);

@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using HospitalMS.API.Infrastructure;
 using HospitalMS.Business;
 using HospitalMS.Common.Extensions;
+using HospitalMS.Common.RateLimiting;
 using HospitalMS.Data.Extensions;
 using HospitalMS.ServiceDefaults.Extensions;
 using Microsoft.AspNetCore.RateLimiting;
@@ -12,14 +13,19 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 
-builder.Services.AddControllers();
+builder.Services.AddControllers(options => options.Filters.Add<ConcurrentUpdateFilter>());
 builder.Services.AddHospitalDataAccess(builder.Configuration);
 builder.Services.AddHospitalSecurity(builder.Configuration);
 builder.Services.AddHospitalBusinessServices();
 
+// The API only ever sees the web app's address, so sign-ins are limited per username here and
+// per client address in HospitalMS.Web.
+builder.Services.AddSingleton(_ => new SignInRateLimiter(
+    builder.Configuration.GetValue(SignInRateLimiter.PerUsernameSetting, SignInRateLimiter.DefaultPerUsername)));
+
 builder.Services.AddRateLimiter(opts =>
 {
-    opts.AddFixedWindowLimiter("auth", limiter =>
+    opts.AddFixedWindowLimiter("register", limiter =>
     {
         limiter.PermitLimit = 10;
         limiter.Window = TimeSpan.FromMinutes(1);

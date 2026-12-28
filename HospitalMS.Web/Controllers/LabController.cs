@@ -83,8 +83,7 @@ public sealed class LabController(IHttpClientFactory f) : AppController(f)
 
         ViewBag.Panels = panels;
         ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
-        ViewBag.PreselectedEncounterId = encounterId;
-        ViewBag.PreselectedPatientId = patientId;
+        ViewBag.PatientPicker = await GetPatientPickerAsync(client, patientId, cancellationToken);
 
         return View(new CreateLabOrderRequest(
             encounterId ?? Guid.Empty,
@@ -104,6 +103,7 @@ public sealed class LabController(IHttpClientFactory f) : AppController(f)
             var panels = await client.GetFromJsonAsync<IReadOnlyList<LabOrderPanelResponse>>("/api/lab-panels?activeOnly=true", cancellationToken) ?? [];
             var users  = await GetStaffAsync(client, cancellationToken);
             ViewBag.Panels  = panels;
+            ViewBag.PatientPicker = await GetPatientPickerAsync(client, request.PatientId, cancellationToken);
             ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
             return View(request);
         }

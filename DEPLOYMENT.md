@@ -37,6 +37,8 @@ That page works without signing in only until the first Admin exists. After that
 other account from **Add account** in the menu.
 
 From then on anyone can open the home page and the sign-in page; everything else needs an account.
+Doctors' calendar feeds (`/calendar-feeds/<secret>.ics`) never ask for a password, because Outlook and
+Google cannot answer one; the secret in the address protects them.
 The database and the API are not reachable from the internet, with or without the prompt.
 
 ## On the server

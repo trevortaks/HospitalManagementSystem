@@ -1,4 +1,5 @@
 @model IReadOnlyList<HospitalMS.Business.Models.AppointmentResponse>
+@using HospitalMS.Business
 @using HospitalMS.Data.Persistence.Entities
 @{
     ViewData["Title"] = "Appointments";
@@ -23,11 +24,11 @@
     // Status transitions offered from each state: (target, label).
     (string Target, string Label)[] NextStatuses(string current) => current switch
     {
-        AppointmentStatus.Scheduled  => [(AppointmentStatus.Confirmed, "Confirm"), (AppointmentStatus.InProgress, "Mark In Progress"),
+        AppointmentStatus.Scheduled  => [(AppointmentStatus.InProgress, "Start Consultation"), (AppointmentStatus.Confirmed, "Confirm"),
                                          (AppointmentStatus.Completed, "Mark Completed"), (AppointmentStatus.NoShow, "Mark No-Show")],
-        AppointmentStatus.Confirmed  => [(AppointmentStatus.InProgress, "Mark In Progress"), (AppointmentStatus.Completed, "Mark Completed"),
+        AppointmentStatus.Confirmed  => [(AppointmentStatus.InProgress, "Start Consultation"), (AppointmentStatus.Completed, "Mark Completed"),
                                          (AppointmentStatus.NoShow, "Mark No-Show")],
-        AppointmentStatus.InProgress => [(AppointmentStatus.Completed, "Mark Completed")],
+        AppointmentStatus.InProgress => [(AppointmentStatus.InProgress, "Open Consultation"), (AppointmentStatus.Completed, "Mark Completed")],
         AppointmentStatus.NoShow     => [(AppointmentStatus.Scheduled, "Revert to Scheduled")],
         _                            => []
     };
@@ -39,12 +40,15 @@
         <h1 class="page-header-title">Appointments</h1>
         <div class="page-header-subtitle">Total: <strong>@Model.Count</strong></div>
     </div>
-    <a asp-roles="Admin,Doctor,Receptionist" asp-action="Create" class="btn-primary-dash">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-        </svg>
-        New Appointment
-    </a>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-roles="Doctor" asp-controller="CalendarFeed" asp-action="Index" class="pf-back-btn">Calendar sync</a>
+        <a asp-roles="Admin,Doctor,Receptionist" asp-action="Create" class="btn-primary-dash">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            New Appointment
+        </a>
+    </div>
 </div>
 
 <!-- Toolbar -->
@@ -139,32 +143,14 @@
                             </td>
                             <td>
                                 <div class="pt-fullname">@a.ScheduledAtUtc.ToString("MMM d, yyyy")</div>
-                                <div class="pt-mrn-sub">@a.ScheduledAtUtc.ToString("h:mm tt") UTC</div>
+                                <div class="pt-mrn-sub">@a.ScheduledAtUtc.ToString("h:mm tt") – @a.EndsAtUtc.ToString("h:mm tt") UTC</div>
                             </td>
                             <td>@a.DurationMinutes min</td>
                             <td><span class="pt-mrn-badge">@a.Type</span></td>
                             <td>
                                 @if (a.PreConsultVitals is not null)
                                 {
-                                    var v = a.PreConsultVitals;
-                                    <div class="d-flex flex-wrap gap-1">
-                                        @if (v.BloodPressureSystolic.HasValue)
-                                        {
-                                            <span class="badge bg-danger bg-opacity-15 text-danger" style="font-size:.68rem">@v.BloodPressureSystolic/@v.BloodPressureDiastolic</span>
-                                        }
-                                        @if (v.TemperatureCelsius.HasValue)
-                                        {
-                                            <span class="badge bg-warning text-dark bg-opacity-20" style="font-size:.68rem">@v.TemperatureCelsius.Value.ToString("0.0")°C</span>
-                                        }
-                                        @if (v.HeartRateBpm.HasValue)
-                                        {
-                                            <span class="badge bg-primary bg-opacity-15 text-primary" style="font-size:.68rem">@v.HeartRateBpm bpm</span>
-                                        }
-                                        @if (v.WeightKg.HasValue)
-                                        {
-                                            <span class="badge bg-info bg-opacity-15 text-info" style="font-size:.68rem">@v.WeightKg.Value.ToString("0.0") kg</span>
-                                        }
-                                    </div>
+                                    <partial name="_VitalsBadges" model="a" />
                                 }
                                 else
                                 {
@@ -194,6 +180,7 @@
                                                     data-bs-toggle="modal" data-bs-target="#vitalsModal"
                                                     data-appt-id="@a.Id"
                                                     data-patient-name="@a.PatientName"
+                                                    data-vital-ranges="@VitalRanges.For(a.PatientDateOfBirth, DateTime.UtcNow).ToJson()"
                                                     data-return-url="/appointments"
                                                     data-existing-height="@a.PreConsultVitals?.HeightCm"
                                                     data-existing-weight="@a.PreConsultVitals?.WeightKg"
@@ -210,6 +197,19 @@
                                                 @(a.PreConsultVitals is not null ? "Update Vitals" : "Record Vitals")
                                             </button>
                                         </li>
+                                        @if (a.Status == AppointmentStatus.Completed)
+                                        {
+                                            <li asp-roles="Admin,Doctor">
+                                                <a class="dropdown-item pt-dropdown-item"
+                                                   asp-controller="AppointmentOrders" asp-action="Index" asp-route-id="@a.Id">
+                                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+                                                        <line x1="12" y1="12" x2="12" y2="18"/><line x1="9" y1="15" x2="15" y2="15"/>
+                                                    </svg>
+                                                    Labs, Imaging &amp; Prescriptions
+                                                </a>
+                                            </li>
+                                        }
                                         <li asp-roles="Admin,Doctor,Nurse">
                                             <a class="dropdown-item pt-dropdown-item"
                                                asp-controller="Encounters" asp-action="Create"
@@ -220,6 +220,14 @@
                                                 Open Encounter
                                             </a>
                                         </li>
+                                        @if (a.Status is AppointmentStatus.Scheduled or AppointmentStatus.Confirmed)
+                                        {
+                                            <li><hr class="dropdown-divider my-1"></li>
+                                            <li><h6 class="dropdown-header">Add to calendar</h6></li>
+                                            <li><a class="dropdown-item pt-dropdown-item" href="@AppointmentCalendar.GoogleUrl(a)" target="_blank" rel="noopener noreferrer">Google Calendar</a></li>
+                                            <li><a class="dropdown-item pt-dropdown-item" href="@AppointmentCalendar.OutlookUrl(a)" target="_blank" rel="noopener noreferrer">Outlook</a></li>
+                                            <li><a class="dropdown-item pt-dropdown-item" asp-action="CalendarFile" asp-route-id="@a.Id">Download .ics file</a></li>
+                                        }
                                         @if (canSetStatus && NextStatuses(a.Status).Length > 0)
                                         {
                                             <li><hr class="dropdown-divider my-1"></li>
@@ -229,7 +237,8 @@
                                                     <form asp-action="SetStatus" asp-route-id="@a.Id" method="post" class="m-0">
                                                         <input type="hidden" name="status" value="@target" />
                                                         <input type="hidden" name="returnUrl" value="@returnUrl" />
-                                                        <button type="submit" class="dropdown-item pt-dropdown-item">@label</button>
+                                                        <button type="submit" class="dropdown-item pt-dropdown-item"
+                                                                data-confirm="@(target == AppointmentStatus.Completed ? "Complete this appointment? Its encounter will be closed too, which cannot be undone." : null)">@label</button>
                                                     </form>
                                                 </li>
                                             }

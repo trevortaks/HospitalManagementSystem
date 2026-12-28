@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using HospitalMS.Business.Models;
+using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers;
@@ -33,9 +34,17 @@ public abstract class AppController(IHttpClientFactory httpClientFactory) : Cont
         return roles.Length == 0 ? staff : [.. staff.Where(s => roles.Contains(s.Role))];
     }
 
+    /// <summary>The starting value of a form's patient search box: empty unless a patient is already known.</summary>
+    protected static async Task<PatientPicker> GetPatientPickerAsync(HttpClient client, Guid? id, CancellationToken cancellationToken)
+    {
+        if (id is null || id == Guid.Empty) return new PatientPicker();
+        var patient = await client.GetFromJsonAsync<PatientSearchResult>($"/api/pick-lists/patients/{id}", cancellationToken);
+        return new PatientPicker(id, PatientPicker.LabelFor(patient!));
+    }
+
     /// <summary>
     /// Turns a failed API response into a message fit for a toast: the API's own
-    /// message when it sent one (either <c>{ "message": "..." }</c> or a plain string),
+    /// message when it sent one (<c>{ "message": "..." }</c>, <c>{ "error": "..." }</c> or a plain string),
     /// otherwise <paramref name="fallback"/>.
     /// </summary>
     protected static async Task<string> ApiErrorAsync(HttpResponseMessage response, string fallback, CancellationToken cancellationToken = default)
@@ -53,7 +62,7 @@ public abstract class AppController(IHttpClientFactory httpClientFactory) : Cont
             if (root.ValueKind == JsonValueKind.String)
                 return root.GetString() is { Length: > 0 } str ? str : fallback;
             if (root.ValueKind == JsonValueKind.Object
-                && root.TryGetProperty("message", out var msg)
+                && (root.TryGetProperty("message", out var msg) || root.TryGetProperty("error", out msg))
                 && msg.ValueKind == JsonValueKind.String)
                 return msg.GetString() is { Length: > 0 } m ? m : fallback;
             return fallback;

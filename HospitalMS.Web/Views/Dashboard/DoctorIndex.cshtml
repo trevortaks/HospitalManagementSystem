@@ -14,18 +14,6 @@
         "InProgress" => "bg-primary",
         _            => "bg-secondary"
     };
-
-    string VitalsIndicator(HospitalMS.Business.Models.AppointmentVitalsResponse? v)
-    {
-        if (v is null) return "<span class=\"badge bg-warning text-dark\">No vitals</span>";
-        var parts = new List<string>();
-        if (v.BloodPressureSystolic.HasValue) parts.Add($"{v.BloodPressureSystolic}/{v.BloodPressureDiastolic}");
-        if (v.TemperatureCelsius.HasValue) parts.Add($"{v.TemperatureCelsius:0.0}°C");
-        if (v.HeartRateBpm.HasValue) parts.Add($"{v.HeartRateBpm} bpm");
-        return parts.Any()
-            ? $"<span class=\"badge bg-success bg-opacity-15 text-success\">{string.Join(" · ", parts)}</span>"
-            : "<span class=\"badge bg-success\">Recorded</span>";
-    }
 }
 
 @{
@@ -135,7 +123,7 @@
                 <div class="table-responsive">
                     <table class="dash-table">
                         <thead>
-                            <tr><th>Time</th><th>Patient</th><th>Type</th><th>Pre-Consult Vitals</th><th>Status</th></tr>
+                            <tr><th>Time</th><th>Patient</th><th>Type</th><th>Pre-Consult Vitals</th><th>Status</th><th></th></tr>
                         </thead>
                         <tbody>
                             @foreach (var a in Model.TodayAppointments)
@@ -148,8 +136,27 @@
                                         <div class="text-muted" style="font-size:.78rem">@a.PatientMrn</div>
                                     </td>
                                     <td class="text-muted small">@a.Type</td>
-                                    <td>@Html.Raw(VitalsIndicator(a.PreConsultVitals))</td>
+                                    <td>
+                                        @if (a.PreConsultVitals is null)
+                                        {
+                                            <span class="badge bg-warning text-dark">No vitals</span>
+                                        }
+                                        else
+                                        {
+                                            <partial name="_VitalsBadges" model="a" />
+                                        }
+                                    </td>
                                     <td><span class="badge @ApptStatusColor(a.Status)" style="font-size:.72rem">@a.Status</span></td>
+                                    <td class="text-end">
+                                        @if (a.Status is "Scheduled" or "Confirmed" or "InProgress")
+                                        {
+                                            <form asp-controller="Appointments" asp-action="SetStatus" asp-route-id="@a.Id" method="post" class="m-0">
+                                                <input type="hidden" name="status" value="InProgress" />
+                                                <input type="hidden" name="returnUrl" value="/dashboard" />
+                                                <button type="submit" class="btn btn-sm btn-primary text-nowrap">@(a.Status == "InProgress" ? "Open" : "Start")</button>
+                                            </form>
+                                        }
+                                    </td>
                                 </tr>
                             }
                         </tbody>

@@ -1,11 +1,15 @@
+using System.Net;
 using HospitalMS.Business.Models;
 using HospitalMS.Common.Constants;
+using HospitalMS.Common.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers;
 
 [Route("auth")]
-public sealed class AuthController(IHttpClientFactory httpClientFactory) : AppController(httpClientFactory)
+public sealed class AuthController(
+    IHttpClientFactory httpClientFactory,
+    SignInRateLimiter signInLimiter) : AppController(httpClientFactory)
 {
     private const string TokenSessionKey = "jwt_token";
 
@@ -15,8 +19,18 @@ public sealed class AuthController(IHttpClientFactory httpClientFactory) : AppCo
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)
     {
+        if (!signInLimiter.TryAcquireForAddress(HttpContext.Connection.RemoteIpAddress))
+        {
+            return TooManySignInAttempts(request);
+        }
+
         var client = Api();
         var response = await client.PostAsJsonAsync("/api/auth/login", request, cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+        {
+            return TooManySignInAttempts(request);
+        }
 
         if (!response.IsSuccessStatusCode)
         {
@@ -75,5 +89,12 @@ public sealed class AuthController(IHttpClientFactory httpClientFactory) : AppCo
     {
         HttpContext.Session.Remove(TokenSessionKey);
         return RedirectToAction("Login");
+    }
+
+    private ViewResult TooManySignInAttempts(LoginRequest request)
+    {
+        Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        ModelState.AddModelError(string.Empty, "Too many sign-in attempts. Try again in a minute.");
+        return View("Login", request);
     }
 }

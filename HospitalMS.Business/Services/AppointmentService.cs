@@ -11,6 +11,7 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
         Guid? patientId = null,
         Guid? doctorUserId = null,
         string? status = null,
+        DateTime? fromUtc = null,
         CancellationToken cancellationToken = default)
     {
         var query = dbContext.Appointments
@@ -26,6 +27,8 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
             query = query.Where(a => a.DoctorUserId == doctorUserId.Value);
         if (!string.IsNullOrWhiteSpace(status))
             query = query.Where(a => a.Status == status);
+        if (fromUtc.HasValue)
+            query = query.Where(a => a.ScheduledAtUtc >= fromUtc.Value);
 
         var appointments = await query
             .OrderByDescending(a => a.ScheduledAtUtc)
@@ -117,6 +120,19 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
 
         appointment.Status = request.Status;
         appointment.UpdatedAtUtc = DateTime.UtcNow;
+
+        // Completing the visit closes its encounter, just as closing the encounter completes the visit.
+        if (request.Status == AppointmentStatus.Completed)
+        {
+            var open = await dbContext.ClinicalEncounters
+                .Where(e => e.AppointmentId == id && !e.IsClosed)
+                .ToListAsync(cancellationToken);
+            foreach (var encounter in open)
+            {
+                encounter.IsClosed = true;
+                encounter.EndedAtUtc = encounter.UpdatedAtUtc = DateTime.UtcNow;
+            }
+        }
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -230,5 +246,6 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
         a.CancelledReason,
         a.CreatedAtUtc,
         a.UpdatedAtUtc,
-        a.PreConsultVitals is null ? null : ToVitalsResponse(a.PreConsultVitals));
+        a.PreConsultVitals is null ? null : ToVitalsResponse(a.PreConsultVitals),
+        a.Patient.DateOfBirth);
 }

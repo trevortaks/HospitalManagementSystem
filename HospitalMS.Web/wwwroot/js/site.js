@@ -6,10 +6,10 @@
 // The Content-Security-Policy (default-src 'self') blocks inline <script> blocks and
 // on* attributes, so page behaviour lives here and is wired up through data attributes.
 
-// <button data-confirm="Are you sure?"> — asks before submitting / following the click.
+// <button data-confirm="Are you sure?"> — asks before submitting / following the click; an empty value does not ask.
 document.addEventListener('click', e => {
     const el = e.target.closest('[data-confirm]');
-    if (el && !window.confirm(el.dataset.confirm)) {
+    if (el?.dataset.confirm && !window.confirm(el.dataset.confirm)) {
         e.preventDefault();
         e.stopImmediatePropagation();
     }
@@ -22,6 +22,21 @@ document.querySelectorAll('[data-autosubmit]').forEach(el =>
 // <button data-print> — prints the page.
 document.querySelectorAll('[data-print]').forEach(el =>
     el.addEventListener('click', () => window.print()));
+
+// <input data-absolute-url value="/path"> — shows the full address, using the one the browser is on.
+document.querySelectorAll('[data-absolute-url]').forEach(el => { el.value = new URL(el.value, location.origin).href; });
+
+// <button data-copy="#input"> — copies that input; where the clipboard is unavailable (plain http) it is left selected.
+document.querySelectorAll('[data-copy]').forEach(btn => btn.addEventListener('click', async () => {
+    const input = document.querySelector(btn.dataset.copy);
+    input.select();
+    try {
+        await navigator.clipboard.writeText(input.value);
+        btn.textContent = 'Copied';
+    } catch {
+        btn.textContent = 'Press Ctrl+C';
+    }
+}));
 
 // Sidebar (Shared/_Layout): slides over on mobile, collapses on desktop and remembers it.
 const dashBody = document.getElementById('dashBody');
@@ -39,6 +54,15 @@ if (dashBody) {
         dashBody.classList.add('sidebar-collapsed');
     }
 }
+
+// Row menus sit in tables that clip whatever overflows them, so position them against the window.
+document.querySelectorAll('.pt-actions-btn[data-bs-toggle="dropdown"]').forEach(el =>
+    new bootstrap.Dropdown(el, { popperConfig: config => ({
+        ...config,
+        strategy: 'fixed',
+        // A long menu may cover its button rather than run off the screen.
+        modifiers: [...config.modifiers, { name: 'preventOverflow', options: { altAxis: true, tether: false } }]
+    }) }));
 
 // Success / error toasts rendered by Shared/_Layout from TempData.
 document.querySelectorAll('.toast').forEach(el => bootstrap.Toast.getOrCreateInstance(el).show());

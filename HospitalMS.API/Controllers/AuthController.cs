@@ -1,5 +1,6 @@
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
+using HospitalMS.Common.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -7,8 +8,7 @@ namespace HospitalMS.API.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-[EnableRateLimiting("auth")]
-public sealed class AuthController(IUserService userService) : ControllerBase
+public sealed class AuthController(IUserService userService, SignInRateLimiter signInLimiter) : ControllerBase
 {
     [HttpGet("setup-required")]
     [DisableRateLimiting]
@@ -20,6 +20,7 @@ public sealed class AuthController(IUserService userService) : ControllerBase
     /// Every other account is created by an Admin through POST /api/users.
     /// </summary>
     [HttpPost("register")]
+    [EnableRateLimiting("register")]
     public async Task<IActionResult> Register(
         [FromBody] RegisterRequest request,
         CancellationToken cancellationToken)
@@ -48,6 +49,13 @@ public sealed class AuthController(IUserService userService) : ControllerBase
         [FromBody] LoginRequest request,
         CancellationToken cancellationToken)
     {
+        if (!signInLimiter.TryAcquireForUsername(request.Username))
+        {
+            return StatusCode(
+                StatusCodes.Status429TooManyRequests,
+                new { error = "Too many sign-in attempts. Try again in a minute." });
+        }
+
         try
         {
             var result = await userService.LoginAsync(request, cancellationToken);

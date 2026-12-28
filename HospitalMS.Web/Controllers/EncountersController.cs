@@ -42,13 +42,21 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
     public async Task<IActionResult> Create([FromQuery] Guid? patientId, [FromQuery] Guid? appointmentId, CancellationToken cancellationToken)
     {
         var client = Api();
+
+        // Ordering from an appointment opens its encounter, so continue that one instead of starting a second.
+        if (appointmentId.HasValue)
+        {
+            var open = await client.GetFromJsonAsync<IReadOnlyList<EncounterResponse>>(
+                $"/api/encounters?isClosed=false&appointmentId={appointmentId}", cancellationToken) ?? [];
+            if (open.Count > 0) return RedirectToAction("Detail", new { id = open[0].Id });
+        }
+
         var patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>("/api/patients", cancellationToken) ?? [];
         var users = await GetStaffAsync(client, cancellationToken);
 
         ViewBag.Patients = patients;
         ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
         ViewBag.PreselectedPatientId = patientId;
-        ViewBag.PreselectedAppointmentId = appointmentId;
 
         return View(new CreateEncounterRequest(
             patientId ?? Guid.Empty,
@@ -175,7 +183,15 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
     public async Task<IActionResult> Close(Guid id, CancellationToken cancellationToken)
     {
         var client = Api();
-        await client.PostAsync($"/api/encounters/{id}/close", null, cancellationToken);
+        using var response = await client.PostAsync($"/api/encounters/{id}/close", null, cancellationToken);
+
+        if (response.IsSuccessStatusCode)
+            TempData["SuccessMessage"] = (await response.Content.ReadFromJsonAsync<EncounterResponse>(cancellationToken))?.AppointmentId is null
+                ? "Encounter closed."
+                : "Encounter closed and appointment completed.";
+        else
+            TempData["Error"] = await ApiErrorAsync(response, "The encounter could not be closed.", cancellationToken);
+
         return RedirectToAction("Detail", new { id });
     }
 

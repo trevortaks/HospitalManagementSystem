@@ -1,11 +1,18 @@
+using HospitalMS.Common.Audit;
 using HospitalMS.Data.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace HospitalMS.Data.Persistence;
 
-public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : DbContext(options)
+public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : DbContext(options), IAuditTrailStore
 {
+    // Column sizes of AuditEntries; see the AuditEntry configuration in OnModelCreating.
+    private const int AuditEntityTypeMaxLength = 100;
+    private const int AuditDetailsMaxLength = 2000;
+    private const int AuditUsernameMaxLength = 100;
+    private const int AuditIpAddressMaxLength = 45;
+
     // Npgsql requires Kind=Utc for timestamp with time zone. These converters normalize any
     // DateTime (including Kind=Unspecified from JSON deserialization) to UTC before writing.
     private sealed class UtcDateTimeConverter() : ValueConverter<DateTime, DateTime>(
@@ -65,6 +72,31 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
     public DbSet<EmployeeRecord> EmployeeRecords => Set<EmployeeRecord>();
     public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
 
+    /// <summary>
+    /// Called by <see cref="AuditInterceptor"/> while a save is starting: adds one AuditEntries row per
+    /// changed entity, so the audit trail is written in the same save as the changes it records.
+    /// </summary>
+    public IReadOnlyList<object> AddAuditRecords(IReadOnlyList<AuditLog> records)
+    {
+        var entries = records.Select(static record => new AuditEntry
+        {
+            EntityType          = Truncate(record.Resource, AuditEntityTypeMaxLength)!,
+            EntityId            = Guid.TryParse(record.EntityId, out var entityId) ? entityId : null,
+            Action              = record.Action,
+            Details             = Truncate(record.Details, AuditDetailsMaxLength),
+            PerformedAtUtc      = record.Timestamp.UtcDateTime,
+            PerformedByUserId   = Guid.TryParse(record.UserId, out var userId) ? userId : null,
+            PerformedByUsername = Truncate(record.Username, AuditUsernameMaxLength),
+            IpAddress           = Truncate(record.IpAddress, AuditIpAddressMaxLength)
+        }).ToArray();
+
+        AuditEntries.AddRange(entries);
+        return entries;
+    }
+
+    private static string? Truncate(string? value, int maxLength) =>
+        value is null || value.Length <= maxLength ? value : string.Concat(value.AsSpan(0, maxLength - 1), "…");
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -112,7 +144,9 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.Property(u => u.Specialization).HasMaxLength(200);
             entity.Property(u => u.LicenseNumber).HasMaxLength(100);
             entity.Property(u => u.Bio).HasMaxLength(1000);
+            entity.Property(u => u.CalendarFeedTokenHash).HasMaxLength(64);
             entity.HasIndex(u => u.Username).IsUnique();
+            entity.HasIndex(u => u.CalendarFeedTokenHash).IsUnique();
 
             entity.HasOne(u => u.LinkedPatient)
                 .WithMany()
@@ -452,6 +486,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
 
         modelBuilder.Entity<Invoice>(entity =>
         {
+            entity.Property(x => x.Version).IsRowVersion();
             entity.HasKey(i => i.Id);
             entity.Property(i => i.InvoiceNumber).HasMaxLength(50).IsRequired();
             entity.Property(i => i.Status).HasMaxLength(30).IsRequired();
@@ -557,6 +592,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
 
         modelBuilder.Entity<PurchaseOrder>(entity =>
         {
+            entity.Property(x => x.Version).IsRowVersion();
             entity.HasKey(p => p.Id);
             entity.Property(p => p.OrderNumber).HasMaxLength(30).IsRequired();
             entity.Property(p => p.Status).HasMaxLength(30).IsRequired();
@@ -640,6 +676,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
 
         modelBuilder.Entity<InventoryItem>(entity =>
         {
+            entity.Property(x => x.Version).IsRowVersion();
             entity.HasKey(i => i.Id);
             entity.Property(i => i.Code).HasMaxLength(50).IsRequired();
             entity.Property(i => i.Name).HasMaxLength(200).IsRequired();
@@ -741,11 +778,11 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
         modelBuilder.Entity<AuditEntry>(entity =>
         {
             entity.HasKey(a => a.Id);
-            entity.Property(a => a.EntityType).HasMaxLength(100).IsRequired();
+            entity.Property(a => a.EntityType).HasMaxLength(AuditEntityTypeMaxLength).IsRequired();
             entity.Property(a => a.Action).HasMaxLength(50).IsRequired();
-            entity.Property(a => a.Details).HasMaxLength(2000);
-            entity.Property(a => a.PerformedByUsername).HasMaxLength(100);
-            entity.Property(a => a.IpAddress).HasMaxLength(45);
+            entity.Property(a => a.Details).HasMaxLength(AuditDetailsMaxLength);
+            entity.Property(a => a.PerformedByUsername).HasMaxLength(AuditUsernameMaxLength);
+            entity.Property(a => a.IpAddress).HasMaxLength(AuditIpAddressMaxLength);
 
             entity.HasIndex(a => a.EntityType);
             entity.HasIndex(a => a.PerformedByUserId);
