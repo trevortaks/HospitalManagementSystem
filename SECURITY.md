@@ -48,6 +48,12 @@ name another patient, and another patient's appointment answers 404.
 - The timeline shows a role only what it may open elsewhere. Patients see their own appointments, encounters and
   prescriptions, without staff notes.
 
+### Hospital stays
+
+- Stays, notes and medication are open to Admins, doctors and nurses. Receptionists see wards and beds only.
+- Only doctors write and approve a discharge summary; only nurses and Admins record that a patient has left.
+- Notes, summaries and doses carry the signed-in user, so an Admin cannot write them for someone else.
+
 ## Changing credentials
 
 | Credential | How to replace it | Effect |

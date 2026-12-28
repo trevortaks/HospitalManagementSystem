@@ -37,7 +37,8 @@ No secret needs to be set up for this. Open `/auth/register` to create the first
 | Accounts | `/billing/unbilled` | Drafts to issue, charges that need a decision, finished encounters without an invoice |
 | Everyone who books | `/appointments/calendar` | Day, week and month, with free times |
 | Admins | `/settings` | The hospital's time zone |
-| Admins | `/billing/automatic-charges` | Which charge item each consultation, test, examination and medication puts on the draft invoice |
+| Admins | `/billing/automatic-charges` | Which charge item each consultation, test, examination medication and night in the hospital puts on the draft invoice |
+| Nurses, doctors | `/inpatients` | Admission, notes, medication, transfer, discharge summary; `/inpatients/medication` lists the doses due per ward |
 | Admins, doctors | `/schedules` | Working hours, breaks and days off |
 
 A visit goes from Scheduled (or Confirmed) to Checked in, In triage, Waiting for doctor, In progress and

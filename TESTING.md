@@ -29,6 +29,7 @@ HOSPITALMS_TEST_POSTGRES="Host=localhost;Port=5433;Username=postgres;Password=po
 ```
 
 - `PostgresSchemaTests`: the schema on new and existing databases, and simultaneous requests.
+- `PostgresInpatientTests`: admissions, nights and doses with simultaneous requests; `InpatientWorkflowTests` goes through the pages.
 - `PostgresPharmacyTests` and `PostgresChargeTests`: stock, charges and payments with simultaneous requests.
 - `PharmacyBillingWorkflowTests`: from prices and a delivery to dispensing, invoice and receipt, through the pages.
 - `StaffWorkflowTests`: a day at the clinic for reception, nurse, doctor and lab, through the real web app and API.

@@ -75,7 +75,7 @@
                             else
                             {
                                 var nights = Clock.Today.DayNumber - Clock.LocalDate(p.AdmittedAtUtc).DayNumber;
-                                <td class="text-break">@p.Reason<div class="patient-mrn">@p.DoctorName</div></td>
+                                <td class="text-break" style="min-width:9rem">@p.Reason<div class="patient-mrn">@p.DoctorName</div></td>
                                 <td>@Clock.ToLocal(p.AdmittedAtUtc).ToString("d MMM, HH:mm")<div class="patient-mrn">@nights night@(nights == 1 ? "" : "s")</div></td>
                                 <td>
                                     @if (p.LastWardRoundAtUtc is not { } round) { <span>Not yet</span> }

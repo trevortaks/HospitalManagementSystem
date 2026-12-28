@@ -93,10 +93,10 @@ public sealed class InpatientsController(IHttpClientFactory f, HospitalClock clo
             allocationId, $"{row.WardName}, bed {row.BedNumber}, since {clock.ToLocal(row.AdmittedAtUtc):d MMM yyyy, HH:mm}"));
     }
 
-    private sealed record Created(Guid Id);
+    private sealed record NewStay(Guid Id);
 
     private async Task<IActionResult> ToNewStayAsync(HttpResponseMessage response, CancellationToken cancellationToken) =>
-        RedirectToAction(nameof(Detail), new { id = (await response.Content.ReadFromJsonAsync<Created>(cancellationToken))!.Id });
+        RedirectToAction(nameof(Detail), new { id = (await response.Content.ReadFromJsonAsync<NewStay>(cancellationToken))!.Id });
 
     // ── One stay ─────────────────────────────────────────────────────────────
 
