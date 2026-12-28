@@ -1,25 +1,10 @@
-# Multi-tenancy
+# Single tenant
 
-## Tenant URL structure
+HospitalMS serves **one hospital per installation**. There is no tenant identifier in URLs, tokens or tables.
 
-Requests must include the tenant identifier as the first path segment:
+An earlier version was multi-tenant. That code was removed (`20260607000000_RemoveMultiTenancy` in the
+migration history), and the earlier instructions in this file no longer apply. The first EF migrations and
+their model snapshot still mention a `Tenant` table; they are not run, and Phase 8 of
+[DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) replaces them.
 
-- `/TENANT-GUID/Home/Index`
-- `/TENANT-GUID/Patients/Details/123`
-
-`TenantResolutionMiddleware` validates the GUID, loads the tenant, stores it in `HttpContext.Items["tenant"]`, and rewrites the remaining path so existing MVC routes continue to work.
-
-## Adding new multi-tenant entities
-
-1. Inherit the entity from `TenantEntity`.
-2. Add a navigation on `Tenant` when the relationship should be traversable.
-3. Configure the entity in `HospitalDbContext`.
-4. Use tenant-scoped unique indexes, for example `{ TenantId, ExternalId }`.
-5. Seed or persist the entity through a tenant-aware `HospitalDbContext` so `TenantId` is assigned automatically.
-
-## Security considerations
-
-- Tenant resolution rejects missing or unknown tenants with HTTP 400 before controller execution.
-- `HospitalDbContext` applies `HasQueryFilter` to every `ITenantEntity`, preventing accidental cross-tenant reads.
-- `SaveChanges` blocks cross-tenant updates and deletes, even when `IgnoreQueryFilters()` is used internally.
-- Background jobs or seed scripts must either supply a tenant-aware provider or set `TenantId` explicitly.
+To serve another hospital, run another installation with its own database, secrets and address.
