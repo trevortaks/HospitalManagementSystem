@@ -81,4 +81,5 @@ public sealed record EncounterResponse(
     DateTime CreatedAtUtc,
     DateTime? UpdatedAtUtc,
     IReadOnlyList<DiagnosisResponse> Diagnoses,
-    IReadOnlyList<VitalsResponse> VitalSigns);
+    IReadOnlyList<VitalsResponse> VitalSigns,
+    DateTime? PatientDateOfBirth = null);

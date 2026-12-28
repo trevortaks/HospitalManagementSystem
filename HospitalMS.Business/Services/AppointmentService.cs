@@ -230,5 +230,6 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
         a.CancelledReason,
         a.CreatedAtUtc,
         a.UpdatedAtUtc,
-        a.PreConsultVitals is null ? null : ToVitalsResponse(a.PreConsultVitals));
+        a.PreConsultVitals is null ? null : ToVitalsResponse(a.PreConsultVitals),
+        a.Patient.DateOfBirth);
 }

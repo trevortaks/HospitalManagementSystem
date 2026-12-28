@@ -146,25 +146,7 @@
                             <td>
                                 @if (a.PreConsultVitals is not null)
                                 {
-                                    var v = a.PreConsultVitals;
-                                    <div class="d-flex flex-wrap gap-1">
-                                        @if (v.BloodPressureSystolic.HasValue)
-                                        {
-                                            <span class="badge bg-danger bg-opacity-15 text-danger" style="font-size:.68rem">@v.BloodPressureSystolic/@v.BloodPressureDiastolic</span>
-                                        }
-                                        @if (v.TemperatureCelsius.HasValue)
-                                        {
-                                            <span class="badge bg-warning text-dark bg-opacity-20" style="font-size:.68rem">@v.TemperatureCelsius.Value.ToString("0.0")°C</span>
-                                        }
-                                        @if (v.HeartRateBpm.HasValue)
-                                        {
-                                            <span class="badge bg-primary bg-opacity-15 text-primary" style="font-size:.68rem">@v.HeartRateBpm bpm</span>
-                                        }
-                                        @if (v.WeightKg.HasValue)
-                                        {
-                                            <span class="badge bg-info bg-opacity-15 text-info" style="font-size:.68rem">@v.WeightKg.Value.ToString("0.0") kg</span>
-                                        }
-                                    </div>
+                                    <partial name="_VitalsBadges" model="a" />
                                 }
                                 else
                                 {
@@ -194,6 +176,7 @@
                                                     data-bs-toggle="modal" data-bs-target="#vitalsModal"
                                                     data-appt-id="@a.Id"
                                                     data-patient-name="@a.PatientName"
+                                                    data-vital-ranges="@VitalRanges.For(a.PatientDateOfBirth, DateTime.UtcNow).ToJson()"
                                                     data-return-url="/appointments"
                                                     data-existing-height="@a.PreConsultVitals?.HeightCm"
                                                     data-existing-weight="@a.PreConsultVitals?.WeightKg"
