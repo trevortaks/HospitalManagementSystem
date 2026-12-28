@@ -110,7 +110,13 @@ public sealed class AppointmentsController(IHttpClientFactory f) : AppController
     public async Task<IActionResult> RecordVitals(Guid id, [FromForm] RecordAppointmentVitalsRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
-        await client.PostAsJsonAsync($"/api/appointments/{id}/vitals", request, cancellationToken);
+        var response = await client.PostAsJsonAsync($"/api/appointments/{id}/vitals", request, cancellationToken);
+
+        if (response.IsSuccessStatusCode)
+            TempData["SuccessMessage"] = "Vitals recorded.";
+        else
+            TempData["Error"] = await ApiErrorAsync(response, "Failed to record vitals.", cancellationToken);
+
         var returnUrl = Request.Form["returnUrl"].FirstOrDefault();
         return Redirect(string.IsNullOrEmpty(returnUrl) ? "/appointments" : returnUrl);
     }
