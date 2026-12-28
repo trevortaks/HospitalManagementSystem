@@ -62,6 +62,8 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
         await page.FillAsync("[name=Password]", Password);
         await page.ClickAsync("button[type=submit]");
         await Expect(page.Locator("#dashBody")).ToBeVisibleAsync();
+        // The scripts stand at the end of the page, so it can be seen before they have run.
+        await page.WaitForLoadStateAsync(LoadState.Load);
         // Without these files the pages open just as well, and the checks below would mean nothing.
         Assert.True(await page.EvaluateAsync<bool>("[...document.styleSheets].every(s => s.cssRules.length > 0) && !!window.bootstrap"),
             "The test server does not serve the styles and scripts.");
