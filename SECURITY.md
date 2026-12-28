@@ -50,6 +50,17 @@ services.AddDbContext<HospitalDbContext>((serviceProvider, options) =>
 });
 ```
 
+## Form posts and simultaneous updates
+
+- The web app refuses any POST without an antiforgery token, because the browser sends the session cookie
+  by itself. The form tag helper adds the token; a `<form>` with a plain `action` attribute needs
+  `@Html.AntiForgeryToken()`, and a script must send the form's token along.
+- A refused form goes back to its page with a message (`ExpiredFormFilter`). Users see this when a page
+  stays open across a deploy.
+- `InventoryItem`, `Invoice` and `PurchaseOrder` have a concurrency token (PostgreSQL `xmin`). Stock
+  movements, payments and goods receipts re-read and retry when another request got there first. Other
+  saves of these records answer 409 instead of overwriting.
+
 ## Security middleware
 
 - `SecurityHeadersMiddleware` adds HSTS, `X-Frame-Options`, `X-Content-Type-Options`, CSP, `Permissions-Policy`, and referrer policy headers.
