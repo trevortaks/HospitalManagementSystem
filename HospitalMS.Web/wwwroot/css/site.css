@@ -311,3 +311,7 @@ body:not(.auth-body):not(.dash-body) {
         height: 170px;
     }
 }
+
+/* Patient dashboard quick-access links */
+.quick-link { color: inherit; transition: .15s; }
+.quick-link:hover { background: #f1f5f9; }

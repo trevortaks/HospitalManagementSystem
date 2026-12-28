@@ -42,6 +42,8 @@ builder.Services.AddDbContext<HospitalDbContext>((serviceProvider, options) =>
 ## Security middleware
 
 - `SecurityHeadersMiddleware` adds HSTS, `X-Frame-Options`, `X-Content-Type-Options`, CSP, `Permissions-Policy`, and referrer policy headers.
+- The web CSP blocks inline `<script>`, `<style>` and `on*` attributes. Put page scripts in `HospitalMS.Web/wwwroot/js/pages`
+  and pass values through `data-` attributes; `ContentSecurityPolicyTests` checks the views. Inline `style` attributes are allowed.
 - CORS origins are configured under `Security:AllowedOrigins`.
 - Set production origins explicitly instead of allowing broad origin lists.
 

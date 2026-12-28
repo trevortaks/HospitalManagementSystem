@@ -15,6 +15,44 @@ document.addEventListener('click', e => {
     }
 }, true);
 
+// <select data-autosubmit> / <input data-autosubmit> — submits its form on change.
+document.querySelectorAll('[data-autosubmit]').forEach(el =>
+    el.addEventListener('change', () => el.form.submit()));
+
+// <button data-print> — prints the page.
+document.querySelectorAll('[data-print]').forEach(el =>
+    el.addEventListener('click', () => window.print()));
+
+// Sidebar (Shared/_Layout): slides over on mobile, collapses on desktop and remembers it.
+const dashBody = document.getElementById('dashBody');
+if (dashBody) {
+    const isMobile = () => window.innerWidth < 768;
+    document.getElementById('sidebarToggle')?.addEventListener('click', () => {
+        if (isMobile()) {
+            dashBody.classList.toggle('sidebar-open');
+        } else {
+            localStorage.setItem('sidebarCollapsed', dashBody.classList.toggle('sidebar-collapsed'));
+        }
+    });
+    document.getElementById('dashOverlay')?.addEventListener('click', () => dashBody.classList.remove('sidebar-open'));
+    if (!isMobile() && localStorage.getItem('sidebarCollapsed') === 'true') {
+        dashBody.classList.add('sidebar-collapsed');
+    }
+}
+
+// Success / error toasts rendered by Shared/_Layout from TempData.
+document.querySelectorAll('.toast').forEach(el => bootstrap.Toast.getOrCreateInstance(el).show());
+
+// Show / hide password (Auth/Login).
+document.querySelectorAll('.password-toggle').forEach(btn => btn.addEventListener('click', () => {
+    const input = btn.closest('.password-wrapper').querySelector('input');
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.querySelector('svg').innerHTML = show
+        ? '<line x1="1" y1="1" x2="23" y2="23"/><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M6.53 6.53A10 10 0 0 0 5 10"/>'
+        : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+}));
+
 // Insurance claim status forms (Billing/InvoiceDetail): show the approved-amount field
 // only for Approved/Paid and the rejection reason only for Rejected. Disabled inputs
 // aren't submitted, so a rejection never carries an amount.
