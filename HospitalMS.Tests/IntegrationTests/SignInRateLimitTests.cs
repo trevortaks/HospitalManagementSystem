@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.RegularExpressions;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Data.Persistence;
@@ -31,6 +32,7 @@ public sealed class SignInRateLimitTests : IDisposable
     private readonly WebApplicationFactory<ApiAuthController> _api;
     private readonly WebApplicationFactory<WebAuthController> _web;
     private readonly HttpClient _browser;
+    private string? _formToken;
 
     public SignInRateLimitTests()
     {
@@ -148,20 +150,31 @@ public sealed class SignInRateLimitTests : IDisposable
         _api.Dispose();
     }
 
-    private Task<HttpResponseMessage> SignIn(
+    private async Task<HttpResponseMessage> SignIn(
         string username, string password, string client = "203.0.113.1", string peer = Proxy)
     {
+        _formToken ??= await GetFormToken();
         var request = new HttpRequestMessage(HttpMethod.Post, "/auth/login")
         {
             Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["Username"] = username,
-                ["Password"] = password
+                ["Password"] = password,
+                ["__RequestVerificationToken"] = _formToken
             })
         };
         request.Headers.Add("X-Forwarded-For", client);
         request.Headers.Add(PeerHeader, peer);
-        return _browser.SendAsync(request);
+        return await _browser.SendAsync(request);
+    }
+
+    /// <summary>Opens the login page, as a browser does; the form is refused without its token.</summary>
+    private async Task<string> GetFormToken()
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "/auth/login");
+        request.Headers.Add(PeerHeader, Proxy);
+        var page = await (await _browser.SendAsync(request)).Content.ReadAsStringAsync();
+        return Regex.Match(page, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
     }
 
     private static async Task AssertShows(HttpStatusCode status, string message, HttpResponseMessage response)

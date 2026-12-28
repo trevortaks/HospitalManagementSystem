@@ -126,8 +126,7 @@
                         <input type="number" id="QuantityDispensed" name="QuantityDispensed" class="pf-input" min="1" required placeholder="e.g. 30" />
                     </div>
                     <div class="pf-field mt-3">
-                        <label for="DispensedByUserId" class="pf-label">Dispensed By (User ID) <span class="pf-required">*</span></label>
-                        <input type="text" id="DispensedByUserId" name="DispensedByUserId" class="pf-input" required placeholder="Pharmacist UUID" />
+                        <span class="pf-hint">Recorded as dispensed by you (@Context.Session.GetString("username")).</span>
                     </div>
                 </div>
                 <div class="modal-footer">

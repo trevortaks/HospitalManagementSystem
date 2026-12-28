@@ -5,6 +5,8 @@ namespace HospitalMS.Business.Services;
 public interface IEncounterService
 {
     Task<IReadOnlyList<EncounterResponse>> GetAllAsync(Guid? patientId = null, bool? isClosed = null, Guid? attendingDoctorId = null, Guid? appointmentId = null, CancellationToken cancellationToken = default);
+    /// <summary>A patient's encounters for a pick list: open ones first, then newest first.</summary>
+    Task<IReadOnlyList<EncounterChoice>> GetChoicesAsync(Guid patientId, CancellationToken cancellationToken = default);
     Task<EncounterResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<EncounterResponse> CreateAsync(CreateEncounterRequest request, CancellationToken cancellationToken = default);
 

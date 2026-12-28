@@ -81,7 +81,7 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
         var staff = await GetStaffAsync(client, cancellationToken, "AccountsManager", "Admin", "Receptionist");
 
         ViewBag.Staff = staff;
-        ViewBag.PreselectedPatientId = patientId;
+        ViewBag.PatientPicker = await GetPatientPickerAsync(client, patientId, cancellationToken);
         ViewBag.PreselectedEncounterId = encounterId;
         ViewData["Title"] = "New Invoice";
         ViewData["ActivePage"] = "Billing";
@@ -96,7 +96,7 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
         var response = await client.PostAsJsonAsync("/api/invoices", request, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
-            TempData["Error"] = "Failed to create invoice.";
+            TempData["Error"] = await ApiErrorAsync(response, "Failed to create invoice.", cancellationToken);
             return RedirectToAction(nameof(Invoices));
         }
         var invoice = await response.Content.ReadFromJsonAsync<InvoiceResponse>(cancellationToken);
