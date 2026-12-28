@@ -3,6 +3,7 @@ using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
+using HospitalMS.Data.Persistence.Entities;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.API.Controllers;
@@ -10,7 +11,7 @@ namespace HospitalMS.API.Controllers;
 [ApiController]
 [Route("api/appointments")]
 [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.Receptionist)]
-public sealed class AppointmentsController(IAppointmentService appointmentService) : ControllerBase
+public sealed class AppointmentsController(IAppointmentService appointmentService, IEncounterService encounterService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAll(
@@ -75,6 +76,12 @@ public sealed class AppointmentsController(IAppointmentService appointmentServic
         try
         {
             var appointment = await appointmentService.PatchStatusAsync(id, request, cancellationToken);
+
+            // Starting the consultation opens its encounter, so the doctor can write notes and order at once.
+            if (request.Status == AppointmentStatus.InProgress
+                && (await encounterService.GetAllAsync(appointmentId: id, cancellationToken: cancellationToken)).Count == 0)
+                await encounterService.OpenForAppointmentAsync(id, cancellationToken);
+
             return Ok(appointment);
         }
         catch (KeyNotFoundException)

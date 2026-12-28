@@ -148,9 +148,13 @@
                                     </td>
                                     <td><span class="badge @ApptStatusColor(a.Status)" style="font-size:.72rem">@a.Status</span></td>
                                     <td class="text-end">
-                                        @if (a.Status is not ("Cancelled" or "NoShow"))
+                                        @if (a.Status is "Scheduled" or "Confirmed" or "InProgress")
                                         {
-                                            <a asp-controller="AppointmentOrders" asp-action="Index" asp-route-id="@a.Id" class="btn btn-sm btn-primary">Order</a>
+                                            <form asp-controller="Appointments" asp-action="SetStatus" asp-route-id="@a.Id" method="post" class="m-0">
+                                                <input type="hidden" name="status" value="InProgress" />
+                                                <input type="hidden" name="returnUrl" value="/dashboard" />
+                                                <button type="submit" class="btn btn-sm btn-primary text-nowrap">@(a.Status == "InProgress" ? "Open" : "Start")</button>
+                                            </form>
                                         }
                                     </td>
                                 </tr>

@@ -7,8 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace HospitalMS.Web.Controllers;
 
 /// <summary>
-/// Lab tests, imaging and prescriptions for one appointment. The API files them under a clinical
-/// encounter, which is opened with the first order so nobody has to look up its id.
+/// The consultation page of one appointment: encounter notes, lab tests, imaging and prescriptions.
+/// The encounter is opened when the consultation starts, or else with the first order.
 /// </summary>
 [Route("appointments/{id:guid}/orders")]
 [RequireSession(UserRoles.Admin, UserRoles.Doctor)]
@@ -40,12 +40,28 @@ public sealed class AppointmentOrdersController(IHttpClientFactory f) : AppContr
         {
             Appointment     = appointment,
             Patient         = await patient,
+            Encounter       = encounters.FirstOrDefault(e => !e.IsClosed),
             Panels          = await panels,
             Medications     = await medications,
             LabOrders       = labs,
             ImagingRequests = imaging,
             Prescriptions   = prescriptions
         });
+    }
+
+    [HttpPost("notes/{encounterId:guid}")]
+    public async Task<IActionResult> SaveNotes(Guid id, Guid encounterId, [FromForm] UpdateEncounterRequest request, CancellationToken ct)
+    {
+        using var response = await Api().PutAsJsonAsync($"/api/encounters/{encounterId}", request, ct);
+        var error = response.IsSuccessStatusCode ? null : await ApiErrorAsync(response, "The notes could not be saved.", ct);
+
+        // consultation.js saves unsaved notes this way before it submits an order.
+        if (Request.Headers.XRequestedWith == "fetch")
+            return error is null ? NoContent() : BadRequest(error);
+
+        if (error is null) TempData["SuccessMessage"] = "Notes saved.";
+        else TempData["Error"] = error;
+        return RedirectToAction(nameof(Index), new { id });
     }
 
     [HttpPost("lab")]
