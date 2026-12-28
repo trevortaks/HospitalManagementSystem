@@ -1,11 +1,13 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Auth;
+using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace HospitalMS.Business.Services;
 
-public sealed class EncounterService(HospitalDbContext dbContext) : IEncounterService
+public sealed class EncounterService(HospitalDbContext dbContext, HospitalClock clock, ICurrentUser currentUser) : IEncounterService
 {
     public async Task<IReadOnlyList<EncounterResponse>> GetAllAsync(
         Guid? patientId = null,
@@ -75,6 +77,12 @@ public sealed class EncounterService(HospitalDbContext dbContext) : IEncounterSe
 
     public async Task<EncounterResponse> CreateAsync(CreateEncounterRequest request, CancellationToken cancellationToken = default)
     {
+        await using var transaction = request.AppointmentId is { } visitId
+            ? await dbContext.BeginLockedAsync([AppointmentService.VisitKey(visitId)], cancellationToken)
+            : null;
+        if (request.AppointmentId is { } appointmentId)
+            await CheckAppointmentAsync(appointmentId, request.PatientId, cancellationToken);
+
         var encounter = new ClinicalEncounter
         {
             PatientId = request.PatientId,
@@ -90,29 +98,66 @@ public sealed class EncounterService(HospitalDbContext dbContext) : IEncounterSe
 
         dbContext.ClinicalEncounters.Add(encounter);
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
 
         return await GetByIdAsync(encounter.Id, cancellationToken)
             ?? throw new InvalidOperationException("Encounter was not found after creation.");
     }
 
-    public async Task<EncounterResponse> OpenForAppointmentAsync(Guid appointmentId, CancellationToken cancellationToken = default)
+    private async Task CheckAppointmentAsync(Guid appointmentId, Guid patientId, CancellationToken cancellationToken)
     {
         var appointment = await dbContext.Appointments.AsNoTracking()
-            .FirstOrDefaultAsync(a => a.Id == appointmentId, cancellationToken)
+            .Where(a => a.Id == appointmentId).Select(a => new { a.PatientId, a.Status }).SingleOrDefaultAsync(cancellationToken)
             ?? throw new KeyNotFoundException($"Appointment '{appointmentId}' was not found.");
+        if (appointment.PatientId != patientId)
+            throw new ArgumentException("The appointment belongs to another patient.");
+        CheckTakesPlace(appointment.Status);
+        if (await dbContext.ClinicalEncounters.AnyAsync(e => e.AppointmentId == appointmentId && !e.IsClosed, cancellationToken))
+            throw new InvalidOperationException("This appointment already has an open encounter. Use that one.");
+    }
 
-        if (appointment.Status is AppointmentStatus.Cancelled or AppointmentStatus.NoShow)
+    private static void CheckTakesPlace(string status)
+    {
+        if (status is AppointmentStatus.Cancelled or AppointmentStatus.NoShow)
             throw new InvalidOperationException("This appointment was cancelled or missed, so nothing can be ordered for it.");
+    }
 
-        var open = await GetAllAsync(isClosed: false, appointmentId: appointmentId, cancellationToken: cancellationToken);
-        return open.Count > 0
-            ? open[0]
-            : await CreateAsync(new CreateEncounterRequest(
-                appointment.PatientId,
-                appointment.DoctorUserId,
-                EncounterType.Outpatient,
-                appointment.Id,
-                ChiefComplaint: appointment.Reason), cancellationToken);
+    internal static ClinicalEncounter NewFor(Appointment appointment) => new()
+    {
+        PatientId = appointment.PatientId,
+        AppointmentId = appointment.Id,
+        AttendingDoctorId = appointment.DoctorUserId,
+        EncounterType = EncounterType.Outpatient,
+        ChiefComplaint = appointment.Reason
+    };
+
+    public async Task<EncounterResponse> OpenForAppointmentAsync(Guid appointmentId, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await dbContext.BeginLockedAsync([AppointmentService.VisitKey(appointmentId)], cancellationToken);
+        var appointment = await dbContext.Appointments.FindAsync([appointmentId], cancellationToken)
+            ?? throw new KeyNotFoundException($"Appointment '{appointmentId}' was not found.");
+        CheckTakesPlace(appointment.Status);
+
+        var openId = await dbContext.ClinicalEncounters
+            .Where(e => e.AppointmentId == appointmentId && !e.IsClosed)
+            .Select(e => (Guid?)e.Id).FirstOrDefaultAsync(cancellationToken);
+        if (openId is null)
+        {
+            var encounter = NewFor(appointment);
+            dbContext.ClinicalEncounters.Add(encounter);
+            openId = encounter.Id;
+
+            // The patient is here and the doctor begins, so the visit leaves the waiting queue.
+            if (appointment.Status is AppointmentStatus.CheckedIn or AppointmentStatus.WaitingForDoctor
+                && AppointmentLifecycle.Allows(appointment.Status, AppointmentStatus.InProgress, currentUser.Role))
+                dbContext.ChangeStatus(appointment, AppointmentStatus.InProgress, currentUser, null, clock.UtcNow);
+
+            await dbContext.SaveChangesAsync(cancellationToken);
+            if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+        }
+
+        return await GetByIdAsync(openId.Value, cancellationToken)
+            ?? throw new InvalidOperationException("Encounter was not found after creation.");
     }
 
     public async Task<EncounterResponse> UpdateAsync(Guid id, UpdateEncounterRequest request, CancellationToken cancellationToken = default)
@@ -153,11 +198,8 @@ public sealed class EncounterService(HospitalDbContext dbContext) : IEncounterSe
         // The visit is over once its encounter is closed. A cancelled or missed appointment stays as it is.
         if (encounter.AppointmentId is { } appointmentId
             && await dbContext.Appointments.FindAsync([appointmentId], cancellationToken) is { } appointment
-            && appointment.Status is AppointmentStatus.Scheduled or AppointmentStatus.Confirmed or AppointmentStatus.InProgress)
-        {
-            appointment.Status = AppointmentStatus.Completed;
-            appointment.UpdatedAtUtc = DateTime.UtcNow;
-        }
+            && !AppointmentStatus.IsFinal(appointment.Status))
+            dbContext.RecordStatus(appointment, AppointmentStatus.Completed, currentUser, "The encounter was closed", clock.UtcNow);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 

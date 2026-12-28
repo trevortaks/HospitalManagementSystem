@@ -33,7 +33,7 @@ public sealed class EncounterServiceTests : IntegrationTestBase
     public override async Task InitializeAsync()
     {
         await base.InitializeAsync();
-        _service = new EncounterService(Context);
+        _service = TestServices.Encounters(Context);
     }
 
     [Fact]

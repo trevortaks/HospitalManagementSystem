@@ -1,5 +1,7 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
+using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace HospitalMS.Business.Services;
 
 public sealed class PortalService(
-    HospitalDbContext dbContext, IAppointmentScheduler scheduler, IAvailabilityService availability) : IPortalService
+    HospitalDbContext dbContext, IAppointmentScheduler scheduler, IAvailabilityService availability,
+    HospitalClock clock, ICurrentUser currentUser) : IPortalService
 {
     /// <summary>How long before the start a patient may still cancel or move an appointment online.</summary>
     public static readonly TimeSpan ChangeNotice = TimeSpan.FromHours(2);
@@ -60,16 +63,17 @@ public sealed class PortalService(
 
         var patientId = user.LinkedPatient.Id;
 
+        var now = clock.UtcNow;
         var upcomingAppointments = await dbContext.Appointments
             .AsNoTracking()
             .Include(a => a.DoctorUser)
             .Where(a => a.PatientId == patientId
-                     && a.ScheduledAtUtc >= DateTime.UtcNow
+                     && a.ScheduledAtUtc >= now
                      && a.Status != AppointmentStatus.Cancelled
                      && a.Status != AppointmentStatus.NoShow)
             .OrderBy(a => a.ScheduledAtUtc)
             .Take(5)
-            .Select(a => ToAppointmentResponse(a))
+            .Select(a => ToAppointmentResponse(a, now))
             .ToListAsync(cancellationToken);
 
         var activePrescriptions = await dbContext.Prescriptions
@@ -97,12 +101,13 @@ public sealed class PortalService(
         var patientId = await ResolvePatientIdAsync(userId, cancellationToken);
         if (patientId is null) return null;
 
+        var now = clock.UtcNow;
         return await dbContext.Appointments
             .AsNoTracking()
             .Include(a => a.DoctorUser)
             .Where(a => a.PatientId == patientId.Value)
             .OrderByDescending(a => a.ScheduledAtUtc)
-            .Select(a => ToAppointmentResponse(a))
+            .Select(a => ToAppointmentResponse(a, now))
             .ToListAsync(cancellationToken);
     }
 
@@ -131,9 +136,9 @@ public sealed class PortalService(
             ScheduledAtUtc = request.ScheduledAtUtc,
             DurationMinutes = request.DurationMinutes,
             Type = request.Type,
-            Reason = request.Reason,
-            Status = AppointmentStatus.Scheduled
+            Reason = request.Reason
         };
+        dbContext.RecordStatus(appointment, AppointmentStatus.Scheduled, currentUser, null, clock.UtcNow);
         dbContext.Appointments.Add(appointment);
         await scheduler.SaveAsync(appointment, SchedulingPolicy.Portal, cancellationToken: cancellationToken);
         return appointment.Id;
@@ -147,9 +152,8 @@ public sealed class PortalService(
         if (reason?.Length > MaxReasonLength - CancelledByPatient.Length - 2)
             throw new ArgumentException("The reason is too long.");
 
-        appointment.Status = AppointmentStatus.Cancelled;
         appointment.CancelledReason = string.IsNullOrEmpty(reason) ? CancelledByPatient : $"{CancelledByPatient}: {reason}";
-        appointment.UpdatedAtUtc = DateTime.UtcNow;
+        dbContext.RecordStatus(appointment, AppointmentStatus.Cancelled, currentUser, appointment.CancelledReason, clock.UtcNow);
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
@@ -158,9 +162,12 @@ public sealed class PortalService(
     {
         var appointment = await GetChangeableAsync(userId, appointmentId, cancellationToken);
 
+        scheduledAtUtc = AppointmentScheduler.AsUtc(scheduledAtUtc);
+        var before = appointment.ScheduledAtUtc;
         appointment.ScheduledAtUtc = scheduledAtUtc;
-        appointment.Status = AppointmentStatus.Scheduled;
-        appointment.UpdatedAtUtc = DateTime.UtcNow;
+        dbContext.RecordStatus(
+            appointment, AppointmentStatus.Scheduled, currentUser,
+            $"By the patient: {AppointmentService.DescribeMove(before, scheduledAtUtc, clock)}", clock.UtcNow);
         await scheduler.SaveAsync(appointment, SchedulingPolicy.Portal, cancellationToken: cancellationToken);
     }
 
@@ -198,15 +205,15 @@ public sealed class PortalService(
         // The same answer for someone else's appointment as for none, so ids reveal nothing.
         if (appointment is null)
             throw new KeyNotFoundException($"Appointment '{appointmentId}' was not found.");
-        if (!CanChange(appointment))
+        if (!CanChange(appointment, clock.UtcNow))
             throw new InvalidOperationException(
                 $"This appointment can no longer be changed online. Changes close {ChangeNotice.TotalHours:0} hours before it starts; please call the hospital.");
         return appointment;
     }
 
-    private static bool CanChange(Appointment a) =>
+    private static bool CanChange(Appointment a, DateTime nowUtc) =>
         a.Status is AppointmentStatus.Scheduled or AppointmentStatus.Confirmed
-        && a.ScheduledAtUtc >= DateTime.UtcNow + ChangeNotice;
+        && a.ScheduledAtUtc >= nowUtc + ChangeNotice;
 
     public async Task<IReadOnlyList<PortalEncounterResponse>?> GetEncountersAsync(Guid userId, CancellationToken cancellationToken = default)
     {
@@ -269,9 +276,9 @@ public sealed class PortalService(
         p.AddressLine1, p.City, p.PostalCode, p.Country,
         p.EmergencyContactName, p.EmergencyContactPhone);
 
-    private static PortalAppointmentResponse ToAppointmentResponse(Appointment a) => new(
+    private static PortalAppointmentResponse ToAppointmentResponse(Appointment a, DateTime nowUtc) => new(
         a.Id, a.ScheduledAtUtc, a.DurationMinutes, a.Status, a.Type,
-        a.Reason, PersonName.Of(a.DoctorUser), CanChange(a));
+        a.Reason, PersonName.Of(a.DoctorUser), CanChange(a, nowUtc));
 
     private static PortalEncounterResponse ToEncounterResponse(ClinicalEncounter e) => new(
         e.Id, e.StartedAtUtc, e.EndedAtUtc, e.EncounterType,

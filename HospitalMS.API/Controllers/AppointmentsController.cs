@@ -4,7 +4,6 @@ using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
-using HospitalMS.Data.Persistence.Entities;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.API.Controllers;
@@ -13,18 +12,36 @@ namespace HospitalMS.API.Controllers;
 [Route("api/appointments")]
 [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.Receptionist)]
 [RuleErrors]
-public sealed class AppointmentsController(IAppointmentService appointmentService, IEncounterService encounterService) : ControllerBase
+public sealed class AppointmentsController(IAppointmentService appointmentService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAll(
         [FromQuery] Guid? patientId,
         [FromQuery] Guid? doctorUserId,
         [FromQuery] string? status,
+        [FromQuery] DateTime? fromUtc,
+        [FromQuery] DateTime? toUtc,
         CancellationToken cancellationToken)
     {
-        var appointments = await appointmentService.GetAllAsync(patientId, doctorUserId, status, cancellationToken: cancellationToken);
+        var appointments = await appointmentService.GetAllAsync(
+            patientId, doctorUserId, status, ToUtc(fromUtc), ToUtc(toUtc), cancellationToken);
         return Ok(appointments);
     }
+
+    /// <summary>One page of the list, the latest first.</summary>
+    [HttpGet("search")]
+    public async Task<IActionResult> Search(
+        [FromQuery] AppointmentSearch search, CancellationToken cancellationToken, [FromQuery] int page = 1, [FromQuery] int pageSize = 25) =>
+        Ok(await appointmentService.SearchAsync(
+            search with { FromUtc = ToUtc(search.FromUtc), ToUtc = ToUtc(search.ToUtc) }, page, pageSize, cancellationToken));
+
+    /// <summary>A date in a query string is read in the server's own zone; bring it back.</summary>
+    private static DateTime? ToUtc(DateTime? value) => value?.Kind switch
+    {
+        DateTimeKind.Local => value.Value.ToUniversalTime(),
+        DateTimeKind.Unspecified => DateTime.SpecifyKind(value.Value, DateTimeKind.Utc),
+        _ => value
+    };
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
@@ -57,19 +74,19 @@ public sealed class AppointmentsController(IAppointmentService appointmentServic
         return Ok(appointment);
     }
 
+    /// <summary>Which role may make which change is decided in <see cref="AppointmentLifecycle"/>.</summary>
     [HttpPatch("{id:guid}/status")]
-    [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
-    public async Task<IActionResult> PatchStatus(Guid id, [FromBody] PatchAppointmentStatusRequest request, CancellationToken cancellationToken)
-    {
-        var appointment = await appointmentService.PatchStatusAsync(id, request, cancellationToken);
+    public async Task<IActionResult> PatchStatus(Guid id, [FromBody] PatchAppointmentStatusRequest request, CancellationToken cancellationToken) =>
+        Ok(await appointmentService.PatchStatusAsync(id, request, cancellationToken));
 
-        // Starting the consultation opens its encounter, so the doctor can write notes and order at once.
-        if (request.Status == AppointmentStatus.InProgress
-            && (await encounterService.GetAllAsync(appointmentId: id, cancellationToken: cancellationToken)).Count == 0)
-            await encounterService.OpenForAppointmentAsync(id, cancellationToken);
+    [HttpGet("{id:guid}/history")]
+    public async Task<IActionResult> GetHistory(Guid id, CancellationToken cancellationToken) =>
+        await appointmentService.GetHistoryAsync(id, cancellationToken) is { } history ? Ok(history) : NotFound();
 
-        return Ok(appointment);
-    }
+    [HttpPost("walk-in")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Receptionist, UserRoles.Nurse)]
+    public async Task<IActionResult> RegisterWalkIn([FromBody] RegisterWalkInRequest request, CancellationToken cancellationToken) =>
+        Ok(await appointmentService.RegisterWalkInAsync(request, cancellationToken));
 
     [HttpDelete("{id:guid}")]
     [RoleBasedAuth(UserRoles.Admin)]

@@ -18,12 +18,22 @@ public sealed class Appointment
     public string? Reason { get; set; }
     public string? Notes { get; set; }
     public string? CancelledReason { get; set; }
+
+    /// <summary>When reception checked the patient in.</summary>
+    public DateTime? ArrivedAtUtc { get; set; }
+
+    /// <summary>The patient's number in the waiting room; it starts at 1 every day.</summary>
+    public int? QueueNumber { get; set; }
+
+    /// <summary>The patient came without an appointment.</summary>
+    public bool IsWalkIn { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAtUtc { get; set; }
 
     public Patient Patient { get; set; } = null!;
     public User DoctorUser { get; set; } = null!;
     public AppointmentVitals? PreConsultVitals { get; set; }
+    public ICollection<AppointmentStatusChange> StatusChanges { get; set; } = [];
 
     public DateTime EndsAtUtc => ScheduledAtUtc.AddMinutes(DurationMinutes);
 }
@@ -41,18 +51,39 @@ public static class AppointmentStatus
 {
     public const string Scheduled = "Scheduled";
     public const string Confirmed = "Confirmed";
+    public const string CheckedIn = "CheckedIn";
+    public const string InTriage = "InTriage";
+    public const string WaitingForDoctor = "WaitingForDoctor";
     public const string InProgress = "InProgress";
     public const string Completed = "Completed";
     public const string Cancelled = "Cancelled";
     public const string NoShow = "NoShow";
 
-    public static readonly string[] All = [Scheduled, Confirmed, InProgress, Completed, Cancelled, NoShow];
+    public static readonly string[] All =
+        [Scheduled, Confirmed, CheckedIn, InTriage, WaitingForDoctor, InProgress, Completed, Cancelled, NoShow];
 
     /// <summary>The visit is still ahead, so its time may change.</summary>
     public static bool IsUpcoming(string status) => status is Scheduled or Confirmed;
 
     /// <summary>The visit is over or will not happen, so its details are a record and stay as they are.</summary>
     public static bool IsFinal(string status) => status is Completed or Cancelled or NoShow;
+}
+
+/// <summary>One step in an appointment's life. Rows are only ever added.</summary>
+public sealed class AppointmentStatusChange
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid AppointmentId { get; set; }
+
+    /// <summary>Null when the appointment was made. The same as the new one when only the time changed.</summary>
+    public string? FromStatus { get; set; }
+    public string ToStatus { get; set; } = string.Empty;
+    public DateTime ChangedAtUtc { get; set; } = DateTime.UtcNow;
+    public Guid ChangedByUserId { get; set; }
+    public string? Reason { get; set; }
+
+    public Appointment Appointment { get; set; } = null!;
+    public User ChangedByUser { get; set; } = null!;
 }
 
 public static class AppointmentType

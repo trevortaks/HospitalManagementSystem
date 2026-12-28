@@ -12,6 +12,18 @@ public sealed record SchedulingPolicy(int MinMinutes, int MaxMinutes, int? MaxDa
 {
     public static readonly SchedulingPolicy Staff = new(5, 480, null, ForPatient: false);
     public static readonly SchedulingPolicy Portal = new(5, 120, 180, ForPatient: true);
+
+    /// <summary>
+    /// The patient is already here and is seen when the doctor gets to them, so the working hours do not
+    /// matter. Leave and time off still do.
+    /// </summary>
+    public static readonly SchedulingPolicy WalkIn = Staff with { AnyHours = true };
+
+    /// <summary>The visit takes back its own time, which may already have begun.</summary>
+    public static readonly SchedulingPolicy Reinstate = Staff with { AllowPast = true };
+
+    public bool AnyHours { get; private init; }
+    public bool AllowPast { get; private init; }
 }
 
 public interface IAppointmentScheduler
@@ -21,9 +33,12 @@ public interface IAppointmentScheduler
     /// no-show. Every path that puts an appointment on the calendar goes through here. Pending changes in the
     /// same DbContext are saved with it.
     /// </summary>
+    /// <param name="beforeSave">Runs after the checks, in the same transaction.</param>
     /// <exception cref="ArgumentException">The time, duration or people are not valid.</exception>
     /// <exception cref="InvalidOperationException">The doctor or the patient is not free.</exception>
-    Task SaveAsync(Appointment appointment, SchedulingPolicy policy, bool allowPast = false, CancellationToken cancellationToken = default);
+    Task SaveAsync(
+        Appointment appointment, SchedulingPolicy policy,
+        Func<CancellationToken, Task>? beforeSave = null, CancellationToken cancellationToken = default);
 }
 
 public sealed class AppointmentScheduler(
@@ -36,11 +51,12 @@ public sealed class AppointmentScheduler(
     private static readonly TimeSpan PastTolerance = TimeSpan.FromMinutes(1);
 
     public async Task SaveAsync(
-        Appointment appointment, SchedulingPolicy policy, bool allowPast = false, CancellationToken cancellationToken = default)
+        Appointment appointment, SchedulingPolicy policy,
+        Func<CancellationToken, Task>? beforeSave = null, CancellationToken cancellationToken = default)
     {
         appointment.ScheduledAtUtc = AsUtc(appointment.ScheduledAtUtc);
         CheckDetails(appointment);
-        CheckTime(appointment, policy, allowPast);
+        CheckTime(appointment, policy);
 
         // One queue per doctor and per patient: whoever comes second sees what the first one saved.
         await using var transaction = await dbContext.BeginLockedAsync(
@@ -49,6 +65,8 @@ public sealed class AppointmentScheduler(
         await CheckPeopleAsync(appointment, policy, cancellationToken);
         await CheckHoursAsync(appointment, policy, cancellationToken);
         await CheckOverlapAsync(appointment, policy, cancellationToken);
+
+        if (beforeSave is not null) await beforeSave(cancellationToken);
 
         try
         {
@@ -74,11 +92,11 @@ public sealed class AppointmentScheduler(
             throw new ArgumentException($"The notes can be at most {MaxNotesLength} characters long.");
     }
 
-    private void CheckTime(Appointment appointment, SchedulingPolicy policy, bool allowPast)
+    private void CheckTime(Appointment appointment, SchedulingPolicy policy)
     {
         if (appointment.DurationMinutes < policy.MinMinutes || appointment.DurationMinutes > policy.MaxMinutes)
             throw new ArgumentException($"Choose a duration between {policy.MinMinutes} and {policy.MaxMinutes} minutes.");
-        if (!allowPast && appointment.ScheduledAtUtc < clock.UtcNow - PastTolerance)
+        if (!policy.AllowPast && appointment.ScheduledAtUtc < clock.UtcNow - PastTolerance)
             throw new ArgumentException("Choose a date and time in the future.");
         // Without a limit of their own, staff still cannot book a mistyped year.
         var maxDays = policy.MaxDaysAhead ?? 5 * 366;
@@ -112,7 +130,7 @@ public sealed class AppointmentScheduler(
     {
         var reason = await availability.CheckAsync(
             appointment.DoctorUserId, appointment.ScheduledAtUtc, appointment.EndsAtUtc, cancellationToken);
-        if (reason == AwayReason.None) return;
+        if (reason == AwayReason.None || (reason == AwayReason.OutsideHours && policy.AnyHours)) return;
 
         // Patients are not told why: leave is the doctor's own business.
         throw new InvalidOperationException(policy.ForPatient

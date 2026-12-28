@@ -1035,6 +1035,13 @@ public static class DataAccessExtensions
         INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
         VALUES ('20261228180000_AddDoctorSchedules', '10.0.16')
         ON CONFLICT ("MigrationId") DO NOTHING
+        """,
+
+        .. SchedulingSchema.VisitWorkflow,
+        """
+        INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+        VALUES ('20261228200000_AddVisitWorkflow', '10.0.16')
+        ON CONFLICT ("MigrationId") DO NOTHING
         """
     ];
 }

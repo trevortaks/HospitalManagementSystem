@@ -34,6 +34,7 @@ public sealed class PostgresSchedulingTests : IAsyncLifetime
             account.LinkedPatientId = _patients[i].Id;
             _accounts.Add(account);
         }
+        context.Add(TestUser.Admin.ToAccount());
         context.AddRange(_doctors);
         context.AddRange(_patients);
         context.AddRange(_accounts);
@@ -151,6 +152,97 @@ public sealed class PostgresSchedulingTests : IAsyncLifetime
 
         await using var check = _database.CreateContext();
         Assert.Equal(Time.AddHours(2), (await check.Appointments.SingleAsync()).ScheduledAtUtc);
+    }
+
+    // ── Status changes ──────────────────────────────────────────────────────
+
+    private async Task<List<AppointmentStatusChange>> HistoryAsync(Guid id)
+    {
+        await using var context = _database.CreateContext();
+        return await context.AppointmentStatusChanges.Where(c => c.AppointmentId == id).OrderBy(c => c.ChangedAtUtc).ToListAsync();
+    }
+
+    private async Task<Appointment> AddTodayAsync(int doctor, int patient, string status, int minutesFromNow = 0)
+    {
+        var appointment = await AddAsync(doctor, patient, DateTime.UtcNow.AddMinutes(minutesFromNow));
+        await using var context = _database.CreateContext();
+        await context.Appointments.Where(a => a.Id == appointment.Id).ExecuteUpdateAsync(s => s.SetProperty(a => a.Status, status));
+        return appointment;
+    }
+
+    [PostgresFact]
+    public async Task ConsultationStartedTwiceAtOnce_StartsOnce_WithOneEncounter()
+    {
+        var visit = await AddTodayAsync(0, 0, AppointmentStatus.WaitingForDoctor);
+        Assert.Equal(1, await CountSuccessesAsync(6, (context, _) =>
+            TestServices.Appointments(context).PatchStatusAsync(visit.Id, new(AppointmentStatus.InProgress))));
+
+        await using var check = _database.CreateContext();
+        Assert.Equal(1, await check.ClinicalEncounters.CountAsync(e => e.AppointmentId == visit.Id));
+        Assert.Single(await HistoryAsync(visit.Id));
+    }
+
+    [PostgresFact]
+    public async Task OrderingAndStartingAtOnce_ShareOneEncounter()
+    {
+        var visit = await AddTodayAsync(0, 0, AppointmentStatus.WaitingForDoctor);
+        await CountSuccessesAsync(8, async (context, i) =>
+        {
+            if (i % 2 == 0) await TestServices.Encounters(context).OpenForAppointmentAsync(visit.Id);
+            else await TestServices.Appointments(context).PatchStatusAsync(visit.Id, new(AppointmentStatus.InProgress));
+        });
+
+        await using var check = _database.CreateContext();
+        Assert.Equal(1, await check.ClinicalEncounters.CountAsync(e => e.AppointmentId == visit.Id));
+        Assert.Equal(AppointmentStatus.InProgress, (await check.Appointments.SingleAsync(a => a.Id == visit.Id)).Status);
+    }
+
+    [PostgresFact]
+    public async Task CancelAndCheckInAtOnce_LeaveAHistoryThatFits()
+    {
+        var visit = await AddTodayAsync(0, 0, AppointmentStatus.Confirmed);
+        await CountSuccessesAsync(2, async (context, i) =>
+        {
+            if (i == 0) await TestServices.Appointments(context).CancelAsync(visit.Id, new("Called"));
+            else await TestServices.Appointments(context).PatchStatusAsync(visit.Id, new(AppointmentStatus.CheckedIn));
+        });
+
+        // Either only cancelled, or checked in and then cancelled; never checked in after the cancellation.
+        var history = await HistoryAsync(visit.Id);
+        Assert.Equal(AppointmentStatus.Cancelled, history[^1].ToStatus);
+        for (var i = 1; i < history.Count; i++) Assert.Equal(history[i - 1].ToStatus, history[i].FromStatus);
+    }
+
+    [PostgresFact]
+    public async Task EveryoneArrivingAtOnce_GetsTheirOwnNumber_AndWalkInsTheirOwnTime()
+    {
+        var booked = new List<Appointment>();
+        for (var i = 0; i < 4; i++) booked.Add(await AddTodayAsync(1, i, AppointmentStatus.Scheduled, 30 * i));
+
+        Assert.Equal(8, await CountSuccessesAsync(8, async (context, i) =>
+        {
+            if (i < 4) await TestServices.Appointments(context).PatchStatusAsync(booked[i].Id, new(AppointmentStatus.CheckedIn));
+            else await TestServices.Appointments(context).RegisterWalkInAsync(new(_patients[i].Id, _doctors[1].Id));
+        }));
+
+        await using var check = _database.CreateContext();
+        Assert.Equal(Enumerable.Range(1, 8), (await check.Appointments.Select(a => a.QueueNumber!.Value).ToListAsync()).Order());
+        await AssertNoOverlapsAsync(8);
+    }
+
+    [PostgresFact]
+    public async Task ListAndSearch_RunOnPostgres()
+    {
+        var visit = await AddAsync(0, 0, Time);
+        await using var context = _database.CreateContext();
+        var service = TestServices.Appointments(context);
+        await service.RecordVitalsAsync(visit.Id, _doctors[0].Id, new(HeartRateBpm: 70));
+
+        var page = await service.SearchAsync(new(DoctorUserId: _doctors[0].Id, FromUtc: Time, ToUtc: Time.AddMinutes(1), Text: "jane DOE"), 1, 10);
+        Assert.Equal(70, Assert.Single(page.Items).PreConsultVitals!.HeartRateBpm);
+        Assert.Equal(_doctors[0].Username, page.Items[0].DoctorName);
+        Assert.Empty((await service.SearchAsync(new(Text: "nobody"), 1, 10)).Items);
+        Assert.Single(await service.GetAllAsync(patientId: _patients[0].Id));
     }
 
     // ── The constraint in the database ──────────────────────────────────────

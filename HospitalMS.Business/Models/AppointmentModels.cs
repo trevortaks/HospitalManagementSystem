@@ -22,7 +22,25 @@ public sealed record UpdateAppointmentRequest(
 
 public sealed record CancelAppointmentRequest(string? Reason);
 
-public sealed record PatchAppointmentStatusRequest(string Status);
+public sealed record PatchAppointmentStatusRequest(string Status, string? Reason = null);
+
+/// <summary>A patient who came without an appointment. They are checked in at once, at the doctor's next free time.</summary>
+public sealed record RegisterWalkInRequest(
+    Guid PatientId, Guid DoctorUserId, int? DurationMinutes = null, string Type = "General", string? Reason = null);
+
+/// <param name="ToUtc">Not included.</param>
+/// <param name="Text">Words from the patient's name, record number or phone number.</param>
+public sealed record AppointmentSearch(
+    Guid? PatientId = null, Guid? DoctorUserId = null, string? Status = null,
+    DateTime? FromUtc = null, DateTime? ToUtc = null, string? Text = null);
+
+public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize)
+{
+    public int Pages => Math.Max(1, (Total + PageSize - 1) / PageSize);
+}
+
+public sealed record AppointmentStatusChangeResponse(
+    string? FromStatus, string ToStatus, DateTime ChangedAtUtc, string ChangedByName, string? Reason);
 
 public sealed record RecordAppointmentVitalsRequest(
     decimal? HeightCm = null,
@@ -69,7 +87,10 @@ public sealed record AppointmentResponse(
     DateTime? UpdatedAtUtc,
     AppointmentVitalsResponse? PreConsultVitals = null,
     DateTime? PatientDateOfBirth = null,
-    uint Version = 0)
+    uint Version = 0,
+    DateTime? ArrivedAtUtc = null,
+    int? QueueNumber = null,
+    bool IsWalkIn = false)
 {
     public DateTime EndsAtUtc => ScheduledAtUtc.AddMinutes(DurationMinutes);
 }

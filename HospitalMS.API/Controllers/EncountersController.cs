@@ -35,8 +35,14 @@ public sealed class EncountersController(IEncounterService encounterService) : C
     [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse)]
     public async Task<IActionResult> Create([FromBody] CreateEncounterRequest request, CancellationToken cancellationToken)
     {
-        var encounter = await encounterService.CreateAsync(request, cancellationToken);
-        return CreatedAtAction(nameof(GetById), new { id = encounter.Id }, encounter);
+        try
+        {
+            var encounter = await encounterService.CreateAsync(request, cancellationToken);
+            return CreatedAtAction(nameof(GetById), new { id = encounter.Id }, encounter);
+        }
+        catch (KeyNotFoundException) { return NotFound(new { message = "The appointment was not found." }); }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
     }
 
     [HttpPost("for-appointment/{appointmentId:guid}")]

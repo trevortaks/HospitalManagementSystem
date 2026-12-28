@@ -18,7 +18,9 @@ public sealed class PostgresSchemaTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _database.InitializeAsync();
-        if (PostgresDatabase.Server is not null) await StartAsync();
+        if (PostgresDatabase.Server is null) return;
+        await StartAsync();
+        await AddAsync(TestUser.Admin.ToAccount());
     }
 
     public Task DisposeAsync() => _database.DisposeAsync();

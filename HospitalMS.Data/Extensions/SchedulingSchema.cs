@@ -64,4 +64,47 @@ internal static class SchedulingSchema
         """CREATE INDEX IF NOT EXISTS "IX_Appointments_DoctorUserId_ScheduledAtUtc" ON "Appointments" ("DoctorUserId", "ScheduledAtUtc")""",
         """CREATE INDEX IF NOT EXISTS "IX_Appointments_PatientId_ScheduledAtUtc" ON "Appointments" ("PatientId", "ScheduledAtUtc")"""
     ];
+
+    public static readonly string[] VisitWorkflow =
+    [
+        """ALTER TABLE "Appointments" ADD COLUMN IF NOT EXISTS "ArrivedAtUtc" timestamp with time zone""",
+        """ALTER TABLE "Appointments" ADD COLUMN IF NOT EXISTS "QueueNumber" integer""",
+        """ALTER TABLE "Appointments" ADD COLUMN IF NOT EXISTS "IsWalkIn" boolean NOT NULL DEFAULT FALSE""",
+        """CREATE INDEX IF NOT EXISTS "IX_Appointments_ArrivedAtUtc" ON "Appointments" ("ArrivedAtUtc")""",
+        """
+        CREATE TABLE IF NOT EXISTS "AppointmentStatusChanges" (
+            "Id" uuid NOT NULL,
+            "AppointmentId" uuid NOT NULL,
+            "FromStatus" character varying(30),
+            "ToStatus" character varying(30) NOT NULL,
+            "ChangedAtUtc" timestamp with time zone NOT NULL,
+            "ChangedByUserId" uuid NOT NULL,
+            "Reason" character varying(500),
+            CONSTRAINT "PK_AppointmentStatusChanges" PRIMARY KEY ("Id"),
+            CONSTRAINT "FK_AppointmentStatusChanges_Appointment" FOREIGN KEY ("AppointmentId") REFERENCES "Appointments" ("Id") ON DELETE CASCADE,
+            CONSTRAINT "FK_AppointmentStatusChanges_ChangedBy" FOREIGN KEY ("ChangedByUserId") REFERENCES "Users" ("Id") ON DELETE RESTRICT
+        )
+        """,
+        """CREATE INDEX IF NOT EXISTS "IX_AppointmentStatusChanges_AppointmentId_ChangedAtUtc" ON "AppointmentStatusChanges" ("AppointmentId", "ChangedAtUtc")""",
+        """ALTER TABLE "LabOrders" ADD COLUMN IF NOT EXISTS "ReviewedAtUtc" timestamp with time zone""",
+        """ALTER TABLE "LabOrders" ADD COLUMN IF NOT EXISTS "ReviewedByUserId" uuid REFERENCES "Users" ("Id") ON DELETE RESTRICT""",
+        """ALTER TABLE "ImagingRequests" ADD COLUMN IF NOT EXISTS "ReviewedAtUtc" timestamp with time zone""",
+        """ALTER TABLE "ImagingRequests" ADD COLUMN IF NOT EXISTS "ReviewedByUserId" uuid REFERENCES "Users" ("Id") ON DELETE RESTRICT""",
+        // One open encounter per appointment. An old database may already have two; that must not stop the
+        // application from starting. The services check the rule as well, one request at a time.
+        """
+        DO $$
+        BEGIN
+            IF EXISTS (
+                SELECT 1 FROM "ClinicalEncounters" WHERE "AppointmentId" IS NOT NULL AND NOT "IsClosed"
+                GROUP BY "AppointmentId" HAVING count(*) > 1
+            ) THEN
+                RAISE WARNING 'Some appointments have more than one open encounter; UX_ClinicalEncounters_OpenAppointment was not created.';
+            ELSE
+                CREATE UNIQUE INDEX IF NOT EXISTS "UX_ClinicalEncounters_OpenAppointment" ON "ClinicalEncounters" ("AppointmentId")
+                    WHERE "AppointmentId" IS NOT NULL AND NOT "IsClosed";
+            END IF;
+        END $$
+        """
+    ];
 }

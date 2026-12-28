@@ -70,8 +70,10 @@ public sealed class AppointmentOverlapGuard(HospitalDbContext dbContext, ILogger
         var allOverlaps = await overlaps.CountAsync(cancellationToken);
         var upcomingInvalid = await invalid.CountAsync(i => i.IsUpcoming, cancellationToken);
         var allInvalid = await invalid.CountAsync(cancellationToken);
-        var available = await ExistsAsync("SELECT 1 FROM pg_available_extensions WHERE name = 'btree_gist'", cancellationToken);
-        var installed = await ExistsAsync("SELECT 1 FROM pg_extension WHERE extname = 'btree_gist'", cancellationToken);
+        var available = await dbContext.Database.SqlQuery<bool>(
+            $"SELECT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'btree_gist') AS \"Value\"").SingleAsync(cancellationToken);
+        var installed = await dbContext.Database.SqlQuery<bool>(
+            $"SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'btree_gist') AS \"Value\"").SingleAsync(cancellationToken);
 
         return new AppointmentOverlapReport(
             Supported: true,
@@ -100,21 +102,12 @@ public sealed class AppointmentOverlapGuard(HospitalDbContext dbContext, ILogger
             await dbContext.Database.ExecuteSqlRawAsync("CREATE EXTENSION IF NOT EXISTS btree_gist", cancellationToken);
 
             var from = DateTime.UtcNow.Date.ToString("yyyy-MM-dd");
-            await AddAsync(DoctorConstraint, "DoctorUserId");
-            await AddAsync(PatientConstraint, "PatientId");
+            await dbContext.Database.ExecuteSqlRawAsync(ConstraintSql(DoctorConstraint, "DoctorUserId", from), cancellationToken);
+            await dbContext.Database.ExecuteSqlRawAsync(ConstraintSql(PatientConstraint, "PatientId", from), cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
             logger.LogInformation("PostgreSQL now refuses overlapping appointments from {From} on.", from);
             return true;
-
-            // Only fixed names and a date go into this statement; PostgreSQL takes no parameters here.
-            Task AddAsync(string name, string column) => dbContext.Database.ExecuteSqlRawAsync($"""
-                ALTER TABLE "Appointments" ADD CONSTRAINT "{name}" EXCLUDE USING gist (
-                    "{column}" WITH =,
-                    tsrange("ScheduledAtUtc" AT TIME ZONE 'UTC',
-                            ("ScheduledAtUtc" AT TIME ZONE 'UTC') + make_interval(mins => "DurationMinutes")) WITH &&)
-                WHERE ("Status" NOT IN ('Cancelled', 'NoShow') AND "ScheduledAtUtc" >= '{from} 00:00:00+00')
-                """, cancellationToken);
         }
         catch (PostgresException ex)
         {
@@ -131,8 +124,14 @@ public sealed class AppointmentOverlapGuard(HospitalDbContext dbContext, ILogger
             $"SELECT count(*)::int AS \"Value\" FROM pg_constraint WHERE conname IN ({DoctorConstraint}, {PatientConstraint}) AND convalidated")
             .SingleAsync(cancellationToken) == 2;
 
-    private async Task<bool> ExistsAsync(string sql, CancellationToken cancellationToken) =>
-        await dbContext.Database.SqlQueryRaw<bool>($"SELECT EXISTS ({sql}) AS \"Value\"").SingleAsync(cancellationToken);
+    // PostgreSQL takes no parameters in this statement. Only fixed names and a date go into it.
+    private static string ConstraintSql(string name, string column, string from) => $"""
+        ALTER TABLE "Appointments" ADD CONSTRAINT "{name}" EXCLUDE USING gist (
+            "{column}" WITH =,
+            tsrange("ScheduledAtUtc" AT TIME ZONE 'UTC',
+                    ("ScheduledAtUtc" AT TIME ZONE 'UTC') + make_interval(mins => "DurationMinutes")) WITH &&)
+        WHERE ("Status" NOT IN ('Cancelled', 'NoShow') AND "ScheduledAtUtc" >= '{from} 00:00:00+00')
+        """;
 }
 
 public static class OverlapConstraintStartup

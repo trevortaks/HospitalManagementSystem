@@ -20,7 +20,7 @@ internal static class AdvisoryLocks
         try
         {
             foreach (var key in keys.Distinct().Order(StringComparer.Ordinal))
-                await dbContext.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
+                await dbContext.LockAsync(key, cancellationToken);
             return transaction;
         }
         catch
@@ -28,5 +28,12 @@ internal static class AdvisoryLocks
             await transaction.DisposeAsync();
             throw;
         }
+    }
+
+    /// <summary>One more lock in the running transaction.</summary>
+    public static async Task LockAsync(this HospitalDbContext dbContext, string key, CancellationToken cancellationToken)
+    {
+        if (dbContext.Database.IsRelational())
+            await dbContext.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
     }
 }

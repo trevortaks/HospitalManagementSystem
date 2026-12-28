@@ -72,6 +72,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<EmployeeRecord> EmployeeRecords => Set<EmployeeRecord>();
     public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
+    public DbSet<AppointmentStatusChange> AppointmentStatusChanges => Set<AppointmentStatusChange>();
     public DbSet<DoctorSchedule> DoctorSchedules => Set<DoctorSchedule>();
     public DbSet<DoctorDateChange> DoctorDateChanges => Set<DoctorDateChange>();
 
@@ -184,6 +185,18 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.HasIndex(a => a.ScheduledAtUtc);
             entity.HasIndex(a => new { a.DoctorUserId, a.ScheduledAtUtc });
             entity.HasIndex(a => new { a.PatientId, a.ScheduledAtUtc });
+            entity.HasIndex(a => a.ArrivedAtUtc);
+        });
+
+        modelBuilder.Entity<AppointmentStatusChange>(entity =>
+        {
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.FromStatus).HasMaxLength(30);
+            entity.Property(c => c.ToStatus).HasMaxLength(30).IsRequired();
+            entity.Property(c => c.Reason).HasMaxLength(500);
+            entity.HasOne(c => c.Appointment).WithMany(a => a.StatusChanges).HasForeignKey(c => c.AppointmentId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(c => c.ChangedByUser).WithMany().HasForeignKey(c => c.ChangedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(c => new { c.AppointmentId, c.ChangedAtUtc });
         });
 
         modelBuilder.Entity<DoctorSchedule>(entity =>
@@ -434,6 +447,11 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .HasForeignKey(o => o.OrderedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            entity.HasOne(o => o.ReviewedByUser)
+                .WithMany()
+                .HasForeignKey(o => o.ReviewedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             entity.HasOne(o => o.Panel)
                 .WithMany()
                 .HasForeignKey(o => o.PanelId)
@@ -488,6 +506,11 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.HasOne(r => r.RequestedByUser)
                 .WithMany()
                 .HasForeignKey(r => r.RequestedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(r => r.ReviewedByUser)
+                .WithMany()
+                .HasForeignKey(r => r.ReviewedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(r => r.PatientId);
