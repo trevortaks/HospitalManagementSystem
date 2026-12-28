@@ -1,11 +1,12 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace HospitalMS.Business.Services;
 
-public sealed class HRService(HospitalDbContext dbContext) : IHRService
+public sealed class HRService(HospitalDbContext dbContext, HospitalClock clock) : IHRService
 {
     // ── Departments ─────────────────────────────────────────────────────────
 
@@ -141,8 +142,8 @@ public sealed class HRService(HospitalDbContext dbContext) : IHRService
         {
             EmployeeRecordId = request.EmployeeRecordId,
             LeaveType        = request.LeaveType,
-            StartDate        = request.StartDate.ToUniversalTime(),
-            EndDate          = request.EndDate.ToUniversalTime(),
+            StartDate        = ToUtcDate(request.StartDate),
+            EndDate          = ToUtcDate(request.EndDate),
             Reason           = request.Reason,
             Status           = LeaveRequestStatus.Pending,
             RequestedAtUtc   = DateTime.UtcNow
@@ -192,7 +193,8 @@ public sealed class HRService(HospitalDbContext dbContext) : IHRService
         }
 
         await dbContext.SaveChangesAsync(ct);
-        return await GetLeaveResponse(id, ct);
+        var response = await GetLeaveResponse(id, ct);
+        return request.Approved ? response with { AffectedAppointments = await CountAppointmentsAsync(leave, ct) } : response;
     }
 
     public async Task<LeaveRequestResponse> CancelLeaveRequestAsync(Guid id, CancellationToken ct = default)
@@ -242,6 +244,13 @@ public sealed class HRService(HospitalDbContext dbContext) : IHRService
 
     // ── Helpers ─────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// The form sends a calendar day without a zone. It is stored as midnight UTC of that day, whatever the
+    /// zone of the server, because doctors' availability reads the day back from it.
+    /// </summary>
+    private static DateTime ToUtcDate(DateTime value) =>
+        value.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : value.ToUniversalTime();
+
     private async Task<string> GenerateEmployeeNumberAsync(CancellationToken ct)
     {
         var count = await dbContext.EmployeeRecords.CountAsync(ct);
@@ -256,6 +265,19 @@ public sealed class HRService(HospitalDbContext dbContext) : IHRService
             .AsNoTracking()
             .FirstAsync(d => d.Id == id, ct);
         return ToDeptResponse(dept);
+    }
+
+    /// <summary>Upcoming appointments with this employee during the leave. They stay booked until someone reschedules them.</summary>
+    private async Task<int> CountAppointmentsAsync(LeaveRequest leave, CancellationToken ct)
+    {
+        // Leave dates are calendar days stored as midnight UTC, whatever the hospital's time zone.
+        var from = clock.Day(DateOnly.FromDateTime(leave.StartDate)).FromUtc;
+        var to = clock.Day(DateOnly.FromDateTime(leave.EndDate)).ToUtc;
+        var now = clock.UtcNow;
+        var userId = await dbContext.EmployeeRecords.Where(e => e.Id == leave.EmployeeRecordId).Select(e => e.UserId).FirstAsync(ct);
+        return await dbContext.Appointments.CountAsync(a => a.DoctorUserId == userId
+            && a.ScheduledAtUtc >= from && a.ScheduledAtUtc < to && a.ScheduledAtUtc >= now
+            && a.Status != AppointmentStatus.Cancelled && a.Status != AppointmentStatus.NoShow, ct);
     }
 
     private async Task<LeaveRequestResponse> GetLeaveResponse(Guid id, CancellationToken ct)

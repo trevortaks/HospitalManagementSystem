@@ -29,7 +29,7 @@ public sealed class EncounterChoicesTests : IntegrationTestBase
     [Fact]
     public async Task GetChoicesAsync_ListsOnlyThatPatient_OpenFirstThenNewest()
     {
-        var choices = await new EncounterService(Context).GetChoicesAsync(_patientId);
+        var choices = await TestServices.Encounters(Context).GetChoicesAsync(_patientId);
 
         Assert.Equal([2, 1, 3], choices.Select(c => c.StartedAtUtc.Day));
         Assert.Equal([false, false, true], choices.Select(c => c.IsClosed));

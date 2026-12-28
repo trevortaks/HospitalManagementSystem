@@ -165,7 +165,7 @@ public sealed class PatientLinkServiceTests : IntegrationTestBase
         await _service.RevokeAsync(request.Id, _clerk.Id, "Wrong record.");
 
         Assert.Null(await LinkedRecordAsync());
-        Assert.Null(await new PortalService(CreateContext()).GetProfileAsync(_account.Id));
+        Assert.Null(await TestServices.Portal(CreateContext()).GetProfileAsync(_account.Id));
         await Assert.ThrowsAsync<InvalidOperationException>(() => _service.RevokeAsync(request.Id, _clerk.Id, "Again."));
     }
 }

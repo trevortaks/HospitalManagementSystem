@@ -23,7 +23,7 @@ public sealed class HRServiceTests : IntegrationTestBase
     public override async Task InitializeAsync()
     {
         await base.InitializeAsync();
-        _service = new HRService(Context);
+        _service = new HRService(Context, new HospitalMS.Common.Time.HospitalClock());
     }
 
     // ── Departments ──────────────────────────────────────────────────────────

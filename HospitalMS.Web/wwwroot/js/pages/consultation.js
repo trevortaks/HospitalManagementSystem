@@ -1,4 +1,4 @@
-// AppointmentOrders/Index: placing an order reloads the page, so save unsaved notes first.
+// AppointmentOrders/Index: placing an order or completing the visit leaves the page, so save unsaved notes first.
 const notesForm = document.getElementById('notesForm');
 if (notesForm) {
     let dirty = false;
@@ -23,7 +23,7 @@ if (notesForm) {
             form.submit();
         } catch {
             saving = false;
-            window.alert('Your notes could not be saved, so the order was not placed. Please try again.');
+            window.alert('Your notes could not be saved, so nothing else was done. Please try again.');
         }
     }));
 }

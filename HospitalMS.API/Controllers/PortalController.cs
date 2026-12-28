@@ -38,6 +38,25 @@ public sealed class PortalController(IPortalService portalService, IPatientLinkS
     public async Task<IActionResult> GetDoctors(CancellationToken cancellationToken) =>
         Ok(await portalService.GetDoctorsAsync(cancellationToken));
 
+    /// <summary>Free times only: nothing about other patients or why a time is missing.</summary>
+    [HttpGet("doctors/{doctorId:guid}/times")]
+    public Task<IActionResult> GetAvailableTimes(
+        Guid doctorId, [FromQuery] DateOnly date, [FromQuery] int? duration, [FromQuery] Guid? exceptAppointmentId, CancellationToken cancellationToken) =>
+        AnswerAsync(() => portalService.GetAvailableTimesAsync(User.GetUserId(), doctorId, date, duration, exceptAppointmentId, cancellationToken));
+
+    [HttpGet("doctors/{doctorId:guid}/days")]
+    public Task<IActionResult> GetAvailableDays(
+        Guid doctorId, [FromQuery] DateOnly from, [FromQuery] int? duration, [FromQuery] Guid? exceptAppointmentId,
+        CancellationToken cancellationToken, [FromQuery] int days = 14) =>
+        AnswerAsync(() => portalService.GetAvailableDaysAsync(User.GetUserId(), doctorId, from, days, duration, exceptAppointmentId, cancellationToken));
+
+    private async Task<IActionResult> AnswerAsync<T>(Func<Task<T?>> get) where T : class
+    {
+        try { return await get() is { } answer ? Ok(answer) : NotFound(new { message = NotLinked }); }
+        catch (KeyNotFoundException) { return NotFound(new { message = "The doctor or appointment was not found." }); }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+    }
+
     [HttpGet("dashboard")]
     public async Task<IActionResult> GetDashboard(CancellationToken cancellationToken)
     {

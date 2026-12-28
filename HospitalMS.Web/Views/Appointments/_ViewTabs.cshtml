@@ -1,0 +1,10 @@
+@model string
+<nav class="view-tabs" aria-label="Appointment views">
+    <a asp-controller="Appointments" asp-action="Index" class="view-tab @(Model == "list" ? "active" : "")" aria-current="@(Model == "list" ? "page" : null)">List</a>
+    @foreach (var view in new[] { CalendarViewModel.Day, CalendarViewModel.Week, CalendarViewModel.Month })
+    {
+        <a asp-controller="Appointments" asp-action="Calendar" asp-route-view="@view"
+           asp-route-date="@ViewBag.CalendarDate" asp-route-doctorUserId="@ViewBag.CalendarDoctor" asp-route-status="@ViewBag.CalendarStatus"
+           class="view-tab @(Model == view ? "active" : "")" aria-current="@(Model == view ? "page" : null)">@char.ToUpper(view[0])@view[1..]</a>
+    }
+</nav>

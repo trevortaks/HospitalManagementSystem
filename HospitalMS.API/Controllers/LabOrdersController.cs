@@ -1,3 +1,4 @@
+using HospitalMS.API.Infrastructure;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
@@ -33,7 +34,8 @@ public sealed class LabOrdersController(ILabService labService) : ControllerBase
     [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> Create([FromBody] CreateLabOrderRequest request, CancellationToken cancellationToken)
     {
-        var order = await labService.CreateOrderAsync(request, cancellationToken);
+        var order = await labService.CreateOrderAsync(
+            request with { OrderedByUserId = User.GetSigner(request.OrderedByUserId) }, cancellationToken);
         return CreatedAtAction(nameof(GetById), new { id = order.Id }, order);
     }
 
@@ -69,7 +71,8 @@ public sealed class LabOrdersController(ILabService labService) : ControllerBase
     {
         try
         {
-            var order = await labService.AddResultAsync(id, request, cancellationToken);
+            var order = await labService.AddResultAsync(
+                id, request with { RecordedByUserId = User.GetUserId() }, cancellationToken);
             return Ok(order);
         }
         catch (KeyNotFoundException) { return NotFound(); }

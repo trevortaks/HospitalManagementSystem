@@ -1,0 +1,23 @@
+@model TimelinePage
+@{
+    ViewData["Title"] = "My Visits";
+    ViewData["ActivePage"] = "Portal";
+}
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-action="Index" class="pf-breadcrumb-link">My Health Portal</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="pf-breadcrumb-current">My Visits</span>
+        </div>
+        <h1 class="page-header-title">My Visits</h1>
+        <div class="page-header-subtitle">Your appointments, visits and prescriptions, newest first · Times in @Clock.ZoneName</div>
+    </div>
+</div>
+
+<partial name="_Timeline" model="Model" />
+
+@section Scripts {
+    <script src="~/js/pages/timeline.js" asp-append-version="true"></script>
+}

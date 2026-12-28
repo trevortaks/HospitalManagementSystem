@@ -23,7 +23,7 @@
     </a>
 </div>
 
-<form asp-action="Create" method="post" novalidate>
+<form asp-action="Create" asp-route-walkIn="@(Context.Request.Query["walkIn"] == "true" ? "true" : null)" method="post" novalidate>
     <div class="row g-4 align-items-start">
 
         <div class="col-lg-8">

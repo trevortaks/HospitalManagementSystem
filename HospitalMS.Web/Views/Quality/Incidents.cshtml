@@ -72,7 +72,7 @@
                             <td><span class="badge bg-light text-dark border">@inc.IncidentType</span></td>
                             <td><span class="badge @SeverityBadge(inc.Severity)">@inc.Severity</span></td>
                             <td><span class="badge @StatusBadge(inc.Status)">@inc.Status</span></td>
-                            <td class="small text-muted">@inc.OccurredAtUtc.ToString("dd MMM yyyy")</td>
+                            <td class="small text-muted">@Clock.ToLocal(inc.OccurredAtUtc).ToString("dd MMM yyyy")</td>
                             <td class="small">@inc.ReportedByUsername</td>
                             <td class="small text-muted">@(inc.AssignedToUsername ?? "—")</td>
                             <td>

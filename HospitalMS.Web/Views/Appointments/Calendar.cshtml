@@ -1,0 +1,169 @@
+@model CalendarViewModel
+@using HospitalMS.Business.Models
+@using HospitalMS.Business.Services
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = "Appointment Calendar";
+    ViewData["ActivePage"] = "Appointments";
+    ViewBag.CalendarDate = Model.Date.ToString("yyyy-MM-dd");
+    ViewBag.CalendarDoctor = Model.DoctorUserId?.ToString() ?? "";
+    ViewBag.CalendarStatus = Model.Status;
+
+    var canBook = Context.Session.GetString("role") is "Admin" or "Doctor" or "Receptionist";
+    const int MonthEntries = 3;
+
+    string? Go(DateOnly date, string? view = null) => Url.Action("Calendar", new
+    {
+        view = view ?? Model.View, date = date.ToString("yyyy-MM-dd"), doctorUserId = Model.DoctorUserId?.ToString() ?? "", status = Model.Status
+    });
+
+    async Task Entry(AppointmentResponse a, bool withDoctor)
+    {
+        <a asp-action="Details" asp-route-id="@a.Id" class="cal-entry cal-entry--@a.Status.ToLowerInvariant()">
+            <span class="cal-time">@Clock.ToLocal(a.ScheduledAtUtc).ToString("HH:mm")–@Clock.ToLocal(a.EndsAtUtc).ToString("HH:mm")</span>
+            <span class="cal-name">@a.PatientName</span>
+            <span class="cal-meta">@(withDoctor ? $"{a.DoctorName} · " : "")@AppointmentLifecycle.Label(a.Status)</span>
+        </a>
+    }
+
+    void Away(UnavailablePeriod away, DateOnly date)
+    {
+        var whole = away.EndUtc - away.StartUtc >= TimeSpan.FromHours(20);
+        <div class="cal-away">@if (!whole) { <span class="cal-time">@Clock.ToLocal(away.StartUtc).ToString("HH:mm")–@Clock.ToLocal(away.EndUtc).ToString("HH:mm")</span> } @away.Label</div>
+    }
+
+    async Task Free(CalendarDay day)
+    {
+        if (day.Doctor is not { FreeTimes.Count: > 0 } doctor) { return; }
+        <div class="cal-free">
+            <div class="cal-free-label">Free@(doctor.HasHours ? "" : " (no working hours set)")</div>
+            <div class="slot-times">
+                @foreach (var t in doctor.FreeTimes)
+                {
+                    @if (canBook)
+                    {
+                        <a class="slot-chip" asp-action="Create" asp-route-doctorUserId="@Model.DoctorUserId"
+                           asp-route-start="@Clock.ToLocal(t.StartUtc).ToString("yyyy-MM-ddTHH:mm")" asp-route-minutes="@((int)(t.EndUtc - t.StartUtc).TotalMinutes)"
+                           aria-label="Book @t.Label on @day.Date.ToString("d MMMM")">@t.Label</a>
+                    }
+                    else
+                    {
+                        <span class="slot-chip slot-chip--plain">@t.Label</span>
+                    }
+                }
+            </div>
+        </div>
+    }
+
+    // Appointments and unavailable parts of the day in the order of the clock.
+    async Task Schedule(CalendarDay day, bool withDoctor)
+    {
+        var rows = day.Appointments.Select(a => (At: a.ScheduledAtUtc, Appointment: (AppointmentResponse?)a, Away: (UnavailablePeriod?)null))
+            .Concat((day.Doctor?.Unavailable ?? []).Select(u => (At: u.StartUtc, Appointment: (AppointmentResponse?)null, Away: (UnavailablePeriod?)u)))
+            .OrderBy(r => r.At).ToList();
+        foreach (var row in rows)
+        {
+            if (row.Appointment is not null) { await Entry(row.Appointment, withDoctor); } else { Away(row.Away!, day.Date); }
+        }
+        if (rows.Count == 0) { <div class="cal-none">No appointments</div> }
+        await Free(day);
+    }
+}
+
+<div class="page-header">
+    <div>
+        <div class="section-label">Clinic</div>
+        <h1 class="page-header-title">@Model.Heading</h1>
+        <div class="page-header-subtitle">Times in @Clock.ZoneName@(Model.DoctorUserId is null ? " · Choose a doctor to see free times" : "")</div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="@Go(Model.Previous)" class="pf-back-btn" rel="prev" aria-label="Previous @Model.View">‹ Previous</a>
+        <a href="@Go(Model.Today)" class="pf-back-btn">Today</a>
+        <a href="@Go(Model.Next)" class="pf-back-btn" rel="next" aria-label="Next @Model.View">Next ›</a>
+        <a asp-roles="Admin,Doctor,Receptionist" asp-action="Create" asp-route-doctorUserId="@Model.DoctorUserId" class="btn-primary-dash">+ New Appointment</a>
+    </div>
+</div>
+
+<partial name="_ViewTabs" model="Model.View" />
+
+<form method="get" class="filter-bar">
+    <input type="hidden" name="view" value="@Model.View" />
+    <div class="filter-field">
+        <label class="pf-label" for="calDoctor">Doctor</label>
+        <select id="calDoctor" name="doctorUserId" class="pf-input" data-autosubmit>
+            <option value="">All doctors</option>
+            @foreach (var d in Model.Doctors) { <option value="@d.Id" selected="@(d.Id == Model.DoctorUserId)">@d.Name</option> }
+        </select>
+    </div>
+    <div class="filter-field">
+        <label class="pf-label" for="calStatus">Status</label>
+        <select id="calStatus" name="status" class="pf-input" data-autosubmit>
+            <option value="">All except cancelled and no-show</option>
+            @foreach (var s in AppointmentStatus.All) { <option value="@s" selected="@(s == Model.Status)">@AppointmentLifecycle.Label(s)</option> }
+        </select>
+    </div>
+    <div class="filter-field">
+        <label class="pf-label" for="calDate">Go to date</label>
+        <input id="calDate" name="date" type="date" class="pf-input" value="@Model.Date.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="filter-actions"><button type="submit" class="btn-primary-dash">Show</button></div>
+</form>
+
+@if (Model.View == CalendarViewModel.Day)
+{
+    var day = Model.Days[0];
+    if (Model.DoctorUserId is not null)
+    {
+        <div class="dash-card cal-day cal-day--single">@{ await Schedule(day, false); }</div>
+    }
+    else if (day.Appointments.Count == 0)
+    {
+        <div class="dash-card"><div class="dash-card-note">No appointments on this day.</div></div>
+    }
+    else
+    {
+        <div class="cal-doctors">
+            @foreach (var doctor in day.Appointments.GroupBy(a => (a.DoctorUserId, a.DoctorName)).OrderBy(g => g.Key.DoctorName))
+            {
+                <section class="dash-card">
+                    <div class="dash-card-header">
+                        <h2 class="dash-card-title">@doctor.Key.DoctorName</h2>
+                        <a class="dash-card-action" asp-action="Calendar" asp-route-view="day" asp-route-date="@day.Date.ToString("yyyy-MM-dd")" asp-route-doctorUserId="@doctor.Key.DoctorUserId">Free times</a>
+                    </div>
+                    <div class="cal-day">@foreach (var a in doctor) { await Entry(a, false); }</div>
+                </section>
+            }
+        </div>
+    }
+}
+else if (Model.View == CalendarViewModel.Week)
+{
+    <div class="cal-week">
+        @foreach (var day in Model.Days)
+        {
+            <section class="cal-cell @(day.Date == Model.Today ? "cal-cell--today" : "")">
+                <h2 class="cal-date"><a href="@Go(day.Date, CalendarViewModel.Day)">@day.Date.ToString("ddd d MMM")</a></h2>
+                @{ await Schedule(day, Model.DoctorUserId is null); }
+            </section>
+        }
+    </div>
+}
+else
+{
+    <div class="cal-month">
+        @foreach (var day in Model.Days.Take(7)) { <div class="cal-weekday" aria-hidden="true">@day.Date.ToString("ddd")</div> }
+        @foreach (var day in Model.Days)
+        {
+            var away = day.Doctor?.Unavailable.FirstOrDefault(u => u.EndUtc - u.StartUtc >= TimeSpan.FromHours(20));
+            <section class="cal-cell @(day.Date == Model.Today ? "cal-cell--today" : "") @(day.Date.Month != Model.Date.Month ? "cal-cell--outside" : "")">
+                <h2 class="cal-date">
+                    <a href="@Go(day.Date, CalendarViewModel.Day)" aria-label="@day.Date.ToString("dddd d MMMM"), @day.Appointments.Count appointments">@day.Date.Day</a>
+                    @if (day.Doctor is { FreeTimes.Count: > 0 } d) { <span class="cal-count">@d.FreeTimes.Count free</span> }
+                </h2>
+                @if (away is not null) { Away(away, day.Date); }
+                @foreach (var a in day.Appointments.Take(MonthEntries)) { await Entry(a, false); }
+                @if (day.Appointments.Count > MonthEntries) { <a href="@Go(day.Date, CalendarViewModel.Day)" class="cal-more">+@(day.Appointments.Count - MonthEntries) more</a> }
+            </section>
+        }
+    </div>
+}

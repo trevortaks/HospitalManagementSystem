@@ -1,0 +1,18 @@
+@model IReadOnlyList<HospitalMS.Business.Models.AffectedAppointment>
+<div class="table-responsive">
+    <table class="dash-table">
+        <thead><tr><th>Appointment</th><th>Patient</th><th>Doctor</th><th>Problem</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+        <tbody>
+            @foreach (var a in Model)
+            {
+                <tr>
+                    <td class="fw-semibold text-nowrap"><a asp-controller="Appointments" asp-action="Details" asp-route-id="@a.Id">@Clock.ToLocal(a.ScheduledAtUtc).ToString("ddd d MMM yyyy, HH:mm")</a><div class="patient-mrn">@a.DurationMinutes min</div></td>
+                    <td><span class="patient-name">@a.PatientName</span><div class="patient-mrn">@a.PatientMrn@(a.PatientPhone is null ? "" : $" · {a.PatientPhone}")</div></td>
+                    <td>@a.DoctorName</td>
+                    <td>@a.Problem</td>
+                    <td class="text-end"><a asp-controller="Appointments" asp-action="Edit" asp-route-id="@a.Id" class="btn btn-sm btn-primary">Reschedule</a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

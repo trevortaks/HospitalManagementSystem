@@ -18,7 +18,9 @@ public sealed class PostgresSchemaTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _database.InitializeAsync();
-        if (PostgresDatabase.Server is not null) await StartAsync();
+        if (PostgresDatabase.Server is null) return;
+        await StartAsync();
+        await AddAsync(TestUser.Admin.ToAccount());
     }
 
     public Task DisposeAsync() => _database.DisposeAsync();
@@ -29,6 +31,16 @@ public sealed class PostgresSchemaTests : IAsyncLifetime
         await using var services = new ServiceCollection().AddLogging()
             .AddScoped(_ => _database.CreateContext()).BuildServiceProvider();
         await services.InitializeHospitalDatabaseAsync();
+    }
+
+    [PostgresFact]
+    public async Task TheAppsCanStartTogether_OnADatabaseWithoutTables()
+    {
+        await using (var context = _database.CreateContext())
+            await context.Database.ExecuteSqlRawAsync("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(StartAsync)));
+        await AddAsync(TestUser.Admin.ToAccount());
     }
 
     private async Task<T> AddAsync<T>(T entity) where T : class
@@ -104,7 +116,7 @@ public sealed class PostgresSchemaTests : IAsyncLifetime
         var time = DateTime.UtcNow.Date.AddDays(3).AddHours(9);
 
         var booked = await CountSuccessesAsync(8, (context, i) =>
-            new PortalService(context).BookAppointmentAsync(patients[i].Id, new(doctor.Id, time)));
+            TestServices.Portal(context).BookAppointmentAsync(patients[i].Id, new(doctor.Id, time)));
 
         Assert.Equal(1, booked);
         await using var check = _database.CreateContext();

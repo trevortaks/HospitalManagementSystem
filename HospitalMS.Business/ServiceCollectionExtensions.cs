@@ -1,12 +1,15 @@
 using HospitalMS.Business.Repositories;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Audit;
+using HospitalMS.Common.Auth;
 using HospitalMS.Common.Storage;
+using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Logging;
 
 namespace HospitalMS.Business;
 
@@ -42,10 +45,22 @@ public static class ServiceCollectionExtensions
 
     public static IServiceCollection AddHospitalBusinessServices(this IServiceCollection services)
     {
+        services.AddScoped<ICurrentUser, HttpCurrentUser>();
+        services.AddSingleton<HospitalTimeZone>();
+        services.AddScoped(sp => sp.GetRequiredService<HospitalTimeZone>().Clock);
+        services.AddScoped<IHospitalSettingsService, HospitalSettingsService>();
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
         services.AddScoped<IPatientService, PatientService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddSingleton(sp => SchedulingOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>()));
+        services.AddScoped<IAvailabilityService, AvailabilityService>();
+        services.AddScoped<IDoctorScheduleService, DoctorScheduleService>();
+        services.AddScoped<IAppointmentScheduler, AppointmentScheduler>();
+        services.AddScoped<AppointmentOverlapGuard>();
         services.AddScoped<IAppointmentService, AppointmentService>();
+        services.AddScoped<IVisitQueueService, VisitQueueService>();
+        services.AddScoped<IResultReviewService, ResultReviewService>();
+        services.AddScoped<IPatientTimelineService, PatientTimelineService>();
         services.AddScoped<ICalendarFeedService, CalendarFeedService>();
         services.AddScoped<IEncounterService, EncounterService>();
         services.AddScoped<IMedicationService, MedicationService>();

@@ -1,17 +1,9 @@
 @model PortalAppointmentsViewModel
+@using HospitalMS.Business.Services
 @using HospitalMS.Data.Persistence.Entities
 @{
     ViewData["Title"] = "My Appointments";
     ViewData["ActivePage"] = "Portal";
-
-    string StatusClass(string s) => s switch {
-        AppointmentStatus.Completed  => "appt-badge--completed",
-        AppointmentStatus.Cancelled  => "appt-badge--cancelled",
-        AppointmentStatus.NoShow     => "appt-badge--noshow",
-        AppointmentStatus.Confirmed  => "appt-badge--confirmed",
-        AppointmentStatus.InProgress => "appt-badge--inprogress",
-        _                             => "appt-badge--scheduled"
-    };
 }
 
 <div class="page-header">
@@ -77,15 +69,16 @@
                         <tr>
                             <td class="pt-fullname"><partial name="_LocalTime" model="a.ScheduledAtUtc" /></td>
                             <td>@a.DoctorName</td>
-                            <td><span class="pt-mrn-badge">@a.Type</span></td>
+                            <td><span class="pt-mrn-badge">@AppointmentType.Label(a.Type)</span></td>
                             <td>@(a.Reason ?? "—")</td>
                             <td>@a.DurationMinutes min</td>
-                            <td><span class="appt-status-badge @StatusClass(a.Status)">@a.Status</span></td>
+                            <td><partial name="_StatusBadge" model="a.Status" /></td>
                             <td class="text-end text-nowrap">
                                 @if (a.CanChange)
                                 {
                                     <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#rescheduleModal"
-                                            data-action="@Url.Action("RescheduleAppointment", new { id = a.Id })" data-doctor="@a.DoctorName">Reschedule</button>
+                                            data-action="@Url.Action("RescheduleAppointment", new { id = a.Id })" data-doctor="@a.DoctorName"
+                                            data-doctor-id="@a.DoctorUserId" data-duration="@a.DurationMinutes" data-appointment-id="@a.Id" data-start="@Clock.ToLocal(a.ScheduledAtUtc).ToString("yyyy-MM-dd")">Reschedule</button>
                                     <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancelModal"
                                             data-action="@Url.Action("CancelAppointment", new { id = a.Id })" data-doctor="@a.DoctorName">Cancel</button>
                                 }
@@ -130,10 +123,10 @@
                         <tr>
                             <td class="pt-fullname"><partial name="_LocalTime" model="a.ScheduledAtUtc" /></td>
                             <td>@a.DoctorName</td>
-                            <td><span class="pt-mrn-badge">@a.Type</span></td>
+                            <td><span class="pt-mrn-badge">@AppointmentType.Label(a.Type)</span></td>
                             <td>@(a.Reason ?? "—")</td>
                             <td>@a.DurationMinutes min</td>
-                            <td><span class="appt-status-badge @StatusClass(a.Status)">@a.Status</span></td>
+                            <td><partial name="_StatusBadge" model="a.Status" /></td>
                         </tr>
                     }
                 </tbody>
@@ -146,7 +139,8 @@
 <div class="modal fade" id="bookApptModal" tabindex="-1" data-open="@(Model.OpenBooking ? "true" : null)" aria-labelledby="bookApptModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <form asp-controller="Portal" asp-action="BookAppointment" method="post" data-busy="Sending…">
+            <form asp-controller="Portal" asp-action="BookAppointment" method="post" data-busy="Sending…"
+                  data-wanted-date="@(Model.Booking.ScheduledAtUtc == default ? null : Clock.ToLocal(Model.Booking.ScheduledAtUtc).ToString("yyyy-MM-dd"))">
                 <div class="modal-header">
                     <h5 class="modal-title" id="bookApptModalLabel">Book New Appointment</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -164,13 +158,7 @@
                                 }
                             </select>
                         </div>
-                        <div class="col-md-6" data-utc-input>
-                            <label class="form-label" for="bookingTime">Date &amp; Time <span class="text-danger">*</span></label>
-                            <input type="datetime-local" id="bookingTime" class="form-control" required />
-                            <input type="hidden" name="ScheduledAtUtc" value="@(Model.Booking.ScheduledAtUtc == default ? "" : Model.Booking.ScheduledAtUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"))" />
-                            <div class="form-text">In your local time.</div>
-                        </div>
-                        <div class="col-md-3">
+                        <div class="col-md-6">
                             <label class="form-label" for="bookingDuration">Duration</label>
                             <select name="DurationMinutes" id="bookingDuration" class="form-select">
                                 @foreach (var minutes in new[] { 15, 30, 45, 60 })
@@ -179,14 +167,23 @@
                                 }
                             </select>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-6">
                             <label class="form-label" for="bookingType">Type</label>
                             <select name="Type" id="bookingType" class="form-select">
                                 @foreach (var type in AppointmentType.All)
                                 {
-                                    <option value="@type" selected="@(type == Model.Booking.Type)">@(type == AppointmentType.FollowUp ? "Follow-Up" : type)</option>
+                                    <option value="@type" selected="@(type == Model.Booking.Type)">@AppointmentType.Label(type)</option>
                                 }
                             </select>
+                        </div>
+                        <div class="col-md-12" data-time-pick>
+                            <label class="form-label" for="bookingDate">Date <span class="text-danger">*</span></label>
+                            <input type="date" id="bookingDate" class="form-control" min="@Clock.Today.ToString("yyyy-MM-dd")" max="@Clock.Today.AddDays(SchedulingPolicy.Portal.MaxDaysAhead ?? 180).ToString("yyyy-MM-dd")" data-pick-date required />
+                            <input type="hidden" name="ScheduledAtUtc" value="@(Model.Booking.ScheduledAtUtc == default ? "" : Model.Booking.ScheduledAtUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"))" />
+                            <div class="form-label mt-3 mb-1" id="bookingTimesLabel">Time <span class="text-danger">*</span> <span class="text-muted fw-normal">(hospital time, @Clock.ZoneName)</span></div>
+                            <div class="slot-times" data-pick-times role="group" aria-labelledby="bookingTimesLabel"></div>
+                            <div class="form-text" data-pick-status role="status"></div>
+                            <button type="button" class="btn btn-sm btn-outline-primary mt-1" data-pick-next hidden></button>
                         </div>
                         <div class="col-md-12">
                             <label class="form-label" for="bookingReason">Reason for visit</label>
@@ -212,11 +209,15 @@
                     <h5 class="modal-title" id="rescheduleModalLabel">Reschedule appointment with <span data-doctor-name></span></h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
-                <div class="modal-body" data-utc-input>
-                    <label class="form-label" for="rescheduleTime">New date &amp; time <span class="text-danger">*</span></label>
-                    <input type="datetime-local" id="rescheduleTime" class="form-control" required />
+                <div class="modal-body" data-time-pick>
+                    <label class="form-label" for="rescheduleDate">Date <span class="text-danger">*</span></label>
+                    <input type="date" id="rescheduleDate" class="form-control" min="@Clock.Today.ToString("yyyy-MM-dd")" max="@Clock.Today.AddDays(SchedulingPolicy.Portal.MaxDaysAhead ?? 180).ToString("yyyy-MM-dd")" data-pick-date required />
                     <input type="hidden" name="ScheduledAtUtc" value="" />
-                    <div class="form-text">In your local time. The hospital confirms the new time.</div>
+                    <div class="form-label mt-3 mb-1" id="rescheduleTimesLabel">Time <span class="text-danger">*</span> <span class="text-muted fw-normal">(hospital time, @Clock.ZoneName)</span></div>
+                    <div class="slot-times" data-pick-times role="group" aria-labelledby="rescheduleTimesLabel"></div>
+                    <div class="form-text" data-pick-status role="status"></div>
+                    <button type="button" class="btn btn-sm btn-outline-primary mt-1" data-pick-next hidden></button>
+                    <div class="form-text">The hospital confirms the new time.</div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="pf-back-btn" data-bs-dismiss="modal">Close</button>

@@ -1,0 +1,39 @@
+@model IReadOnlyList<HospitalMS.Business.Models.UnbilledVisit>
+@{
+    ViewData["Title"] = "To Invoice";
+    ViewData["ActivePage"] = "Unbilled";
+}
+
+<div class="page-header">
+    <div>
+        <div class="section-label">Finance</div>
+        <h1 class="page-header-title">To Invoice</h1>
+        <div class="page-header-subtitle">Finished encounters of the last 30 days without an invoice · @Model.Count</div>
+    </div>
+</div>
+
+<div class="dash-card">
+    @if (Model.Count == 0)
+    {
+        <div class="dash-card-note">Every finished encounter has an invoice.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="dash-table">
+                <thead><tr><th>Finished</th><th>Patient</th><th>Doctor</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+                <tbody>
+                    @foreach (var v in Model)
+                    {
+                        <tr>
+                            <td>@Clock.ToLocal(v.ClosedAtUtc).ToString("d MMM yyyy, HH:mm")</td>
+                            <td><span class="patient-name">@v.PatientName</span><div class="patient-mrn">@v.PatientMrn</div></td>
+                            <td>@v.DoctorName</td>
+                            <td class="text-end"><a asp-action="CreateInvoice" asp-route-patientId="@v.PatientId" asp-route-encounterId="@v.EncounterId" class="btn btn-sm btn-outline-primary">Create invoice</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

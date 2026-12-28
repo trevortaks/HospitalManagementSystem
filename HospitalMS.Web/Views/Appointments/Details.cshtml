@@ -1,0 +1,91 @@
+@model AppointmentDetailsViewModel
+@using HospitalMS.Business
+@using HospitalMS.Business.Services
+@using HospitalMS.Data.Persistence.Entities
+@{
+    var a = Model.Appointment;
+    ViewData["Title"] = "Appointment";
+    ViewData["ActivePage"] = "Appointments";
+}
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-action="Index" class="pf-breadcrumb-link">Appointments</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="pf-breadcrumb-current">Details</span>
+        </div>
+        <h1 class="page-header-title">@a.PatientName</h1>
+        <div class="page-header-subtitle">@a.PatientMrn · @Clock.ToLocal(a.ScheduledAtUtc).ToString("dddd d MMMM yyyy, HH:mm")–@Clock.ToLocal(a.EndsAtUtc).ToString("HH:mm") (@Clock.ZoneName)</div>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        @if (a.Status is AppointmentStatus.Scheduled or AppointmentStatus.Confirmed)
+        {
+            <a asp-roles="Admin,Doctor,Receptionist" asp-action="Edit" asp-route-id="@a.Id" class="pf-back-btn">Reschedule</a>
+        }
+        <partial name="_VisitActions" model="new VisitActionsModel(a.Id, a.PatientId, a.Status, a.PatientName, a.ScheduledAtUtc)" />
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="dash-card h-100">
+            <div class="dash-card-header"><h2 class="dash-card-title">Appointment</h2><partial name="_StatusBadge" model="a.Status" /></div>
+            <dl class="detail-list">
+                <dt>Doctor</dt><dd>@a.DoctorName</dd>
+                <dt>Type</dt><dd>@AppointmentType.Label(a.Type)@(a.IsWalkIn ? " · Walk-in" : "")</dd>
+                <dt>Duration</dt><dd>@a.DurationMinutes minutes</dd>
+                @if (a.ArrivedAtUtc is { } arrived) { <dt>Arrived</dt><dd>@Clock.ToLocal(arrived).ToString("d MMM yyyy, HH:mm")@(a.QueueNumber is { } n ? $" · Queue number {n}" : "")</dd> }
+                <dt>Reason</dt><dd>@(string.IsNullOrWhiteSpace(a.Reason) ? "—" : a.Reason)</dd>
+                <dt>Notes</dt><dd>@(string.IsNullOrWhiteSpace(a.Notes) ? "—" : a.Notes)</dd>
+                @if (a.CancelledReason is not null) { <dt>Cancelled because</dt><dd>@a.CancelledReason</dd> }
+                @if (a.PreConsultVitals is not null)
+                {
+                    <dt>Vitals</dt>
+                    <dd><partial name="_VitalsBadges" model="new VitalsView(a.PreConsultVitals, a.PatientDateOfBirth)" /></dd>
+                }
+            </dl>
+            @if (a.Status is AppointmentStatus.Scheduled or AppointmentStatus.Confirmed)
+            {
+                <div class="dash-card-note">
+                    Add to calendar:
+                    <a href="@AppointmentCalendar.GoogleUrl(a)" target="_blank" rel="noopener noreferrer">Google</a> ·
+                    <a href="@AppointmentCalendar.OutlookUrl(a)" target="_blank" rel="noopener noreferrer">Outlook</a> ·
+                    <a asp-action="CalendarFile" asp-route-id="@a.Id">.ics file</a>
+                </div>
+            }
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="dash-card h-100">
+            <div class="dash-card-header"><h2 class="dash-card-title">History</h2></div>
+            @if (Model.History.Count == 0)
+            {
+                <div class="dash-card-note">No changes are on record. This appointment is from before the history was kept.</div>
+            }
+            else
+            {
+                <ol class="history-list">
+                    @foreach (var h in Model.History)
+                    {
+                        <li>
+                            <div class="fw-semibold">
+                                @(h.FromStatus is null ? (h.ToStatus == AppointmentStatus.Scheduled ? "Booked" : AppointmentLifecycle.Label(h.ToStatus))
+                                    : h.FromStatus == h.ToStatus ? "Changed"
+                                    : $"{AppointmentLifecycle.Label(h.FromStatus)} → {AppointmentLifecycle.Label(h.ToStatus)}")
+                            </div>
+                            <div class="patient-mrn">@Clock.ToLocal(h.ChangedAtUtc).ToString("d MMM yyyy, HH:mm") · @h.ChangedByName</div>
+                            @if (h.Reason is not null) { <div class="small">@h.Reason</div> }
+                        </li>
+                    }
+                </ol>
+            }
+        </div>
+    </div>
+</div>
+
+<partial name="_VisitDialogs" />
+
+@section Scripts {
+    <script src="~/js/pages/vitals-modal.js" asp-append-version="true"></script>
+}

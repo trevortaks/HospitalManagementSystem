@@ -46,7 +46,7 @@
         </div>
         <div style="text-align:right">
             <div style="font-size:1.1rem;font-weight:600">@Model.InvoiceNumber</div>
-            <div style="color:var(--text-muted);font-size:.8rem">@Model.CreatedAtUtc.ToString("dd MMM yyyy")</div>
+            <div style="color:var(--text-muted);font-size:.8rem">@Clock.ToLocal(Model.CreatedAtUtc).ToString("dd MMM yyyy")</div>
         </div>
     </div>
     <div style="margin-top:.5rem;font-size:.85rem"><strong>Patient:</strong> @Model.PatientName (@Model.PatientMrn)</div>
@@ -203,7 +203,7 @@
                                     <td>@p.Method</td>
                                     <td>@(p.ReferenceNumber ?? "—")</td>
                                     <td>@p.RecordedByName</td>
-                                    <td>@p.PaidAtUtc.ToString("MMM d, yyyy HH:mm")</td>
+                                    <td>@Clock.ToLocal(p.PaidAtUtc).ToString("MMM d, yyyy HH:mm")</td>
                                 </tr>
                             }
                         </tbody>
@@ -273,7 +273,7 @@
                         <span class="appt-status-badge @ClaimClass(c.Status)" style="font-size:.7rem">@c.Status</span>
                     </div>
                     <div style="font-size:.78rem;color:var(--text-muted)" class="mt-1">
-                        Filed @c.SubmittedAtUtc.ToString("dd MMM yyyy")
+                        Filed @Clock.ToLocal(c.SubmittedAtUtc).ToString("dd MMM yyyy")
                         @if (c.ApprovedAmount.HasValue) { <text> · Approved: <strong>@c.ApprovedAmount.Value.ToString("N2")</strong></text> }
                     </div>
                     @if (!string.IsNullOrWhiteSpace(c.RejectionReason))

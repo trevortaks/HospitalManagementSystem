@@ -1,10 +1,11 @@
-@model AppointmentForm
+@model EditAppointmentForm
 @using HospitalMS.Data.Persistence.Entities
 @{
     ViewData["Title"] = "Edit Appointment";
     ViewData["ActivePage"] = "Appointments";
 
     var appointment = ViewBag.Appointment as HospitalMS.Business.Models.AppointmentResponse;
+    ViewData["AppointmentId"] = appointment?.Id;
 }
 
 <div class="page-header">
@@ -29,8 +30,8 @@
 @if (appointment is not null)
 {
     <div class="alert alert-light border mb-4" style="border-radius:10px;font-size:.875rem">
-        <strong>@appointment.PatientName</strong> (@appointment.PatientMrn) &mdash; Dr. @appointment.DoctorName &mdash;
-        <span class="appt-status-badge appt-badge--@appointment.Status.ToLower()">@appointment.Status</span>
+        <strong>@appointment.PatientName</strong> (@appointment.PatientMrn) &mdash; @appointment.DoctorName, @Clock.ToLocal(appointment.ScheduledAtUtc).ToString("ddd d MMM yyyy HH:mm") &mdash;
+        <partial name="_StatusBadge" model="appointment.Status" />
     </div>
 }
 
@@ -47,21 +48,36 @@
                     </div>
                     <div>
                         <div class="pf-section-title">Appointment Details</div>
-                        <div class="pf-section-subtitle">Update the schedule and notes.</div>
+                        <div class="pf-section-subtitle">Move it to another time or doctor, or change the notes.</div>
                     </div>
                 </div>
 
                 <div class="pf-body">
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small mb-4" role="alert"></div>
 
-                    <partial name="_TimeFields" />
+                    <input asp-for="Version" type="hidden" />
+                    <div class="mb-4">
+                        <div class="pf-field">
+                            <label asp-for="DoctorSearch" class="pf-label">Doctor <span class="pf-required">*</span></label>
+                            <div class="search-pick" data-search-pick="/appointments/doctor-search" data-min-length="0">
+                                <input asp-for="DoctorSearch" type="text" class="pf-input" placeholder="Search by name…" autocomplete="off"
+                                       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="DoctorSearchList" />
+                                <input asp-for="DoctorUserId" type="hidden" />
+                                <ul id="DoctorSearchList" class="search-pick-list" role="listbox" aria-label="Doctor results" hidden></ul>
+                                <div class="search-pick-status" role="status" hidden></div>
+                            </div>
+                            <span asp-validation-for="DoctorUserId" class="pf-error"></span>
+                        </div>
+                    </div>
+
+                    <partial name="_TimeFields" view-data="ViewData" />
 
                     <div class="pf-field mb-4">
                         <label asp-for="Type" class="pf-label">Appointment Type</label>
                         <select asp-for="Type" class="pf-input">
                             @foreach (var t in AppointmentType.All)
                             {
-                                <option value="@t">@t</option>
+                                <option value="@t">@AppointmentType.Label(t)</option>
                             }
                         </select>
                     </div>
@@ -109,7 +125,7 @@
                             </a> for this appointment.
                         </li>
                     }
-                    <li>To cancel this appointment, use the Cancel option from the appointments list.</li>
+                    <li>To cancel this appointment, use the menu on its details page.</li>
                 </ul>
             </div>
         </div>

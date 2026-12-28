@@ -109,7 +109,7 @@ else
                         _               => "bg-secondary"
                     };
                     <tr>
-                        <td class="text-nowrap text-muted small">@entry.PerformedAtUtc.ToString("dd MMM HH:mm:ss")</td>
+                        <td class="text-nowrap text-muted small">@Clock.ToLocal(entry.PerformedAtUtc).ToString("dd MMM HH:mm:ss")</td>
                         <td><span class="badge @actionClass">@entry.Action</span></td>
                         <td class="fw-semibold small">@entry.EntityType</td>
                         <td class="font-monospace small text-muted">@(entry.EntityId?.ToString("D")[..8] ?? "—")…</td>

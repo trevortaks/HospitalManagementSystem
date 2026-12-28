@@ -1,3 +1,4 @@
+using HospitalMS.Common.Time;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -35,6 +36,31 @@ public abstract class AppController(IHttpClientFactory httpClientFactory) : Cont
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<T>(cancellationToken);
     }
+
+    /// <summary>Hands a question of a script on the page on to the API, and its answer or message back.</summary>
+    protected async Task<IActionResult> PassOnAsync(string url, CancellationToken cancellationToken)
+    {
+        using var response = await Api().GetAsync(url, cancellationToken);
+        Response.Headers.CacheControl = "no-store";
+        if (response.IsSuccessStatusCode)
+            return Content(await response.Content.ReadAsStringAsync(cancellationToken), "application/json");
+        return StatusCode((int)response.StatusCode, new { message = await ApiErrorAsync(response, "This could not be loaded. Please try again.", cancellationToken) });
+    }
+
+    /// <summary>The query for a timeline. Dates are days in the hospital; "before" continues an earlier page.</summary>
+    protected static string TimelineQuery(HospitalClock clock, string? type, DateOnly? from, DateOnly? to, DateTime? before)
+    {
+        var until = before ?? (to is { } last ? clock.Day(last).ToUtc : (DateTime?)null);
+        return BuildQueryString(("Type", type),
+            ("FromUtc", from is { } first ? clock.Day(first).FromUtc.ToString("O") : null),
+            ("BeforeUtc", until?.ToUniversalTime().ToString("O")));
+    }
+
+    /// <summary>Back to the page a form was on, when that is a page of this site.</summary>
+    protected IActionResult Return(string? returnUrl, string fallback) => Redirect(Url.IsLocalUrl(returnUrl) ? returnUrl : fallback);
+
+    protected string? Role => HttpContext.Session.GetString("role");
+    protected Guid? UserId => Guid.TryParse(HttpContext.Session.GetString("userId"), out var id) ? id : null;
 
     /// <summary>Active staff for pick lists, optionally limited to some roles.</summary>
     protected static async Task<IReadOnlyList<StaffMember>> GetStaffAsync(HttpClient client, CancellationToken cancellationToken, params string[] roles)

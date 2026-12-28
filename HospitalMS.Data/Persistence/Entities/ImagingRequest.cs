@@ -13,9 +13,14 @@ public sealed class ImagingRequest
     public string Status { get; set; } = ImagingRequestStatus.Requested;
     public DateTime RequestedAtUtc { get; set; } = DateTime.UtcNow;
 
+    /// <summary>When a doctor last confirmed having seen the results. A result that comes later has to be reviewed again.</summary>
+    public DateTime? ReviewedAtUtc { get; set; }
+    public Guid? ReviewedByUserId { get; set; }
+
     public ClinicalEncounter Encounter { get; set; } = null!;
     public Patient Patient { get; set; } = null!;
     public User RequestedByUser { get; set; } = null!;
+    public User? ReviewedByUser { get; set; }
     public ImagingReport? Report { get; set; }
 }
 

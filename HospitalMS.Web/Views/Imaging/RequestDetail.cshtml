@@ -54,8 +54,9 @@
             </div>
             <div>
                 <div class="pf-section-title">Radiology Report</div>
-                <div class="pf-section-subtitle">Filed by @Model.Report.RadiologyUserName on @Model.Report.ReportedAtUtc.ToString("MMM d, yyyy HH:mm")</div>
+                <div class="pf-section-subtitle">Filed by @Model.Report.RadiologyUserName on @Clock.ToLocal(Model.Report.ReportedAtUtc).ToString("MMM d, yyyy HH:mm")</div>
             </div>
+            <div class="ms-auto"><partial name="_ReviewCell" model="@(new ResultReview("Imaging", Model.Id, true, Model.ReviewedAtUtc, Model.ReviewedByName))" /></div>
         </div>
         <div class="pf-body">
             <div class="pf-field mb-3">
@@ -88,7 +89,7 @@ else if (Model.Status != ImagingRequestStatus.Cancelled)
         <form asp-action="CreateReport" asp-route-id="@Model.Id" method="post" novalidate>
             @Html.AntiForgeryToken()
             <div class="pf-body">
-                <div class="pf-field mb-4">
+                <div asp-roles="Admin" class="pf-field mb-4">
                     <label for="RadiologyUserId" class="pf-label">Radiologist <span class="pf-required">*</span></label>
                     <select id="RadiologyUserId" name="RadiologyUserId" class="pf-input" required>
                         <option value="">— Select radiologist —</option>

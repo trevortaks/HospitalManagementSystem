@@ -1,0 +1,88 @@
+@model VisitTable
+@using HospitalMS.Data.Persistence.Entities
+@if (Model.Visits.Count == 0)
+{
+    <div class="dash-card-note">@Model.Empty</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="dash-table visit-table">
+            <thead>
+                <tr>
+                    <th>No.</th>
+                    <th>Time</th>
+                    <th>Patient</th>
+                    @if (Model.ShowDoctor) { <th>Doctor</th> }
+                    <th>Visit</th>
+                    <th>Arrived</th>
+                    @if (Model.ShowVitals) { <th>Vitals</th> }
+                    @if (Model.ShowResults) { <th>Results</th> }
+                    <th>Status</th>
+                    <th><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var v in Model.Visits)
+                {
+                    var here = v.ArrivedAtUtc is not null && !AppointmentStatus.IsFinal(v.Status);
+                    <tr>
+                        <td class="visit-number">@(v.QueueNumber?.ToString() ?? "–")</td>
+                        <td class="fw-semibold text-nowrap">@Clock.ToLocal(v.ScheduledAtUtc).ToString("HH:mm")</td>
+                        <td>
+                            <a asp-controller="Patients" asp-action="Details" asp-route-id="@v.PatientId" class="patient-name text-decoration-none">@v.PatientName</a>
+                            <div class="patient-mrn">@v.PatientMrn@(Model.ShowPhone && v.PatientPhone is not null ? $" · {v.PatientPhone}" : "")</div>
+                        </td>
+                        @if (Model.ShowDoctor) { <td>@v.DoctorName</td> }
+                        <td>
+                            @AppointmentType.Label(v.Type)@if (v.IsWalkIn) { <span class="appt-status-badge appt-badge--confirmed ms-1">Walk-in</span> }
+                            @if (!string.IsNullOrWhiteSpace(v.Reason)) { <div class="patient-mrn visit-reason">@v.Reason</div> }
+                        </td>
+                        <td class="text-nowrap">
+                            @if (v.ArrivedAtUtc is { } arrived)
+                            {
+                                @Clock.ToLocal(arrived).ToString("HH:mm")
+                                if (here) { <div class="patient-mrn">@ViewHelpers.Since(arrived, Clock.UtcNow) ago</div> }
+                            }
+                            else
+                            {
+                                <span class="text-muted">–</span>
+                            }
+                        </td>
+                        @if (Model.ShowVitals)
+                        {
+                            <td>
+                                @if (v.Vitals is null)
+                                {
+                                    <span class="text-muted">Not recorded</span>
+                                }
+                                else
+                                {
+                                    <partial name="_VitalsBadges" model="new VitalsView(v.Vitals, v.PatientDateOfBirth)" />
+                                    @if (!string.IsNullOrWhiteSpace(v.Vitals.Notes)) { <div class="patient-mrn visit-reason">@v.Vitals.Notes</div> }
+                                }
+                                @if (!AppointmentStatus.IsFinal(v.Status) && here)
+                                {
+                                    <div asp-roles="Admin,Nurse" class="mt-1"><partial name="_VitalsButton" model="new VitalsButtonModel(v.Id, v.PatientName, v.PatientDateOfBirth, v.Vitals)" /></div>
+                                }
+                            </td>
+                        }
+                        @if (Model.ShowResults)
+                        {
+                            <td class="text-nowrap">
+                                @if (v.ResultsToReview > 0) { <a asp-controller="Results" asp-action="Index" asp-route-patientId="@v.PatientId" class="fw-semibold">@v.ResultsToReview to review</a> }
+                                @if (v.PendingResults > 0) { <div class="patient-mrn">@v.PendingResults pending</div> }
+                                @if (v.ResultsToReview + v.PendingResults == 0) { <span class="text-muted">–</span> }
+                            </td>
+                        }
+                        <td>
+                            <partial name="_StatusBadge" model="v.Status" />
+                            @if (here && v.StatusSinceUtc is { } since) { <div class="patient-mrn">for @ViewHelpers.Since(since, Clock.UtcNow)</div> }
+                        </td>
+                        <td><partial name="_VisitActions" model="new VisitActionsModel(v.Id, v.PatientId, v.Status, v.PatientName, v.ScheduledAtUtc)" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

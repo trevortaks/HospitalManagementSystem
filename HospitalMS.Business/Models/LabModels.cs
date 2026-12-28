@@ -44,7 +44,9 @@ public sealed record LabOrderResponse(
     DateTime? CollectedAtUtc,
     DateTime? ResultedAtUtc,
     string? Notes,
-    IReadOnlyList<LabResultResponse> Results);
+    IReadOnlyList<LabResultResponse> Results,
+    DateTime? ReviewedAtUtc = null,
+    string? ReviewedByName = null);
 
 // Lab Results
 public sealed record AddLabResultRequest(

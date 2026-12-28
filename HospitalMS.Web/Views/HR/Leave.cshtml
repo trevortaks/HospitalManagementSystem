@@ -66,7 +66,7 @@
                             <td class="small">@l.EndDate.ToString("dd MMM yyyy")</td>
                             <td class="text-center small fw-semibold">@l.DurationDays</td>
                             <td><span class="badge @StatusBadge(l.Status)">@l.Status</span></td>
-                            <td class="small text-muted">@l.RequestedAtUtc.ToString("dd MMM yyyy")</td>
+                            <td class="small text-muted">@Clock.ToLocal(l.RequestedAtUtc).ToString("dd MMM yyyy")</td>
                             <td>
                                 @if (l.Status == LeaveRequestStatus.Pending)
                                 {

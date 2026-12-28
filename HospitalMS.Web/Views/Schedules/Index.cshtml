@@ -1,0 +1,60 @@
+@model SchedulesPage
+@{
+    ViewData["Title"] = "Doctor Schedules";
+    ViewData["ActivePage"] = "Schedules";
+    var affected = Model.Doctors.Sum(d => d.AffectedAppointments);
+}
+
+<div class="page-header">
+    <div>
+        <div class="section-label">Clinic</div>
+        <h1 class="page-header-title">Doctor Schedules</h1>
+        <div class="page-header-subtitle">Today, @Clock.Today.ToString("dddd d MMMM yyyy") · Times in @Clock.ZoneName</div>
+    </div>
+</div>
+
+@if (Model.ShowAffected && affected > 0)
+{
+    <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span><strong>@affected upcoming appointment@(affected == 1 ? "" : "s")</strong> at times when the doctor is not available.</span>
+        <a asp-action="Affected" class="pf-back-btn">Show and reschedule</a>
+    </div>
+}
+
+<div class="dash-card">
+    @if (Model.Doctors.Count == 0)
+    {
+        <div class="dash-card-note">There are no active doctors yet.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="dash-table">
+                <thead><tr><th>Doctor</th><th>Today</th>@if (Model.ShowAffected) { <th>To reschedule</th> }<th><span class="visually-hidden">Actions</span></th></tr></thead>
+                <tbody>
+                    @foreach (var d in Model.Doctors)
+                    {
+                        <tr>
+                            <td>
+                                <a asp-action="Doctor" asp-route-doctorId="@d.DoctorUserId" class="patient-name text-decoration-none">@d.DoctorName</a>
+                                @if (d.Specialization is not null) { <div class="patient-mrn">@d.Specialization</div> }
+                            </td>
+                            <td>@d.Today</td>
+                            @if (Model.ShowAffected)
+                            {
+                                <td>
+                                    @if (d.AffectedAppointments > 0) { <a asp-action="Affected" asp-route-doctorUserId="@d.DoctorUserId" class="fw-semibold">@d.AffectedAppointments</a> }
+                                    else { <span class="text-muted">–</span> }
+                                </td>
+                            }
+                            <td class="text-end text-nowrap">
+                                <a asp-action="Doctor" asp-route-doctorId="@d.DoctorUserId" class="btn btn-sm btn-outline-primary">Schedule</a>
+                                <a asp-controller="Appointments" asp-action="Calendar" asp-route-doctorUserId="@d.DoctorUserId" class="btn btn-sm btn-outline-secondary">Calendar</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

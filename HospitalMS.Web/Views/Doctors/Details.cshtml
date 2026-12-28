@@ -1,4 +1,5 @@
 @model HospitalMS.Web.Models.StaffDetailViewModel
+@using HospitalMS.Data.Persistence.Entities
 @{
     ViewData["Title"] = Model.Staff.FirstName is not null
         ? $"Dr. {Model.Staff.FirstName} {Model.Staff.LastName}"
@@ -25,14 +26,6 @@
         _           => "bg-secondary"
     };
 
-    string ApptStatusColor(string st) => st switch
-    {
-        "Completed"  => "bg-success",
-        "Cancelled"  => "bg-danger",
-        "NoShow"     => "bg-warning text-dark",
-        "InProgress" => "bg-primary",
-        _            => "bg-secondary"
-    };
 
     string LeaveStatusColor(string st) => st switch
     {
@@ -122,7 +115,7 @@
                         }
                         <div class="d-flex justify-content-between">
                             <span class="text-muted small">Joined</span>
-                            <span class="small fw-semibold">@s.CreatedAtUtc.ToString("dd MMM yyyy")</span>
+                            <span class="small fw-semibold">@Clock.ToLocal(s.CreatedAtUtc).ToString("dd MMM yyyy")</span>
                         </div>
                     </div>
                 </div>
@@ -284,14 +277,14 @@
                                         @foreach (var a in Model.Appointments.OrderByDescending(x => x.ScheduledAtUtc))
                                         {
                                             <tr>
-                                                <td>@a.ScheduledAtUtc.ToString("dd MMM yyyy HH:mm")</td>
+                                                <td>@Clock.ToLocal(a.ScheduledAtUtc).ToString("dd MMM yyyy HH:mm")</td>
                                                 <td>
                                                     <div class="fw-semibold">@a.PatientName</div>
                                                     <div class="text-muted">@a.PatientMrn</div>
                                                 </td>
-                                                <td>@a.Type</td>
+                                                <td>@AppointmentType.Label(a.Type)</td>
                                                 <td>@a.DurationMinutes min</td>
-                                                <td><span class="badge @ApptStatusColor(a.Status)">@a.Status</span></td>
+                                                <td><partial name="_StatusBadge" model="a.Status" /></td>
                                             </tr>
                                         }
                                     </tbody>
@@ -323,7 +316,7 @@
                                         @foreach (var e in Model.Encounters.OrderByDescending(x => x.StartedAtUtc))
                                         {
                                             <tr>
-                                                <td>@e.StartedAtUtc.ToString("dd MMM yyyy")</td>
+                                                <td>@Clock.ToLocal(e.StartedAtUtc).ToString("dd MMM yyyy")</td>
                                                 <td>
                                                     <div class="fw-semibold">@e.PatientName</div>
                                                     <div class="text-muted">@e.PatientMrn</div>
@@ -375,7 +368,7 @@
                                                     <td>@lr.StartDate.ToString("dd MMM yyyy")</td>
                                                     <td>@lr.EndDate.ToString("dd MMM yyyy")</td>
                                                     <td>@lr.DurationDays</td>
-                                                    <td class="text-muted">@lr.RequestedAtUtc.ToString("dd MMM yyyy")</td>
+                                                    <td class="text-muted">@Clock.ToLocal(lr.RequestedAtUtc).ToString("dd MMM yyyy")</td>
                                                     <td><span class="badge @LeaveStatusColor(lr.Status)">@lr.Status</span></td>
                                                 </tr>
                                             }

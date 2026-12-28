@@ -2,6 +2,7 @@ using System.Linq;
 using System.Threading.RateLimiting;
 using HospitalMS.API.Infrastructure;
 using HospitalMS.Business;
+using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Extensions;
 using HospitalMS.Common.RateLimiting;
@@ -102,11 +103,13 @@ if (HasHttpsEndpoint(builder.Configuration))
 app.UseRouting();
 app.UseRateLimiter();
 app.UseHospitalSecurity();
+app.UseHospitalTimeZone();
 // Signed-in users only, unless an endpoint says [AllowAnonymous].
 app.MapControllers().RequireAuthorization();
 app.MapDefaultHealthChecks();
 
 await app.Services.InitializeHospitalDatabaseAsync();
+await app.Services.EnableOverlapConstraintIfConfiguredAsync(app.Configuration);
 
 app.Run();
 

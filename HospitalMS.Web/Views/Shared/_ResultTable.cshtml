@@ -1,0 +1,31 @@
+@model IReadOnlyList<HospitalMS.Business.Models.ResultItem>
+@using HospitalMS.Business.Models
+@{
+    var role = Context.Session.GetString("role");
+    var opensPatients = role is "Admin" or "Doctor" or "Nurse";
+}
+<div class="table-responsive">
+    <table class="dash-table">
+        <thead><tr><th>Order</th><th>Patient</th><th>Ordered</th><th>Progress</th><th>Review</th></tr></thead>
+        <tbody>
+            @foreach (var r in Model)
+            {
+                <tr>
+                    <td>
+                        <a asp-controller="@(r.Kind == ResultKind.Lab ? "Lab" : "Imaging")" asp-action="@(r.Kind == ResultKind.Lab ? "OrderDetail" : "RequestDetail")" asp-route-id="@r.Id" class="fw-semibold">@r.Name</a>
+                        @if (r.HasAbnormal) { <span class="appt-status-badge appt-badge--cancelled">Flagged</span> }
+                        <div class="patient-mrn">@r.Kind · @r.Priority</div>
+                    </td>
+                    <td>
+                        @if (opensPatients) { <a asp-controller="Patients" asp-action="Details" asp-route-id="@r.PatientId" class="patient-name text-decoration-none">@r.PatientName</a> }
+                        else { <span class="patient-name">@r.PatientName</span> }
+                        <div class="patient-mrn">@r.PatientMrn@if (opensPatients) { <text> · </text><a asp-controller="Encounters" asp-action="Detail" asp-route-id="@r.EncounterId">Encounter</a> }</div>
+                    </td>
+                    <td>@Clock.ToLocal(r.OrderedAtUtc).ToString("d MMM yyyy, HH:mm")<div class="patient-mrn">@r.OrderedByName</div></td>
+                    <td>@r.Status@if (r.ResultedAtUtc is { } resulted) { <div class="patient-mrn">@Clock.ToLocal(resulted).ToString("d MMM yyyy, HH:mm")</div> }</td>
+                    <td><partial name="_ReviewCell" model="new ResultReview(r.Kind, r.Id, r.State is ResultState.AwaitingReview or ResultState.Reviewed, r.State == ResultState.Reviewed ? r.ReviewedAtUtc : null, r.ReviewedByName)" /></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

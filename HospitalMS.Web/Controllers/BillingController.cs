@@ -73,6 +73,12 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
         return View(invoice);
     }
 
+    /// <summary>Finished visits without an invoice. Making one stays a decision of the accounts staff.</summary>
+    [HttpGet("unbilled")]
+    [RequireSession(UserRoles.Admin, UserRoles.AccountsManager)]
+    public async Task<IActionResult> Unbilled(CancellationToken cancellationToken) =>
+        View(await Api().GetFromJsonAsync<IReadOnlyList<UnbilledVisit>>("/api/visits/unbilled", cancellationToken) ?? []);
+
     [HttpGet("invoices/create")]
     [RequireSession(UserRoles.Admin, UserRoles.AccountsManager, UserRoles.Receptionist)]
     public async Task<IActionResult> CreateInvoice([FromQuery] Guid? patientId, [FromQuery] Guid? encounterId, CancellationToken cancellationToken)

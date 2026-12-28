@@ -25,6 +25,22 @@ For dashboard navigation, metrics interpretation, startup output examples, and t
 
 No secret needs to be set up for this. Open `/auth/register` to create the first Admin account.
 
+## The outpatient day
+
+| Who | Page | What happens there |
+| --- | --- | --- |
+| Reception | `/reception` | Check-in, walk-ins, no-shows and cancellations |
+| Nurse | `/triage` | Vitals, notes, hand-over to the doctor |
+| Doctor | `/doctor-queue` | Consultation, orders, results to review, follow-up, completion |
+| Lab, imaging, doctors | `/results` | Orders waiting, results and their review |
+| Accounts | `/billing/unbilled` | Finished encounters without an invoice |
+| Everyone who books | `/appointments/calendar` | Day, week and month, with free times |
+| Admins | `/settings` | The hospital's time zone |
+| Admins, doctors | `/schedules` | Working hours, breaks and days off |
+
+A visit goes from Scheduled (or Confirmed) to Checked in, In triage, Waiting for doctor, In progress and
+Completed, or ends as Cancelled or No show. `AppointmentLifecycle` holds the rules and who may make each change.
+
 ## Additional docs
 
 - [DOCKER.md](DOCKER.md)

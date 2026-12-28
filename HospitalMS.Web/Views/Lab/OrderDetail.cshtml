@@ -10,7 +10,6 @@
         _                                                         => "appt-badge--confirmed"
     };
 
-    var labTechs = ViewBag.LabTechnicians as IReadOnlyList<HospitalMS.Business.Models.StaffMember> ?? [];
 }
 
 <div class="page-header">
@@ -57,7 +56,7 @@
     </div>
     <div class="col-md-3">
         <div class="dash-card stat-card">
-            <div><div class="stat-label">Ordered</div><div class="pt-fullname mt-1">@Model.OrderedAtUtc.ToString("MMM d, yyyy")</div></div>
+            <div><div class="stat-label">Ordered</div><div class="pt-fullname mt-1">@Clock.ToLocal(Model.OrderedAtUtc).ToString("MMM d, yyyy")</div></div>
         </div>
     </div>
 </div>
@@ -68,6 +67,7 @@
         <div class="dash-card">
             <div class="dash-card-header">
                 <h2 class="dash-card-title">Results (@Model.Results.Count)</h2>
+                @if (Model.Status == LabOrderStatus.Resulted) { <div><partial name="_ReviewCell" model="@(new ResultReview("Lab", Model.Id, true, Model.ReviewedAtUtc, Model.ReviewedByName))" /></div> }
             </div>
             @if (!Model.Results.Any())
             {
@@ -98,7 +98,7 @@
                                     <td>@(r.ReferenceRange ?? "—")</td>
                                     <td><span class="appt-status-badge @FlagClass(r.Flag)">@r.Flag</span></td>
                                     <td>@r.RecordedByName</td>
-                                    <td>@r.RecordedAtUtc.ToString("HH:mm MMM d")</td>
+                                    <td>@Clock.ToLocal(r.RecordedAtUtc).ToString("HH:mm MMM d")</td>
                                 </tr>
                             }
                         </tbody>
@@ -145,16 +145,6 @@
                         <div class="pf-field mb-3">
                             <label for="ReferenceRange" class="pf-label">Reference Range</label>
                             <input id="ReferenceRange" name="ReferenceRange" class="pf-input" placeholder="e.g. 12.0–16.0" />
-                        </div>
-                        <div class="pf-field mb-3">
-                            <label for="RecordedByUserId" class="pf-label">Recorded By <span class="pf-required">*</span></label>
-                            <select id="RecordedByUserId" name="RecordedByUserId" class="pf-input" required>
-                                <option value="">— Select technician —</option>
-                                @foreach (var u in labTechs)
-                                {
-                                    <option value="@u.Id">@u.Name (@u.Role)</option>
-                                }
-                            </select>
                         </div>
                     </div>
                     <div class="pf-footer">

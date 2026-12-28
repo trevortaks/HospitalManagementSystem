@@ -4,14 +4,6 @@
     ViewData["Title"] = "My Health Portal";
     ViewData["ActivePage"] = "Portal";
 
-    string StatusClass(string s) => s switch {
-        AppointmentStatus.Completed  => "appt-badge--completed",
-        AppointmentStatus.Cancelled  => "appt-badge--cancelled",
-        AppointmentStatus.NoShow     => "appt-badge--noshow",
-        AppointmentStatus.Confirmed  => "appt-badge--confirmed",
-        AppointmentStatus.InProgress => "appt-badge--inprogress",
-        _                             => "appt-badge--scheduled"
-    };
     string RxStatusClass(string s) => s switch {
         PrescriptionStatus.Dispensed => "appt-badge--completed",
         PrescriptionStatus.Cancelled => "appt-badge--cancelled",
@@ -80,7 +72,7 @@
         <div class="dash-card">
             <div class="dash-card-header">
                 <h2 class="dash-card-title">Upcoming Appointments</h2>
-                <a asp-action="Appointments" class="dash-card-action">View all</a>
+                <a asp-action="Timeline" class="dash-card-action me-3">My visits</a><a asp-action="Appointments" class="dash-card-action">View all</a>
             </div>
             @if (!Model.UpcomingAppointments.Any())
             {
@@ -98,8 +90,8 @@
                                         <div class="pt-fullname"><partial name="_LocalTime" model="a.ScheduledAtUtc" /></div>
                                         <div class="pt-mrn-sub">@a.DoctorName</div>
                                     </td>
-                                    <td><span class="pt-mrn-badge">@a.Type</span></td>
-                                    <td><span class="appt-status-badge @StatusClass(a.Status)">@a.Status</span></td>
+                                    <td><span class="pt-mrn-badge">@AppointmentType.Label(a.Type)</span></td>
+                                    <td><partial name="_StatusBadge" model="a.Status" /></td>
                                 </tr>
                             }
                         </tbody>

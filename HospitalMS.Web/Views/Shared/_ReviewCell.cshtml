@@ -1,0 +1,18 @@
+@model ResultReview
+@if (Model.ReviewedAtUtc is { } reviewed)
+{
+    <span class="appt-status-badge appt-badge--completed">Reviewed</span>
+    <div class="patient-mrn">@Model.ReviewedByName, @Clock.ToLocal(reviewed).ToString("d MMM yyyy, HH:mm")</div>
+}
+else if (Model.HasResult)
+{
+    <span class="appt-status-badge appt-badge--inprogress">Awaiting review</span>
+    <form asp-roles="Admin,Doctor" asp-controller="Results" asp-action="Review" asp-route-kind="@Model.Kind" asp-route-id="@Model.Id" method="post" class="mt-1" data-busy="…">
+        <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+        <button type="submit" class="btn btn-sm btn-primary text-nowrap">Mark as reviewed</button>
+    </form>
+}
+else
+{
+    <span class="text-muted">No result yet</span>
+}

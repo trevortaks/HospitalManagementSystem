@@ -1,0 +1,75 @@
+@model VisitActionsModel
+@using HospitalMS.Data.Persistence.Entities
+@* What the signed-in role can do next with a visit. The page needs the _VisitDialogs partial once. *@
+@{
+    var role = Context.Session.GetString("role");
+    var actions = VisitActions.For(Model.Status, role, Model.StartUtc, Clock);
+    var main = Model.Compact ? null : VisitActions.Main(actions);
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var consults = role is "Admin" or "Doctor" && Model.Status is AppointmentStatus.InProgress or AppointmentStatus.Completed;
+    if (consults && Model.Status == AppointmentStatus.InProgress) { main = null; }
+}
+<div class="visit-actions">
+    @if (consults && !Model.Compact)
+    {
+        <a asp-controller="AppointmentOrders" asp-action="Index" asp-route-id="@Model.Id"
+           class="btn btn-sm @(Model.Status == AppointmentStatus.InProgress ? "btn-primary" : "btn-outline-secondary")">Open consultation</a>
+    }
+    @if (main is not null)
+    {
+        <form asp-controller="Appointments" asp-action="SetStatus" asp-route-id="@Model.Id" method="post" data-busy="…">
+            <input type="hidden" name="status" value="@main.Target" />
+            <input type="hidden" name="returnUrl" value="@returnUrl" />
+            <button type="submit" class="btn btn-sm btn-primary text-nowrap" data-confirm="@main.Confirm">@main.Label</button>
+        </form>
+    }
+    <div class="dropdown">
+        <button class="pt-actions-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More actions for @Model.PatientName">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>
+            </svg>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end pt-dropdown shadow-sm">
+            <li><a class="dropdown-item pt-dropdown-item" asp-controller="Appointments" asp-action="Details" asp-route-id="@Model.Id">Details and history</a></li>
+            <li><a class="dropdown-item pt-dropdown-item" asp-controller="Patients" asp-action="Timeline" asp-route-id="@Model.PatientId">Patient timeline</a></li>
+            @if (consults && Model.Compact)
+            {
+                <li><a class="dropdown-item pt-dropdown-item" asp-controller="AppointmentOrders" asp-action="Index" asp-route-id="@Model.Id">Open consultation</a></li>
+            }
+            @if (Model.Status is AppointmentStatus.Scheduled or AppointmentStatus.Confirmed)
+            {
+                <li asp-roles="Admin,Doctor,Receptionist"><a class="dropdown-item pt-dropdown-item" asp-controller="Appointments" asp-action="Edit" asp-route-id="@Model.Id">Reschedule or edit</a></li>
+            }
+            @if (Model.Status is AppointmentStatus.InProgress or AppointmentStatus.Completed)
+            {
+                <li asp-roles="Admin,Doctor,Receptionist">
+                    <a class="dropdown-item pt-dropdown-item" asp-controller="Appointments" asp-action="Create" asp-route-followUpOf="@Model.Id">Book a follow-up</a>
+                </li>
+            }
+            @if (actions.Any(a => a != main))
+            {
+                <li><hr class="dropdown-divider my-1"></li>
+                foreach (var action in actions.Where(a => a != main))
+                {
+                    <li>
+                        @if (action.NeedsReason)
+                        {
+                            <button type="button" class="dropdown-item pt-dropdown-item @(action.Target == AppointmentStatus.Cancelled ? "pt-dropdown-danger" : "")"
+                                    data-bs-toggle="modal" data-bs-target="#reasonModal"
+                                    data-action="@Url.Action("SetStatus", "Appointments", new { id = Model.Id })"
+                                    data-status="@action.Target" data-title="@action.Label" data-patient="@Model.PatientName">@action.Label…</button>
+                        }
+                        else
+                        {
+                            <form asp-controller="Appointments" asp-action="SetStatus" asp-route-id="@Model.Id" method="post" class="m-0">
+                                <input type="hidden" name="status" value="@action.Target" />
+                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                <button type="submit" class="dropdown-item pt-dropdown-item" data-confirm="@action.Confirm">@action.Label</button>
+                            </form>
+                        }
+                    </li>
+                }
+            }
+        </ul>
+    </div>
+</div>

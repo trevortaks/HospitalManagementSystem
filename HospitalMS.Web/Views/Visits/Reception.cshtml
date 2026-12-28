@@ -1,0 +1,97 @@
+@model ReceptionPage
+@using HospitalMS.Business.Models
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = "Reception";
+    ViewData["ActivePage"] = "Reception";
+    ViewData["WithDate"] = true;
+    var day = Model.Day;
+    var board = day.Board;
+    var isToday = board.Date == Clock.Today;
+    var counts = new (string Label, int Count)[]
+    {
+        ("Scheduled", board.Count(AppointmentStatus.Scheduled)), ("Confirmed", board.Count(AppointmentStatus.Confirmed)), ("Arrived", board.Arrived),
+        ("Awaiting triage", board.Count(AppointmentStatus.CheckedIn)), ("Waiting for doctor", board.Count(AppointmentStatus.WaitingForDoctor)),
+        ("Completed", board.Count(AppointmentStatus.Completed)), ("Cancelled", board.Count(AppointmentStatus.Cancelled)),
+        ("No-shows", board.Count(AppointmentStatus.NoShow)), ("Walk-ins", board.WalkIns)
+    };
+}
+
+<div class="page-header" data-refresh="60">
+    <div>
+        <div class="section-label">Clinic</div>
+        <h1 class="page-header-title">Reception</h1>
+        <div class="page-header-subtitle">@(isToday ? "Today, " : "")@board.Date.ToString("dddd d MMMM yyyy") · Times in @Clock.ZoneName</div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="Patients" asp-action="Create" asp-route-walkIn="true" class="pf-back-btn">Register new patient</a>
+        <a asp-controller="Appointments" asp-action="Create" class="pf-back-btn">Book appointment</a>
+        <button type="button" class="btn-primary-dash" data-bs-toggle="modal" data-bs-target="#walkInModal">+ Walk-in</button>
+    </div>
+</div>
+
+<dl class="count-row">
+    @foreach (var c in counts) { <div><dt>@c.Label</dt><dd>@c.Count</dd></div> }
+</dl>
+
+<partial name="_BoardFilter" model="day" />
+
+<section class="dash-card mb-4">
+    <div class="dash-card-header"><h2 class="dash-card-title">Expected</h2></div>
+    <partial name="_VisitTable" model="@(new VisitTable(day.In(AppointmentStatus.Scheduled, AppointmentStatus.Confirmed), "Nobody else is expected.", ShowPhone: true))" />
+</section>
+<section class="dash-card mb-4">
+    <div class="dash-card-header"><h2 class="dash-card-title">In the clinic</h2></div>
+    <partial name="_VisitTable" model="@(new VisitTable(day.In(AppointmentStatus.CheckedIn, AppointmentStatus.InTriage, AppointmentStatus.WaitingForDoctor, AppointmentStatus.InProgress), "Nobody is waiting.", ShowPhone: true))" />
+</section>
+<section class="dash-card">
+    <div class="dash-card-header"><h2 class="dash-card-title">Finished, cancelled and no-shows</h2></div>
+    <partial name="_VisitTable" model="@(new VisitTable(day.In(AppointmentStatus.Completed, AppointmentStatus.Cancelled, AppointmentStatus.NoShow), "Nothing yet."))" />
+</section>
+
+<div class="modal fade" id="walkInModal" tabindex="-1" aria-labelledby="walkInModalLabel" aria-hidden="true" data-open="@(Model.WalkInPatient.Id is null ? null : "true")">
+    <div class="modal-dialog">
+        <form asp-action="WalkIn" method="post" class="modal-content" data-busy="Registering…">
+            <div class="modal-header">
+                <h5 class="modal-title" id="walkInModalLabel">Register a walk-in</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="pf-field mb-3">
+                    <label class="pf-label" for="PatientSearch">Patient <span class="pf-required">*</span></label>
+                    <partial name="_PatientPicker" model="Model.WalkInPatient" />
+                    <div class="pf-hint">Not on file yet? <a asp-controller="Patients" asp-action="Create" asp-route-walkIn="true">Register the patient</a> first.</div>
+                </div>
+                <div class="pf-field mb-3">
+                    <label class="pf-label" for="walkInDoctor">Doctor <span class="pf-required">*</span></label>
+                    <select id="walkInDoctor" name="DoctorUserId" class="pf-input" required>
+                        <option value="">Choose a doctor…</option>
+                        @foreach (var d in day.Doctors) { <option value="@d.Id">@d.Name</option> }
+                    </select>
+                    <div class="pf-hint">The visit takes the doctor's next free time.</div>
+                </div>
+                <div class="pf-field mb-3">
+                    <label class="pf-label" for="walkInType">Type</label>
+                    <select id="walkInType" name="Type" class="pf-input">
+                        @foreach (var t in AppointmentType.All) { <option value="@t">@AppointmentType.Label(t)</option> }
+                    </select>
+                </div>
+                <div class="pf-field">
+                    <label class="pf-label" for="walkInReason">Reason</label>
+                    <textarea id="walkInReason" name="Reason" class="pf-input" rows="2" maxlength="500"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="pf-btn-cancel" data-bs-dismiss="modal">Go back</button>
+                <button type="submit" class="btn-primary-dash">Check in</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<partial name="_VisitDialogs" />
+
+@section Scripts {
+    <script src="~/js/search-pick.js" asp-append-version="true"></script>
+    <script src="~/js/pages/vitals-modal.js" asp-append-version="true"></script>
+}

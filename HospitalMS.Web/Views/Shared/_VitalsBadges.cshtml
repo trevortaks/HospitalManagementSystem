@@ -1,8 +1,8 @@
 @* Pre-consult vitals of an appointment as badges; values outside the normal range are red. *@
-@model HospitalMS.Business.Models.AppointmentResponse
+@model VitalsView
 @{
-    var v = Model.PreConsultVitals!;
-    var ranges = VitalRanges.For(Model.PatientDateOfBirth, v.RecordedAtUtc);
+    var v = Model.Vitals;
+    var ranges = VitalRanges.For(Model.DateOfBirth, v.RecordedAtUtc);
 
     void Badge(string text, bool abnormal, string? normal)
     {

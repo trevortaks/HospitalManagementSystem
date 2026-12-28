@@ -1,0 +1,96 @@
+@model DoctorQueuePage
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = "My Queue";
+    ViewData["ActivePage"] = "DoctorQueue";
+    var isDoctor = Context.Session.GetString("role") == "Doctor";
+    var day = Model.Day;
+    var board = day.Board;
+    var counts = new (string Label, int Count)[]
+    {
+        ("Waiting for you", board.Count(AppointmentStatus.WaitingForDoctor)), ("In consultation", board.Count(AppointmentStatus.InProgress)),
+        ("With the nurse", board.Count(AppointmentStatus.CheckedIn, AppointmentStatus.InTriage)),
+        ("Still expected", board.Count(AppointmentStatus.Scheduled, AppointmentStatus.Confirmed)), ("Completed", board.Count(AppointmentStatus.Completed))
+    };
+}
+
+<div class="page-header" data-refresh="60">
+    <div>
+        <div class="section-label">Consultations</div>
+        <h1 class="page-header-title">@(isDoctor ? "My Queue" : "Doctor Queue")</h1>
+        <div class="page-header-subtitle">@(isDoctor || Model.Doctor is null ? "" : $"{Model.Doctor.Name} · ")@board.Date.ToString("dddd d MMMM yyyy") · Times in @Clock.ZoneName</div>
+    </div>
+    <form method="get" class="d-flex flex-wrap gap-2 align-items-center">
+        @if (!isDoctor)
+        {
+            <select name="doctorUserId" class="pf-input w-auto" aria-label="Doctor" data-autosubmit>
+                <option value="">All doctors</option>
+                @foreach (var d in day.Doctors) { <option value="@d.Id" selected="@(d.Id == day.DoctorUserId)">@d.Name</option> }
+            </select>
+        }
+        <input type="date" name="date" class="pf-input w-auto" value="@board.Date.ToString("yyyy-MM-dd")" aria-label="Date" />
+        <button type="submit" class="pf-back-btn">Show</button>
+    </form>
+</div>
+
+<dl class="count-row">
+    @foreach (var c in counts) { <div><dt>@c.Label</dt><dd>@c.Count</dd></div> }
+</dl>
+
+<section class="dash-card mb-4">
+    <div class="dash-card-header"><h2 class="dash-card-title">In consultation</h2></div>
+    <partial name="_VisitTable" model="@(new VisitTable(day.In(AppointmentStatus.InProgress), "No consultation is open.", !isDoctor, ShowVitals: true, ShowResults: true))" />
+</section>
+<section class="dash-card mb-4">
+    <div class="dash-card-header"><h2 class="dash-card-title">Waiting for the doctor</h2></div>
+    <partial name="_VisitTable" model="@(new VisitTable(day.In(AppointmentStatus.WaitingForDoctor), "Nobody is waiting.", !isDoctor, ShowVitals: true, ShowResults: true))" />
+</section>
+
+@if (Model.Results is { Page.Total: > 0 } results)
+{
+    <section class="dash-card mb-4">
+        <div class="dash-card-header">
+            <h2 class="dash-card-title">Results to review (@results.Page.Total)</h2>
+            <a asp-controller="Results" asp-action="Index" asp-route-Mine="@(isDoctor ? "true" : null)" class="dash-card-action">Show all</a>
+        </div>
+        <partial name="_ResultTable" model="results.Page.Items" />
+    </section>
+}
+
+<section class="dash-card mb-4">
+    <div class="dash-card-header"><h2 class="dash-card-title">With the nurse and still expected</h2></div>
+    <partial name="_VisitTable" model="@(new VisitTable(day.In(AppointmentStatus.CheckedIn, AppointmentStatus.InTriage, AppointmentStatus.Scheduled, AppointmentStatus.Confirmed), "Nobody else is expected.", !isDoctor))" />
+</section>
+<section class="dash-card mb-4">
+    <div class="dash-card-header"><h2 class="dash-card-title">Completed</h2></div>
+    <partial name="_VisitTable" model="@(new VisitTable(day.In(AppointmentStatus.Completed), "No visit is completed yet.", !isDoctor, ShowResults: true))" />
+</section>
+
+@if (Model.FollowUps.Count > 0)
+{
+    <section class="dash-card">
+        <div class="dash-card-header"><h2 class="dash-card-title">Next follow-ups</h2></div>
+        <div class="table-responsive">
+            <table class="dash-table">
+                <thead><tr><th>When</th><th>Patient</th><th>Reason</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var a in Model.FollowUps)
+                    {
+                        <tr>
+                            <td class="fw-semibold text-nowrap"><a asp-controller="Appointments" asp-action="Details" asp-route-id="@a.Id">@Clock.ToLocal(a.ScheduledAtUtc).ToString("ddd d MMM, HH:mm")</a></td>
+                            <td><span class="patient-name">@a.PatientName</span><div class="patient-mrn">@a.PatientMrn</div></td>
+                            <td>@(a.Reason ?? "—")</td>
+                            <td><partial name="_StatusBadge" model="a.Status" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+<partial name="_VisitDialogs" />
+
+@section Scripts {
+    <script src="~/js/pages/vitals-modal.js" asp-append-version="true"></script>
+}

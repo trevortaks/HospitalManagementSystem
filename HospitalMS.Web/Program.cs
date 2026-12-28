@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using HospitalMS.Business;
+using HospitalMS.Business.Services;
 using HospitalMS.Common.Extensions;
 using HospitalMS.Common.RateLimiting;
 using HospitalMS.Data.Extensions;
@@ -67,6 +68,7 @@ if (HasHttpsEndpoint(builder.Configuration))
 
 app.UseRouting();
 app.UseHospitalSecurity();
+app.UseHospitalTimeZone();
 app.UseSession();
 app.MapStaticAssets();
 app.MapControllerRoute(

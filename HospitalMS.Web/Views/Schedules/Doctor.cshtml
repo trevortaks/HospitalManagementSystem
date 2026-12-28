@@ -1,0 +1,168 @@
+@model DoctorSchedulePage
+@using HospitalMS.Data.Persistence.Entities
+@{
+    var o = Model.Overview;
+    ViewData["Title"] = "Doctor Schedule";
+    ViewData["ActivePage"] = "Schedules";
+    string Time(TimeOnly t, bool end = false) => end && t == TimeOnly.MinValue ? "24:00" : t.ToString("HH:mm");
+    string Dates(DateOnly a, DateOnly? b) => b is null ? $"From {a:d MMM yyyy}" : a == b ? $"{a:ddd d MMM yyyy}" : $"{a:d MMM yyyy} – {b:d MMM yyyy}";
+}
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-action="Index" class="pf-breadcrumb-link">Doctor schedules</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="pf-breadcrumb-current">@o.DoctorName</span>
+        </div>
+        <h1 class="page-header-title">@o.DoctorName</h1>
+        <div class="page-header-subtitle">@(o.Specialization is null ? "" : $"{o.Specialization} · ")Times in @Clock.ZoneName</div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="Appointments" asp-action="Calendar" asp-route-doctorUserId="@o.DoctorUserId" class="pf-back-btn">Calendar</a>
+        @if (Model.CanEditHours) { <a asp-action="Edit" asp-route-doctorId="@o.DoctorUserId" class="btn-primary-dash">+ Weekly hours</a> }
+    </div>
+</div>
+
+@if (!o.IsActive) { <div class="alert alert-warning">This account is not active, so nobody can book this doctor.</div> }
+
+@if (Model.Affected.Count > 0)
+{
+    <div class="dash-card mb-4">
+        <div class="dash-card-header"><h2 class="dash-card-title">@Model.Affected.Count appointment@(Model.Affected.Count == 1 ? "" : "s") to reschedule</h2></div>
+        <partial name="_AffectedTable" model="Model.Affected" />
+    </div>
+}
+
+@if (Model.Week.Count > 0)
+{
+    <div class="dash-card mb-4">
+        <div class="dash-card-header">
+            <h2 class="dash-card-title">Week of @Model.Monday.ToString("d MMMM yyyy")</h2>
+            <span class="d-flex gap-2">
+                <a asp-action="Doctor" asp-route-doctorId="@o.DoctorUserId" asp-route-week="@Model.Monday.AddDays(-7).ToString("yyyy-MM-dd")" class="pf-back-btn" aria-label="Week before">‹</a>
+                <a asp-action="Doctor" asp-route-doctorId="@o.DoctorUserId" class="pf-back-btn">This week</a>
+                <a asp-action="Doctor" asp-route-doctorId="@o.DoctorUserId" asp-route-week="@Model.Monday.AddDays(7).ToString("yyyy-MM-dd")" class="pf-back-btn" aria-label="Next week">›</a>
+            </span>
+        </div>
+        <div class="week-hours">
+            @foreach (var day in Model.Week)
+            {
+                <div class="week-day @(day.Date == Clock.Today ? "week-day--today" : "")">
+                    <div class="fw-semibold">@day.Date.ToString("ddd d MMM")</div>
+                    @if (!day.HasHours && day.Work.Count > 0)
+                    {
+                        <div class="patient-mrn">No hours set; can be booked</div>
+                    }
+                    else if (day.Work.Count == 0)
+                    {
+                        <div class="week-off">@(day.Unavailable.FirstOrDefault()?.Label)</div>
+                    }
+                    else
+                    {
+                        foreach (var work in day.Work) { <div class="week-work">@Clock.ToLocal(work.StartUtc).ToString("HH:mm")–@(Clock.LocalDate(work.EndUtc) > day.Date ? "24:00" : Clock.ToLocal(work.EndUtc).ToString("HH:mm"))</div> }
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-xl-7">
+        <div class="dash-card h-100">
+            <div class="dash-card-header"><h2 class="dash-card-title">Weekly hours</h2></div>
+            @if (o.Schedules.Count == 0)
+            {
+                <div class="dash-card-note">No weekly hours are set. The doctor can be booked at any time.</div>
+            }
+            @foreach (var s in o.Schedules)
+            {
+                <div class="schedule-block">
+                    <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+                        <div>
+                            <span class="fw-semibold">@Dates(s.EffectiveFrom, s.EffectiveTo)</span>
+                            <span class="appt-status-badge @(s.IsActive ? "appt-badge--completed" : "appt-badge--noshow")">@(s.IsActive ? "Active" : "Inactive")</span>
+                            <div class="patient-mrn">@s.SlotMinutes-minute slots</div>
+                        </div>
+                        @if (Model.CanEditHours) { <a asp-action="Edit" asp-route-doctorId="@o.DoctorUserId" asp-route-scheduleId="@s.Id" class="btn btn-sm btn-outline-primary align-self-start">Edit</a> }
+                    </div>
+                    <table class="hours-table">
+                        <tbody>
+                            @foreach (var day in ScheduleForm.Week)
+                            {
+                                var periods = s.Periods.Where(p => p.DayOfWeek == day).OrderBy(p => p.Start).ToList();
+                                <tr>
+                                    <th scope="row">@day</th>
+                                    <td>
+                                        @if (periods.Count == 0) { <span class="text-muted">Off</span> }
+                                        @foreach (var p in periods)
+                                        {
+                                            <span class="hours @(p.Kind == SchedulePeriodKind.Break ? "hours--break" : "")">@(p.Kind == SchedulePeriodKind.Break ? "Break " : "")@Time(p.Start)–@Time(p.End, true)</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-xl-5 d-flex flex-column gap-4">
+        <div class="dash-card">
+            <div class="dash-card-header"><h2 class="dash-card-title">Time off and other hours</h2></div>
+            @if (o.DateChanges.Count + o.Leave.Count == 0) { <div class="dash-card-note">Nothing planned.</div> }
+            <ul class="change-list">
+                @foreach (var l in o.Leave)
+                {
+                    <li><div><span class="fw-semibold">@Dates(l.StartDate, l.EndDate)</span><div class="patient-mrn">Approved leave, from HR</div></div></li>
+                }
+                @foreach (var c in o.DateChanges)
+                {
+                    <li>
+                        <div>
+                            <span class="fw-semibold">@Dates(c.StartDate, c.EndDate)</span>
+                            <div class="patient-mrn">
+                                @(c.Kind == DateChangeKind.OtherHours ? "Works" : "Not available")@(c.Start is { } start && c.End is { } end ? $" {Time(start)}–{Time(end, true)}" : ", whole day")
+                                · @c.CreatedByName@(c.Note is null ? "" : $" · {c.Note}")
+                            </div>
+                        </div>
+                        @if (Model.CanEditDates && c.EndDate >= Clock.Today)
+                        {
+                            <form asp-action="RemoveDateChange" asp-route-doctorId="@o.DoctorUserId" asp-route-id="@c.Id" method="post">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Remove this entry? The usual hours apply again.">Remove</button>
+                            </form>
+                        }
+                    </li>
+                }
+            </ul>
+        </div>
+
+        @if (Model.CanEditDates)
+        {
+            <form asp-action="AddDateChange" asp-route-doctorId="@o.DoctorUserId" method="post" class="dash-card" data-busy="Saving…">
+                <div class="dash-card-header"><h2 class="dash-card-title">Add dates</h2></div>
+                <div class="pf-body">
+                    <div class="pf-field mb-3">
+                        <label class="pf-label" for="Kind">What changes</label>
+                        <select id="Kind" name="Kind" class="pf-input">
+                            <option value="@DateChangeKind.Unavailable">Not available</option>
+                            <option value="@DateChangeKind.OtherHours">Works other hours than usual</option>
+                        </select>
+                    </div>
+                    <div class="pf-grid-2 mb-3">
+                        <div class="pf-field"><label class="pf-label" for="StartDate">First day <span class="pf-required">*</span></label><input id="StartDate" name="StartDate" type="date" class="pf-input" min="@Clock.Today.ToString("yyyy-MM-dd")" required /></div>
+                        <div class="pf-field"><label class="pf-label" for="EndDate">Last day</label><input id="EndDate" name="EndDate" type="date" class="pf-input" min="@Clock.Today.ToString("yyyy-MM-dd")" /></div>
+                        <div class="pf-field"><label class="pf-label" for="Start">From</label><input id="Start" name="Start" type="time" class="pf-input" /></div>
+                        <div class="pf-field"><label class="pf-label" for="End">Until</label><input id="End" name="End" type="time" class="pf-input" /></div>
+                    </div>
+                    <div class="pf-hint mb-3 mt-0">Leave the times empty for whole days.</div>
+                    <div class="pf-field mb-3"><label class="pf-label" for="Note">Note for staff</label><input id="Note" name="Note" class="pf-input" maxlength="200" /></div>
+                    <button type="submit" class="btn-primary-dash">Save dates</button>
+                </div>
+            </form>
+        }
+    </div>
+</div>

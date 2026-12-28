@@ -14,9 +14,14 @@ public sealed class LabOrder
     public DateTime? ResultedAtUtc { get; set; }
     public string? Notes { get; set; }
 
+    /// <summary>When a doctor last confirmed having seen the results. A result that comes later has to be reviewed again.</summary>
+    public DateTime? ReviewedAtUtc { get; set; }
+    public Guid? ReviewedByUserId { get; set; }
+
     public ClinicalEncounter Encounter { get; set; } = null!;
     public Patient Patient { get; set; } = null!;
     public User OrderedByUser { get; set; } = null!;
+    public User? ReviewedByUser { get; set; }
     public LabOrderPanel Panel { get; set; } = null!;
     public ICollection<LabResult> Results { get; set; } = [];
 }

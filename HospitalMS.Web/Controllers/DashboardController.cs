@@ -1,6 +1,5 @@
 using HospitalMS.Business.Models;
 using HospitalMS.Common.Constants;
-using HospitalMS.Data.Persistence.Entities;
 using HospitalMS.Web.Filters;
 using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -24,7 +23,7 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
         return role switch
         {
             UserRoles.Doctor  => await DoctorDashboard(userId, cancellationToken),
-            UserRoles.Nurse   => await NurseDashboard(cancellationToken),
+            UserRoles.Nurse   => RedirectToAction("Triage", "Visits"), // their day is the triage queue
             UserRoles.Patient => await PatientDashboard(cancellationToken),
             _                 => await AdminDashboard(cancellationToken)
         };
@@ -71,26 +70,14 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
             return await AdminDashboard(ct);
 
         var client = Api();
-        var today  = DateTime.UtcNow.Date;
 
         var staffTask      = GetStaffAsync(client, ct, UserRoles.Doctor);
-        var appointTask    = client.GetFromJsonAsync<IReadOnlyList<AppointmentResponse>>($"/api/appointments?doctorUserId={doctorId}", ct);
+        var boardTask      = client.GetFromJsonAsync<VisitBoard>($"/api/visits?doctorUserId={doctorId}", ct);
         var encountersTask = client.GetFromJsonAsync<IReadOnlyList<EncounterResponse>>($"/api/encounters?attendingDoctorId={doctorId}&isClosed=false", ct);
 
-        await Task.WhenAll(staffTask, appointTask, encountersTask);
+        await Task.WhenAll(staffTask, boardTask, encountersTask);
 
-        var allAppts   = await appointTask    ?? [];
         var encounters = await encountersTask ?? [];
-
-        var todayAppts = allAppts
-            .Where(a => a.ScheduledAtUtc.Date == today
-                     && a.Status != AppointmentStatus.Cancelled
-                     && a.Status != AppointmentStatus.NoShow)
-            .OrderBy(a => a.ScheduledAtUtc)
-            .ToList();
-
-        var completedToday = allAppts.Count(a =>
-            a.ScheduledAtUtc.Date == today && a.Status == AppointmentStatus.Completed);
 
         var allEncounters = await client.GetFromJsonAsync<IReadOnlyList<EncounterResponse>>(
             $"/api/encounters?attendingDoctorId={doctorId}", ct) ?? [];
@@ -99,10 +86,9 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
         {
             Doctor            = (await staffTask).FirstOrDefault(s => s.Id == doctorId)
                                 ?? new StaffMember(doctorId, HttpContext.Session.GetString("username") ?? "Doctor", UserRoles.Doctor),
-            TodayAppointments = todayAppts,
+            Today             = (await boardTask)!,
             OpenEncounters    = encounters,
-            TotalPatientsSeen = allEncounters.Select(e => e.PatientId).Distinct().Count(),
-            CompletedToday    = completedToday
+            TotalPatientsSeen = allEncounters.Select(e => e.PatientId).Distinct().Count()
         };
 
         return View("DoctorIndex", vm);
@@ -141,36 +127,4 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
         }
         catch { }
     }
-
-    // ── Nurse ────────────────────────────────────────────────────────────────
-
-    private async Task<IActionResult> NurseDashboard(CancellationToken ct)
-    {
-        var client = Api();
-        var today  = DateTime.UtcNow.Date;
-
-        var appointments = await client.GetFromJsonAsync<IReadOnlyList<AppointmentResponse>>(
-            "/api/appointments", ct) ?? [];
-
-        var queue = appointments
-            .Where(a => a.ScheduledAtUtc.Date == today
-                     && a.Status != AppointmentStatus.Cancelled
-                     && a.Status != AppointmentStatus.NoShow
-                     && a.Status != AppointmentStatus.Completed)
-            .OrderBy(a => a.ScheduledAtUtc)
-            .ToList();
-
-        var vitalsRecorded = appointments.Count(a =>
-            a.ScheduledAtUtc.Date == today && a.PreConsultVitals is not null);
-
-        var vm = new NurseDashboardViewModel
-        {
-            TriageQueue        = queue,
-            VitalsRecordedToday = vitalsRecorded,
-            PendingTriage      = queue.Count(a => a.PreConsultVitals is null)
-        };
-
-        return View("NurseIndex", vm);
-    }
-
 }

@@ -1,18 +1,21 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
+using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace HospitalMS.Business.Services;
 
-public sealed class PortalService(HospitalDbContext dbContext) : IPortalService
+public sealed class PortalService(
+    HospitalDbContext dbContext, IAppointmentScheduler scheduler, IAvailabilityService availability,
+    HospitalClock clock, ICurrentUser currentUser) : IPortalService
 {
     /// <summary>How long before the start a patient may still cancel or move an appointment online.</summary>
     public static readonly TimeSpan ChangeNotice = TimeSpan.FromHours(2);
-    public const int MaxDaysAhead = 180;
 
-    private const int MaxReasonLength = 500;
+    private const int MaxReasonLength = AppointmentScheduler.MaxReasonLength;
     private const string CancelledByPatient = "Cancelled by the patient";
 
     public async Task<PortalProfileResponse?> GetProfileAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -60,16 +63,17 @@ public sealed class PortalService(HospitalDbContext dbContext) : IPortalService
 
         var patientId = user.LinkedPatient.Id;
 
+        var now = clock.UtcNow;
         var upcomingAppointments = await dbContext.Appointments
             .AsNoTracking()
             .Include(a => a.DoctorUser)
             .Where(a => a.PatientId == patientId
-                     && a.ScheduledAtUtc >= DateTime.UtcNow
+                     && a.ScheduledAtUtc >= now
                      && a.Status != AppointmentStatus.Cancelled
                      && a.Status != AppointmentStatus.NoShow)
             .OrderBy(a => a.ScheduledAtUtc)
             .Take(5)
-            .Select(a => ToAppointmentResponse(a))
+            .Select(a => ToAppointmentResponse(a, now))
             .ToListAsync(cancellationToken);
 
         var activePrescriptions = await dbContext.Prescriptions
@@ -97,12 +101,13 @@ public sealed class PortalService(HospitalDbContext dbContext) : IPortalService
         var patientId = await ResolvePatientIdAsync(userId, cancellationToken);
         if (patientId is null) return null;
 
+        var now = clock.UtcNow;
         return await dbContext.Appointments
             .AsNoTracking()
             .Include(a => a.DoctorUser)
             .Where(a => a.PatientId == patientId.Value)
             .OrderByDescending(a => a.ScheduledAtUtc)
-            .Select(a => ToAppointmentResponse(a))
+            .Select(a => ToAppointmentResponse(a, now))
             .ToListAsync(cancellationToken);
     }
 
@@ -114,7 +119,7 @@ public sealed class PortalService(HospitalDbContext dbContext) : IPortalService
             .ToListAsync(cancellationToken);
 
         return doctors
-            .Select(u => new PortalDoctorResponse(u.Id, DisplayName(u), u.Specialization))
+            .Select(u => new PortalDoctorResponse(u.Id, PersonName.Of(u), u.Specialization))
             .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
@@ -124,17 +129,6 @@ public sealed class PortalService(HospitalDbContext dbContext) : IPortalService
         var patientId = await ResolvePatientIdAsync(userId, cancellationToken);
         if (patientId is null) return null;
 
-        CheckTime(request.ScheduledAtUtc);
-        if (request.DurationMinutes is < 5 or > 120)
-            throw new ArgumentException("Choose a duration between 5 and 120 minutes.");
-        if (!AppointmentType.All.Contains(request.Type))
-            throw new ArgumentException("Choose an appointment type from the list.");
-        if (request.Reason?.Length > MaxReasonLength)
-            throw new ArgumentException($"The reason can be at most {MaxReasonLength} characters long.");
-        if (!await dbContext.Users.AnyAsync(
-                u => u.Id == request.DoctorUserId && u.IsActive && u.Role == UserRoles.Doctor, cancellationToken))
-            throw new ArgumentException("Choose a doctor from the list.");
-
         var appointment = new Appointment
         {
             PatientId = patientId.Value,
@@ -142,11 +136,11 @@ public sealed class PortalService(HospitalDbContext dbContext) : IPortalService
             ScheduledAtUtc = request.ScheduledAtUtc,
             DurationMinutes = request.DurationMinutes,
             Type = request.Type,
-            Reason = request.Reason,
-            Status = AppointmentStatus.Scheduled
+            Reason = request.Reason
         };
+        dbContext.RecordStatus(appointment, AppointmentStatus.Scheduled, currentUser, null, clock.UtcNow);
         dbContext.Appointments.Add(appointment);
-        await SaveIfTimeIsFreeAsync(appointment, cancellationToken);
+        await scheduler.SaveAsync(appointment, SchedulingPolicy.Portal, cancellationToken: cancellationToken);
         return appointment.Id;
     }
 
@@ -158,9 +152,8 @@ public sealed class PortalService(HospitalDbContext dbContext) : IPortalService
         if (reason?.Length > MaxReasonLength - CancelledByPatient.Length - 2)
             throw new ArgumentException("The reason is too long.");
 
-        appointment.Status = AppointmentStatus.Cancelled;
         appointment.CancelledReason = string.IsNullOrEmpty(reason) ? CancelledByPatient : $"{CancelledByPatient}: {reason}";
-        appointment.UpdatedAtUtc = DateTime.UtcNow;
+        dbContext.RecordStatus(appointment, AppointmentStatus.Cancelled, currentUser, appointment.CancelledReason, clock.UtcNow);
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
@@ -168,14 +161,39 @@ public sealed class PortalService(HospitalDbContext dbContext) : IPortalService
         Guid userId, Guid appointmentId, DateTime scheduledAtUtc, CancellationToken cancellationToken = default)
     {
         var appointment = await GetChangeableAsync(userId, appointmentId, cancellationToken);
-        CheckTime(scheduledAtUtc);
-        if (!await dbContext.Users.AnyAsync(u => u.Id == appointment.DoctorUserId && u.IsActive, cancellationToken))
-            throw new InvalidOperationException("This doctor no longer takes appointments. Cancel this one and book another.");
 
+        scheduledAtUtc = AppointmentScheduler.AsUtc(scheduledAtUtc);
+        var before = appointment.ScheduledAtUtc;
         appointment.ScheduledAtUtc = scheduledAtUtc;
-        appointment.Status = AppointmentStatus.Scheduled;
-        appointment.UpdatedAtUtc = DateTime.UtcNow;
-        await SaveIfTimeIsFreeAsync(appointment, cancellationToken);
+        dbContext.RecordStatus(
+            appointment, AppointmentStatus.Scheduled, currentUser,
+            $"By the patient: {AppointmentService.DescribeMove(before, scheduledAtUtc, clock)}", clock.UtcNow);
+        await scheduler.SaveAsync(appointment, SchedulingPolicy.Portal, cancellationToken: cancellationToken);
+    }
+
+    public async Task<AvailableDay?> GetAvailableTimesAsync(
+        Guid userId, Guid doctorUserId, DateOnly date, int? durationMinutes, Guid? exceptAppointmentId, CancellationToken cancellationToken = default)
+    {
+        var query = await ToQueryAsync(userId, doctorUserId, durationMinutes, exceptAppointmentId, cancellationToken);
+        return query is null ? null : await availability.GetDayAsync(query, date, SchedulingPolicy.Portal, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<AvailableDaySummary>?> GetAvailableDaysAsync(
+        Guid userId, Guid doctorUserId, DateOnly from, int days, int? durationMinutes, Guid? exceptAppointmentId, CancellationToken cancellationToken = default)
+    {
+        var query = await ToQueryAsync(userId, doctorUserId, durationMinutes, exceptAppointmentId, cancellationToken);
+        return query is null ? null : await availability.GetDaysAsync(query, from, days, SchedulingPolicy.Portal, cancellationToken);
+    }
+
+    private async Task<AvailabilityQuery?> ToQueryAsync(
+        Guid userId, Guid doctorUserId, int? durationMinutes, Guid? exceptAppointmentId, CancellationToken cancellationToken)
+    {
+        if (await ResolvePatientIdAsync(userId, cancellationToken) is not { } patientId) return null;
+
+        // Leaving out someone else's appointment would show when it is, so only the patient's own counts.
+        if (exceptAppointmentId is { } id && !await dbContext.Appointments.AnyAsync(a => a.Id == id && a.PatientId == patientId, cancellationToken))
+            throw new KeyNotFoundException($"Appointment '{id}' was not found.");
+        return new AvailabilityQuery(doctorUserId, durationMinutes, patientId, exceptAppointmentId);
     }
 
     private async Task<Appointment> GetChangeableAsync(Guid userId, Guid appointmentId, CancellationToken cancellationToken)
@@ -187,62 +205,15 @@ public sealed class PortalService(HospitalDbContext dbContext) : IPortalService
         // The same answer for someone else's appointment as for none, so ids reveal nothing.
         if (appointment is null)
             throw new KeyNotFoundException($"Appointment '{appointmentId}' was not found.");
-        if (!CanChange(appointment))
+        if (!CanChange(appointment, clock.UtcNow))
             throw new InvalidOperationException(
                 $"This appointment can no longer be changed online. Changes close {ChangeNotice.TotalHours:0} hours before it starts; please call the hospital.");
         return appointment;
     }
 
-    private static bool CanChange(Appointment a) =>
+    private static bool CanChange(Appointment a, DateTime nowUtc) =>
         a.Status is AppointmentStatus.Scheduled or AppointmentStatus.Confirmed
-        && a.ScheduledAtUtc >= DateTime.UtcNow + ChangeNotice;
-
-    private static void CheckTime(DateTime scheduledAtUtc)
-    {
-        if (scheduledAtUtc <= DateTime.UtcNow)
-            throw new ArgumentException("Choose a date and time in the future.");
-        if (scheduledAtUtc > DateTime.UtcNow.AddDays(MaxDaysAhead))
-            throw new ArgumentException($"Choose a date within the next {MaxDaysAhead} days.");
-    }
-
-    /// <summary>
-    /// Saves unless the doctor or the patient is busy. On PostgreSQL, portal bookings for one doctor (and for
-    /// one patient) take turns, so two people cannot both find the same time free. Bookings by staff do not
-    /// take part yet: Phase 4 of DEVELOPMENT_ROADMAP.md adds the rule to the database itself.
-    /// </summary>
-    private async Task SaveIfTimeIsFreeAsync(Appointment appointment, CancellationToken cancellationToken)
-    {
-        await using var transaction = dbContext.Database.IsRelational()
-            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
-            : null;
-        if (transaction is not null)
-        {
-            // Always in the same order, so that two bookings cannot wait for each other.
-            foreach (var key in new[] { appointment.DoctorUserId.ToString(), appointment.PatientId.ToString() }.Order(StringComparer.Ordinal))
-                await dbContext.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
-        }
-
-        var start = appointment.ScheduledAtUtc;
-        var end = start.AddMinutes(appointment.DurationMinutes);
-        var earliest = start.AddDays(-1); // longer than any appointment
-        var nearby = await dbContext.Appointments
-            .AsNoTracking()
-            .Where(a => a.Id != appointment.Id
-                     && (a.DoctorUserId == appointment.DoctorUserId || a.PatientId == appointment.PatientId)
-                     && a.Status != AppointmentStatus.Cancelled && a.Status != AppointmentStatus.NoShow
-                     && a.ScheduledAtUtc > earliest && a.ScheduledAtUtc < end)
-            .Select(a => new { a.PatientId, a.ScheduledAtUtc, a.DurationMinutes })
-            .ToListAsync(cancellationToken);
-
-        var busy = nearby.Where(a => a.ScheduledAtUtc.AddMinutes(a.DurationMinutes) > start).ToList();
-        if (busy.Any(a => a.PatientId == appointment.PatientId))
-            throw new InvalidOperationException("You already have an appointment at that time.");
-        if (busy.Count > 0)
-            throw new InvalidOperationException("The doctor is not free at that time. Please choose another.");
-
-        await dbContext.SaveChangesAsync(cancellationToken);
-        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-    }
+        && a.ScheduledAtUtc >= nowUtc + ChangeNotice;
 
     public async Task<IReadOnlyList<PortalEncounterResponse>?> GetEncountersAsync(Guid userId, CancellationToken cancellationToken = default)
     {
@@ -289,9 +260,6 @@ public sealed class PortalService(HospitalDbContext dbContext) : IPortalService
 
     private static string? Truncate(string? value, int maxLength) => value?.Length > maxLength ? value[..maxLength] : value;
 
-    private static string DisplayName(User user) =>
-        $"{user.FirstName} {user.LastName}".Trim() is { Length: > 0 } fullName ? fullName : user.Username;
-
     private async Task<Guid?> ResolvePatientIdAsync(Guid userId, CancellationToken cancellationToken)
     {
         var linkedPatientId = await dbContext.Users
@@ -308,14 +276,14 @@ public sealed class PortalService(HospitalDbContext dbContext) : IPortalService
         p.AddressLine1, p.City, p.PostalCode, p.Country,
         p.EmergencyContactName, p.EmergencyContactPhone);
 
-    private static PortalAppointmentResponse ToAppointmentResponse(Appointment a) => new(
+    private static PortalAppointmentResponse ToAppointmentResponse(Appointment a, DateTime nowUtc) => new(
         a.Id, a.ScheduledAtUtc, a.DurationMinutes, a.Status, a.Type,
-        a.Reason, DisplayName(a.DoctorUser), CanChange(a));
+        a.Reason, PersonName.Of(a.DoctorUser), CanChange(a, nowUtc), a.DoctorUserId);
 
     private static PortalEncounterResponse ToEncounterResponse(ClinicalEncounter e) => new(
         e.Id, e.StartedAtUtc, e.EndedAtUtc, e.EncounterType,
         e.ChiefComplaint, e.Assessment, e.Plan, e.FollowUpNotes,
-        e.IsClosed, DisplayName(e.AttendingDoctor));
+        e.IsClosed, PersonName.Of(e.AttendingDoctor));
 
     private static PortalPrescriptionResponse ToPrescriptionResponse(Prescription p) => new(
         p.Id, p.Medication.GenericName, p.Medication.BrandName, p.Medication.Form,
