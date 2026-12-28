@@ -1,0 +1,13 @@
+# HTTPS certificates are obtained and renewed automatically for SITE_ADDRESS.
+{$SITE_ADDRESS} {
+	encode gzip
+
+	# Password gate in front of the whole site. gate.caddy is written on the
+	# server by deploy.sh. Do not remove it while /auth/register lets anonymous
+	# visitors create accounts with any role, including Admin.
+	import gate.caddy
+
+	reverse_proxy web:5001 {
+		header_up -Authorization
+	}
+}

@@ -26,5 +26,6 @@ For dashboard navigation, metrics interpretation, startup output examples, and t
 ## Additional docs
 
 - [DOCKER.md](DOCKER.md)
+- [DEPLOYMENT.md](DEPLOYMENT.md)
 - [TESTING.md](TESTING.md)
 - [SECURITY.md](SECURITY.md)
