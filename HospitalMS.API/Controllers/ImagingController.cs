@@ -1,3 +1,4 @@
+using HospitalMS.API.Infrastructure;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
@@ -33,7 +34,8 @@ public sealed class ImagingController(IImagingService imagingService) : Controll
     [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> Create([FromBody] CreateImagingRequestRequest request, CancellationToken cancellationToken)
     {
-        var result = await imagingService.CreateRequestAsync(request, cancellationToken);
+        var result = await imagingService.CreateRequestAsync(
+            request with { RequestedByUserId = User.GetSigner(request.RequestedByUserId) }, cancellationToken);
         return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
     }
 
@@ -69,7 +71,8 @@ public sealed class ImagingController(IImagingService imagingService) : Controll
     {
         try
         {
-            var result = await imagingService.CreateReportAsync(id, request, cancellationToken);
+            var result = await imagingService.CreateReportAsync(
+                id, request with { RadiologyUserId = User.GetSigner(request.RadiologyUserId) }, cancellationToken);
             return Ok(result);
         }
         catch (KeyNotFoundException) { return NotFound(); }

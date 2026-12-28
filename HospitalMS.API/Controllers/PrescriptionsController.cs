@@ -34,7 +34,8 @@ public sealed class PrescriptionsController(IPrescriptionService prescriptionSer
     [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> Create([FromBody] CreatePrescriptionRequest request, CancellationToken cancellationToken)
     {
-        var prescription = await prescriptionService.CreateAsync(request, cancellationToken);
+        var prescription = await prescriptionService.CreateAsync(
+            request with { PrescribedByUserId = User.GetSigner(request.PrescribedByUserId) }, cancellationToken);
         return CreatedAtAction(nameof(GetById), new { id = prescription.Id }, prescription);
     }
 
