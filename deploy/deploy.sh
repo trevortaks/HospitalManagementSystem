@@ -17,6 +17,15 @@ SITE_CONF=/etc/nginx/conf.d/hospitalms.conf
 GATE_FILE=/etc/nginx/hospitalms.htpasswd
 ACME_ROOT=/var/www/hospitalms-acme
 
+# Cloudflare's addresses, from https://www.cloudflare.com/ips/. Visitors through a range missing
+# here still reach the site, but share one sign-in limit.
+CLOUDFLARE_RANGES="
+  173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18
+  108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17
+  162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22
+  2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32
+  2a06:98c0::/29 2c0f:f248::/32"
+
 prepare() {
   local site=$1 config
   command -v nginx >/dev/null || die "nginx is not installed on this server."
@@ -72,6 +81,11 @@ server {
     ssl_certificate /etc/letsencrypt/live/$1/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/$1/privkey.pem;
     client_max_body_size 30m;
+
+    # The site is behind Cloudflare, which names the visitor in this header. Only Cloudflare is
+    # believed; from anyone else \$remote_addr stays the address that connected.
+$(printf '    set_real_ip_from %s;\n' $CLOUDFLARE_RANGES)
+    real_ip_header CF-Connecting-IP;
 
     # On a new database the first visitor to /auth/register becomes the Admin,
     # so keep this password at least until that account exists.

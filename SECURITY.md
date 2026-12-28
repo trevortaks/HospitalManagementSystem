@@ -84,6 +84,10 @@ Attempts are counted per minute, successful or not. Over a limit, the login page
 - The web app takes the client address from `X-Forwarded-For` only when the connection comes from
   `ForwardedHeaders:TrustedProxy` (an IP address, or `gateway` for a proxy on the Docker host).
   Without that setting the header is ignored.
+- The live site is behind Cloudflare. nginx takes the visitor's address from `CF-Connecting-IP`, but
+  only on connections from the Cloudflare ranges listed in `deploy/deploy.sh`. If Cloudflare adds
+  ranges (https://www.cloudflare.com/ips/), add them there; until then, visitors coming through them
+  share one limit per Cloudflare address.
 - The API has no address limit of its own, so do not publish it directly to the internet.
 
 ## Calendar feeds
