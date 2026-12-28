@@ -1,4 +1,5 @@
 @model HospitalMS.Web.Models.StaffDetailViewModel
+@using HospitalMS.Data.Persistence.Entities
 @{
     ViewData["Title"] = Model.Staff.FirstName is not null
         ? $"Dr. {Model.Staff.FirstName} {Model.Staff.LastName}"
@@ -281,7 +282,7 @@
                                                     <div class="fw-semibold">@a.PatientName</div>
                                                     <div class="text-muted">@a.PatientMrn</div>
                                                 </td>
-                                                <td>@a.Type</td>
+                                                <td>@AppointmentType.Label(a.Type)</td>
                                                 <td>@a.DurationMinutes min</td>
                                                 <td><partial name="_StatusBadge" model="a.Status" /></td>
                                             </tr>

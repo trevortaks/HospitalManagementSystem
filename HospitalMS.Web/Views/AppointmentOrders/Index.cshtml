@@ -50,7 +50,7 @@
             <a asp-controller="Encounters" asp-action="Detail" asp-route-id="@Model.Encounter.Id" class="pf-back-btn">Diagnoses &amp; Full Encounter</a>
         }
         <a asp-controller="Appointments" asp-action="Create" asp-route-followUpOf="@a.Id" class="pf-back-btn">Book a follow-up</a>
-        @foreach (var step in VisitActions.For(a.Status, Context.Session.GetString("role")).Where(x => x.Target is AppointmentStatus.InProgress or AppointmentStatus.Completed && !x.NeedsReason))
+        @foreach (var step in VisitActions.For(a.Status, Context.Session.GetString("role"), a.ScheduledAtUtc, Clock).Where(x => x.Target is AppointmentStatus.InProgress or AppointmentStatus.Completed && !x.NeedsReason))
         {
             <form asp-controller="Appointments" asp-action="SetStatus" asp-route-id="@a.Id" method="post" data-order-form>
                 <input type="hidden" name="status" value="@step.Target" />

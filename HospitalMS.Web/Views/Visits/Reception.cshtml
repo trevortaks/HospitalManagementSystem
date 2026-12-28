@@ -73,7 +73,7 @@
                 <div class="pf-field mb-3">
                     <label class="pf-label" for="walkInType">Type</label>
                     <select id="walkInType" name="Type" class="pf-input">
-                        @foreach (var t in AppointmentType.All) { <option value="@t">@(t == AppointmentType.FollowUp ? "Follow-up" : t)</option> }
+                        @foreach (var t in AppointmentType.All) { <option value="@t">@AppointmentType.Label(t)</option> }
                     </select>
                 </div>
                 <div class="pf-field">

@@ -1,6 +1,7 @@
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Constants;
+using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence.Entities;
 
 namespace HospitalMS.Web.Models;
@@ -17,8 +18,8 @@ public static class VisitActions
         AppointmentStatus.InProgress, AppointmentStatus.Completed
     ];
 
-    public static IReadOnlyList<VisitAction> For(string status, string? role) =>
-        [.. AppointmentLifecycle.Next(status, role).Select(r => new VisitAction(r.To, Label(r.From, r.To), r.NeedsReason,
+    public static IReadOnlyList<VisitAction> For(string status, string? role, DateTime startUtc, HospitalClock clock) =>
+        [.. AppointmentLifecycle.Next(status, role).Where(r => AppointmentLifecycle.FitsDay(r.To, startUtc, clock)).Select(r => new VisitAction(r.To, Label(r.From, r.To), r.NeedsReason,
             r.To == AppointmentStatus.Completed ? "Complete this visit? Its encounter will be closed too, which cannot be undone." : null))];
 
     /// <summary>The next step of a visit that goes as usual; null when there is none for this role.</summary>
@@ -44,7 +45,7 @@ public static class VisitActions
 }
 
 /// <param name="Compact">Everything in the menu, without a button for the next step.</param>
-public sealed record VisitActionsModel(Guid Id, Guid PatientId, string Status, string PatientName, bool Compact = false);
+public sealed record VisitActionsModel(Guid Id, Guid PatientId, string Status, string PatientName, DateTime StartUtc, bool Compact = false);
 
 /// <summary>Vitals with the age that their normal ranges depend on.</summary>
 public sealed record VitalsView(AppointmentVitalsResponse Vitals, DateTime? DateOfBirth);

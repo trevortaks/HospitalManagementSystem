@@ -41,7 +41,8 @@ Details are in [SECURITY.md](SECURITY.md).
 - [x] CORS closed by default; session cookie `Secure` and `SameSite=Lax`; every API endpoint needs an account by default
 - [x] Diagnostics limited to Admins. Dispensing, bed discharge and manual audit entries record the signed-in user
 - [x] Tests list every anonymous endpoint and page, and check that roles are refused
-- [ ] Payments, purchase orders, lab, imaging and bed admission still take "performed by" from the form. The audit trail does record the real user
+- [x] Lab orders and results, imaging, prescriptions and vitals are signed with the signed-in user; only an Admin may name another doctor
+- [ ] Payments, purchase orders and bed admission still take "performed by" from the form. The audit trail does record the real user
 - [ ] Email verification and password reset: there is no mail service yet
 - [ ] A page to deactivate accounts (`POST /api/users/{id}/toggle-active` exists)
 - [ ] Sessions are in memory, so a deploy signs everyone out
@@ -60,7 +61,7 @@ Details are in [SECURITY.md](SECURITY.md).
 - [x] Staff notes on appointments are no longer sent to the portal
 - [x] Workflow tests through web, API and PostgreSQL
 - [ ] Tell patients by email or SMS when they are linked or an appointment changes: needs a mail or SMS service
-- [ ] Portal bookings take turns on PostgreSQL, but staff bookings can still overlap them (first item to do in Phase 4)
+- [x] Portal and staff bookings use the same check and take turns on PostgreSQL (done in Phase 4)
 
 ### Phase 4 and 5 plan
 Baseline when this work began: 386 tests, 374 passing and 12 skipped without PostgreSQL, 386 passing with it.
@@ -76,10 +77,36 @@ Baseline when this work began: 386 tests, 374 passing and 12 skipped without Pos
 | 7 | Reception, triage, doctor and department queues; results review; patient timeline | Phase 5 |
 
 ### Phase 4: appointment scheduling
-- [ ] In progress, in the order above
+- [x] One check for every path that books, moves or revives an appointment: overlaps, length, past times, working hours
+- [x] Simultaneous requests take turns per doctor and per patient on PostgreSQL; tested there
+- [x] Overlap report for Admins (`/appointments/overlaps`) and an optional exclusion constraint. It is **off** until someone sets `OVERLAP_CONSTRAINT` (see [DEPLOYMENT.md](DEPLOYMENT.md))
+- [x] Weekly hours with several periods and breaks, days off, other hours, approved leave; doctors without hours stay bookable
+- [x] Appointments that no longer fit the hours are listed at `/schedules/affected`. Nothing is moved or cancelled automatically
+- [x] Hospital time zone (`HOSPITAL_TIME_ZONE`, UTC when not set); patients also see their own time
+- [x] Free times for reception, staff and portal; calendar by day, week and month
+- [x] Status rules in one table (`AppointmentLifecycle`) with a history of who, when and why
 
 ### Phase 5: outpatient workflow
-- [ ] After Phase 4
+- [x] Reception (`/reception`): check-in, walk-ins, queue numbers, new patients, cancellations and no-shows
+- [x] Triage (`/triage`): vitals, notes, hand-over to the doctor
+- [x] Doctor queue (`/doctor-queue`): consultation, orders, results, follow-up, completion
+- [x] Results (`/results`) with review by a doctor; a newer lab result needs review again
+- [x] Accounts see finished encounters without an invoice (`/billing/unbilled`). Nothing is charged automatically
+- [x] Patient timeline for staff, limited to what each role may open, and "My Visits" for patients
+
+### Known limits of Phases 4 and 5
+- Boards refresh every 60 seconds; there is no push.
+- Triage marks vitals outside the existing age ranges but sets no priority. Priorities need approved clinical rules.
+- Patients see appointments, encounters and prescriptions in the timeline. Whether to release lab and imaging results is for the hospital to decide.
+- "Undo check-in" gives a new queue number at the next check-in.
+- The browser walk-through used Playwright scripts run by hand; they are not part of CI (Phase 8).
+- Without a locale on the server, amounts show the sign `¤`. That was so before; a currency setting belongs to Phase 6.
+
+### Resume here
+Phase 6, first task: link `Medication` to `InventoryItem`, so that dispensing can deduct stock in the same transaction.
+- Files: `PrescriptionService.cs`, `MedicationService.cs`, `InventoryService.cs`, `HospitalDbContext.cs`, the schema list in `DataAccessExtensions.cs`, `Views/Prescriptions`
+- To decide first with the hospital: which item a medication uses, units per dispensed quantity, and what happens when stock runs out
+- Done when: dispensing deducts stock once even with two simultaneous clicks, too little stock gives 409 and changes nothing, medications without a link work as today, and tests on PostgreSQL cover this
 
 ### Phase 6: pharmacy, inventory and billing
 - [ ] Dispensing does not touch stock: `Medication` and `InventoryItem` are not linked
@@ -95,6 +122,6 @@ Baseline when this work began: 386 tests, 374 passing and 12 skipped without Pos
 - [ ] Browser tests with Playwright in CI; concurrent payment tests on PostgreSQL (concurrent portal booking is covered)
 
 ### Phase 9: UI
-- [ ] Search, sorting and pagination on long lists (patients and appointments load every row)
-- [ ] Unified patient timeline; receipts and clinical documents for print (invoices print already)
+- [ ] Search, sorting and pagination on long lists (the patient list loads every row; appointments and results are paged)
+- [ ] Receipts and clinical documents for print (invoices print already)
 - [ ] The notification bell in the top bar does nothing

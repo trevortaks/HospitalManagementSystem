@@ -35,7 +35,7 @@ else
                         </td>
                         @if (Model.ShowDoctor) { <td>@v.DoctorName</td> }
                         <td>
-                            @(v.Type == AppointmentType.FollowUp ? "Follow-up" : v.Type)@if (v.IsWalkIn) { <span class="pt-mrn-badge ms-1">Walk-in</span> }
+                            @AppointmentType.Label(v.Type)@if (v.IsWalkIn) { <span class="appt-status-badge appt-badge--confirmed ms-1">Walk-in</span> }
                             @if (!string.IsNullOrWhiteSpace(v.Reason)) { <div class="patient-mrn visit-reason">@v.Reason</div> }
                         </td>
                         <td class="text-nowrap">
@@ -79,7 +79,7 @@ else
                             <partial name="_StatusBadge" model="v.Status" />
                             @if (here && v.StatusSinceUtc is { } since) { <div class="patient-mrn">for @ViewHelpers.Since(since, Clock.UtcNow)</div> }
                         </td>
-                        <td><partial name="_VisitActions" model="new VisitActionsModel(v.Id, v.PatientId, v.Status, v.PatientName)" /></td>
+                        <td><partial name="_VisitActions" model="new VisitActionsModel(v.Id, v.PatientId, v.Status, v.PatientName, v.ScheduledAtUtc)" /></td>
                     </tr>
                 }
             </tbody>

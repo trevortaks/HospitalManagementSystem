@@ -90,7 +90,7 @@
                                         <div class="pt-fullname"><partial name="_LocalTime" model="a.ScheduledAtUtc" /></div>
                                         <div class="pt-mrn-sub">@a.DoctorName</div>
                                     </td>
-                                    <td><span class="pt-mrn-badge">@a.Type</span></td>
+                                    <td><span class="pt-mrn-badge">@AppointmentType.Label(a.Type)</span></td>
                                     <td><partial name="_StatusBadge" model="a.Status" /></td>
                                 </tr>
                             }

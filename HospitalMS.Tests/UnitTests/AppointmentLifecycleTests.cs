@@ -185,6 +185,20 @@ public sealed class AppointmentLifecycleTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task NothingHappensToAVisit_BeforeItsDay()
+    {
+        var id = await AddAsync(at: Now.AddHours(24));
+        foreach (var status in new[] { AppointmentStatus.InProgress, AppointmentStatus.Completed, AppointmentStatus.NoShow })
+            await Assert.ThrowsAsync<InvalidOperationException>(() => SetAsync(DoctorUser, id, status));
+        Assert.Equal(AppointmentStatus.Confirmed, (await SetAsync(DoctorUser, id, AppointmentStatus.Confirmed)).Status);
+
+        // A visit of an earlier day can still be recorded, and so can one just after midnight.
+        Assert.Equal(AppointmentStatus.Completed, (await SetAsync(DoctorUser, await AddAsync(at: Now.AddDays(-3)), AppointmentStatus.Completed)).Status);
+        var late = new HospitalClock(TimeZoneInfo.Utc, new FixedTime(Now.AddHours(14.5)));
+        Assert.True(AppointmentLifecycle.FitsDay(AppointmentStatus.InProgress, Now.AddHours(15), late));
+    }
+
+    [Fact]
     public async Task PuttingTriageOff_KeepsTheArrivalAndTheNumber()
     {
         var id = await AddAsync();

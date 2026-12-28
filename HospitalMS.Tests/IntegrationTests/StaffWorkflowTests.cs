@@ -71,7 +71,7 @@ public sealed class StaffWorkflowTests() : WebWorkflow("Africa/Harare")
         var lab = await SignInAsync("lab");
         Assert.Contains("Full blood count", await lab.OpenAsync("/results"));
         Assert.Equal(HttpStatusCode.Forbidden, await lab.StatusAsync($"/patients/{record.Id}/timeline"));
-        await lab.SubmitAsync($"/lab/orders/{order.Id}", $"/lab/orders/{order.Id}/results", ("RecordedByUserId", doctor.Id.ToString()), ("AnalyteName", "Haemoglobin"), ("Value", "9.1"), ("Unit", "g/dL"), ("Flag", "Low"));
+        await lab.SubmitAsync($"/lab/orders/{order.Id}", $"/lab/orders/{order.Id}/results", ("RecordedByUserId", doctor.Id.ToString()), ("AnalyteName", "Haemoglobin"), ("Value", "9.1"), ("Unit", "g/dL"), ("Flag", LabResultFlag.Low));
 
         Assert.Contains("Results to review (1)", await doctorsPages.OpenAsync("/doctor-queue"));
         var review = $"/results/Lab/{order.Id}/review";
@@ -91,7 +91,7 @@ public sealed class StaffWorkflowTests() : WebWorkflow("Africa/Harare")
         // Everyone reads as much of it as they may.
         var timeline = $"/patients/{record.Id}/timeline";
         page = await doctorsPages.OpenAsync(timeline);
-        foreach (var text in new[] { "Walk-in visit", "Checked in", "Nursing observations", "Haemoglobin 9.1 g/dL (Low)" }) Assert.Contains(text, page);
+        foreach (var text in new[] { "Walk-in visit", "Checked in", "Nursing observations", "Haemoglobin 9.1 g/dL (L)" }) Assert.Contains(text, page);
         Assert.DoesNotContain("Haemoglobin", await clerk.OpenAsync(timeline));
         var patient = await SignInAsync("jane");
         page = await patient.OpenAsync("/portal/visits");

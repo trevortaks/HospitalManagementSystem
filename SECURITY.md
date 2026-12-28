@@ -40,6 +40,14 @@ was published here (`ChangeThisJwtSecret…`).
 One record has at most one account. The portal finds the patient from the signed-in account, so no request can
 name another patient, and another patient's appointment answers 404.
 
+## Appointments and visits
+
+- Every change of status goes through `AppointmentLifecycle`: it checks the role and records who, when and why.
+- Orders, results, vitals and reviews are signed with the signed-in account. Only an Admin may name another doctor.
+- The portal shows free times only. It never says who has a taken time or why a doctor is away.
+- The timeline shows a role only what it may open elsewhere. Patients see their own appointments, encounters and
+  prescriptions, without staff notes.
+
 ## Changing credentials
 
 | Credential | How to replace it | Effect |

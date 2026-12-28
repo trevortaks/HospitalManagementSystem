@@ -1,5 +1,6 @@
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
+using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
 
@@ -78,9 +79,25 @@ public static class AppointmentLifecycle
         _ => status
     };
 
+    /// <summary>How far from its start a visit can begin on another day, for visits around midnight.</summary>
+    private static readonly TimeSpan DayWindow = TimeSpan.FromHours(12);
+
+    /// <summary>
+    /// Whether the day fits. Nothing happens to a visit before its day, except confirming and cancelling. A doctor
+    /// may record a past visit afterwards, but a patient is only checked in on the day itself.
+    /// </summary>
+    public static bool FitsDay(string to, DateTime scheduledAtUtc, HospitalClock clock)
+    {
+        if (to is not (AppointmentStatus.CheckedIn or AppointmentStatus.InProgress or AppointmentStatus.Completed or AppointmentStatus.NoShow)
+            || clock.LocalDate(scheduledAtUtc) == clock.Today
+            || (scheduledAtUtc - clock.UtcNow).Duration() <= DayWindow)
+            return true;
+        return scheduledAtUtc < clock.UtcNow && to != AppointmentStatus.CheckedIn;
+    }
+
     /// <summary>Changes the status and adds it to the history, after checking the rules. Does not save.</summary>
     internal static void ChangeStatus(
-        this HospitalDbContext dbContext, Appointment appointment, string to, ICurrentUser user, string? reason, DateTime nowUtc)
+        this HospitalDbContext dbContext, Appointment appointment, string to, ICurrentUser user, string? reason, HospitalClock clock)
     {
         if (!AppointmentStatus.All.Contains(to))
             throw new ArgumentException($"'{to}' is not a valid appointment status.");
@@ -95,8 +112,12 @@ public static class AppointmentLifecycle
         reason = reason?.Trim();
         if (rule.NeedsReason && string.IsNullOrEmpty(reason))
             throw new ArgumentException("Give a reason for this change.");
+        // Someone who is here already, such as a patient whose triage is put off, has passed this check.
+        if (appointment.ArrivedAtUtc is null && !FitsDay(to, appointment.ScheduledAtUtc, clock))
+            throw new InvalidOperationException(
+                $"This appointment is on {clock.ToLocal(appointment.ScheduledAtUtc):d MMMM yyyy}. Move it to today first.");
 
-        dbContext.RecordStatus(appointment, to, user, reason, nowUtc);
+        dbContext.RecordStatus(appointment, to, user, reason, clock.UtcNow);
     }
 
     /// <summary>For changes that have rules of their own, such as those by patients. Does not save.</summary>

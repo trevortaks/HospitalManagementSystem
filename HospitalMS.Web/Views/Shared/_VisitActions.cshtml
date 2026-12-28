@@ -3,7 +3,7 @@
 @* What the signed-in role can do next with a visit. The page needs the _VisitDialogs partial once. *@
 @{
     var role = Context.Session.GetString("role");
-    var actions = VisitActions.For(Model.Status, role);
+    var actions = VisitActions.For(Model.Status, role, Model.StartUtc, Clock);
     var main = Model.Compact ? null : VisitActions.Main(actions);
     var returnUrl = Context.Request.Path + Context.Request.QueryString;
     var consults = role is "Admin" or "Doctor" && Model.Status is AppointmentStatus.InProgress or AppointmentStatus.Completed;

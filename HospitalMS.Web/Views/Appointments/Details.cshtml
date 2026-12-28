@@ -23,7 +23,7 @@
         {
             <a asp-roles="Admin,Doctor,Receptionist" asp-action="Edit" asp-route-id="@a.Id" class="pf-back-btn">Reschedule</a>
         }
-        <partial name="_VisitActions" model="new VisitActionsModel(a.Id, a.PatientId, a.Status, a.PatientName)" />
+        <partial name="_VisitActions" model="new VisitActionsModel(a.Id, a.PatientId, a.Status, a.PatientName, a.ScheduledAtUtc)" />
     </div>
 </div>
 
@@ -33,7 +33,7 @@
             <div class="dash-card-header"><h2 class="dash-card-title">Appointment</h2><partial name="_StatusBadge" model="a.Status" /></div>
             <dl class="detail-list">
                 <dt>Doctor</dt><dd>@a.DoctorName</dd>
-                <dt>Type</dt><dd>@(a.Type == AppointmentType.FollowUp ? "Follow-up" : a.Type)@(a.IsWalkIn ? " · Walk-in" : "")</dd>
+                <dt>Type</dt><dd>@AppointmentType.Label(a.Type)@(a.IsWalkIn ? " · Walk-in" : "")</dd>
                 <dt>Duration</dt><dd>@a.DurationMinutes minutes</dd>
                 @if (a.ArrivedAtUtc is { } arrived) { <dt>Arrived</dt><dd>@Clock.ToLocal(arrived).ToString("d MMM yyyy, HH:mm")@(a.QueueNumber is { } n ? $" · Queue number {n}" : "")</dd> }
                 <dt>Reason</dt><dd>@(string.IsNullOrWhiteSpace(a.Reason) ? "—" : a.Reason)</dd>

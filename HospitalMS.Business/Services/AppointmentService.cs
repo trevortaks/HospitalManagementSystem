@@ -14,9 +14,6 @@ public sealed class AppointmentService(
 {
     private const int MaxPageSize = 100;
 
-    /// <summary>How far from its start an appointment can be checked in on another day, for visits around midnight.</summary>
-    private static readonly TimeSpan CheckInWindow = TimeSpan.FromHours(12);
-
     public async Task<IReadOnlyList<AppointmentResponse>> GetAllAsync(
         Guid? patientId = null,
         Guid? doctorUserId = null,
@@ -166,12 +163,11 @@ public sealed class AppointmentService(
             var appointment = await dbContext.Appointments.FindAsync([id], cancellationToken)
                 ?? throw new KeyNotFoundException($"Appointment '{id}' was not found.");
             var from = appointment.Status;
-            dbContext.ChangeStatus(appointment, to, currentUser, reason, clock.UtcNow);
+            dbContext.ChangeStatus(appointment, to, currentUser, reason, clock);
 
             switch (to)
             {
                 case AppointmentStatus.CheckedIn when from != AppointmentStatus.InTriage:
-                    CheckArrivalDay(appointment);
                     await SetArrivalAsync(appointment, cancellationToken);
                     break;
                 case AppointmentStatus.Scheduled when from == AppointmentStatus.CheckedIn:
@@ -291,14 +287,6 @@ public sealed class AppointmentService(
         var afterHours = candidates.Where(c => c.Reason is AwayReason.None or AwayReason.OutsideHours).ToList();
         if (afterHours.Count > 0) return afterHours[0].Start;
         throw new InvalidOperationException("The doctor has no time left today. Choose another doctor.");
-    }
-
-    private void CheckArrivalDay(Appointment appointment)
-    {
-        if (clock.LocalDate(appointment.ScheduledAtUtc) != clock.Today
-            && (appointment.ScheduledAtUtc - clock.UtcNow).Duration() > CheckInWindow)
-            throw new InvalidOperationException(
-                $"This appointment is on {clock.ToLocal(appointment.ScheduledAtUtc):d MMMM yyyy}. Move it to today before checking the patient in.");
     }
 
     /// <summary>Call while holding the lock on the queue, so that no number is given twice.</summary>

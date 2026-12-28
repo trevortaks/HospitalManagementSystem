@@ -57,7 +57,7 @@ document.querySelectorAll('.modal[data-fill]').forEach(modal => modal.addEventLi
 }));
 
 // <div class="modal" data-open="true"> — opens with the page.
-document.querySelectorAll('.modal[data-open]').forEach(modal => bootstrap.Modal.getOrCreateInstance(modal).show());
+document.querySelectorAll('.modal[data-open="true"]').forEach(modal => bootstrap.Modal.getOrCreateInstance(modal).show());
 
 // <div data-refresh="60"> — a board that other people change: loads it again every so many seconds,
 // unless someone is in the middle of something.

@@ -113,11 +113,12 @@ public sealed class AppointmentServiceTests : IntegrationTestBase
         Assert.All(result, a => Assert.Equal(_seededPatientId, a.PatientId));
     }
 
-    private async Task<Guid> SeedAppointmentAsync(string status = AppointmentStatus.Scheduled)
+    private async Task<Guid> SeedAppointmentAsync(string status = AppointmentStatus.Scheduled, DateTime? at = null)
     {
         using var ctx = CreateContext();
         var appt = TestFixtures.CreateAppointment(patientId: _seededPatientId, doctorUserId: _seededDoctorId);
         appt.Status = status;
+        if (at is not null) appt.ScheduledAtUtc = at.Value;
         await ctx.Appointments.AddAsync(appt);
         await ctx.SaveChangesAsync();
         return appt.Id;
@@ -129,7 +130,7 @@ public sealed class AppointmentServiceTests : IntegrationTestBase
     [InlineData(AppointmentStatus.NoShow)]
     public async Task PatchStatusAsync_SetsValidStatus(string status)
     {
-        var id = await SeedAppointmentAsync();
+        var id = await SeedAppointmentAsync(at: DateTime.UtcNow);
 
         var result = await TestServices.Appointments(CreateContext())
             .PatchStatusAsync(id, new PatchAppointmentStatusRequest(status));

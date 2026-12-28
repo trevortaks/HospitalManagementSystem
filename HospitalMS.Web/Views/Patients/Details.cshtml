@@ -1,4 +1,5 @@
 @model HospitalMS.Web.Models.PatientDetailViewModel
+@using HospitalMS.Data.Persistence.Entities
 @using HospitalMS.Business.Models
 @{
     ViewData["Title"] = $"{Model.Patient.FirstName} {Model.Patient.LastName}";
@@ -341,7 +342,7 @@
                                         {
                                             <tr>
                                                 <td>@Clock.ToLocal(a.ScheduledAtUtc).ToString("dd MMM yyyy HH:mm")</td>
-                                                <td>@a.Type</td>
+                                                <td>@AppointmentType.Label(a.Type)</td>
                                                 <td class="text-muted">@a.DoctorName</td>
                                                 <td>@a.DurationMinutes min</td>
                                                 <td><partial name="_StatusBadge" model="a.Status" /></td>

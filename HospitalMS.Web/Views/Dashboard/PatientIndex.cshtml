@@ -58,7 +58,7 @@
             <div class="section-label">Next appointment</div>
             <div class="dash-hero-value">@(daysUntil == 0 ? "Today" : daysUntil == 1 ? "Tomorrow" : $"In {daysUntil} days")</div>
             <div><partial name="_LocalTime" model="next.ScheduledAtUtc" /> · @next.DurationMinutes min</div>
-            <div>Dr. @next.DoctorName · @next.Type</div>
+            <div>Dr. @next.DoctorName · @AppointmentType.Label(next.Type)</div>
             @if (!string.IsNullOrWhiteSpace(next.Reason))
             {
                 <div class="small mt-1">@next.Reason</div>
@@ -263,7 +263,7 @@
                                             <div class="fw-semibold"><partial name="_LocalTime" model="a.ScheduledAtUtc" /></div>
                                         </td>
                                         <td class="fw-semibold small">Dr. @a.DoctorName</td>
-                                        <td><span class="pt-mrn-badge">@a.Type</span></td>
+                                        <td><span class="pt-mrn-badge">@AppointmentType.Label(a.Type)</span></td>
                                         <td class="text-muted small">@a.DurationMinutes min</td>
                                         <td><partial name="_StatusBadge" model="a.Status" /></td>
                                     </tr>

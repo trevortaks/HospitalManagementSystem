@@ -150,7 +150,7 @@ public sealed class EncounterService(HospitalDbContext dbContext, HospitalClock 
             // The patient is here and the doctor begins, so the visit leaves the waiting queue.
             if (appointment.Status is AppointmentStatus.CheckedIn or AppointmentStatus.WaitingForDoctor
                 && AppointmentLifecycle.Allows(appointment.Status, AppointmentStatus.InProgress, currentUser.Role))
-                dbContext.ChangeStatus(appointment, AppointmentStatus.InProgress, currentUser, null, clock.UtcNow);
+                dbContext.ChangeStatus(appointment, AppointmentStatus.InProgress, currentUser, null, clock);
 
             await dbContext.SaveChangesAsync(cancellationToken);
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);

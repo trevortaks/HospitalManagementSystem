@@ -29,7 +29,7 @@
         <div class="glass-card">
             <div class="section-label">Next up</div>
             <div class="dash-hero-value">@Clock.ToLocal(nextUp.ScheduledAtUtc).ToString("HH:mm") · @nextUp.PatientName</div>
-            <div>@nextUp.Type · @nextUp.DurationMinutes min</div>
+            <div>@AppointmentType.Label(nextUp.Type) · @nextUp.DurationMinutes min</div>
         </div>
     }
 </div>

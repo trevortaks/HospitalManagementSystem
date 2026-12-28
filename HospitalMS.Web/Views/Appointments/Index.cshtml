@@ -95,7 +95,7 @@
                                 <div class="pt-mrn-sub">@Clock.ToLocal(a.ScheduledAtUtc).ToString("HH:mm") – @Clock.ToLocal(a.EndsAtUtc).ToString("HH:mm")</div>
                             </td>
                             <td>@a.DurationMinutes min</td>
-                            <td><span class="pt-mrn-badge">@a.Type</span></td>
+                            <td><span class="pt-mrn-badge">@AppointmentType.Label(a.Type)</span></td>
                             <td>
                                 @if (a.PreConsultVitals is not null)
                                 {
@@ -107,7 +107,7 @@
                                 }
                             </td>
                             <td><partial name="_StatusBadge" model="a.Status" /></td>
-                            <td class="col-actions"><partial name="_VisitActions" model="new VisitActionsModel(a.Id, a.PatientId, a.Status, a.PatientName, Compact: true)" /></td>
+                            <td class="col-actions"><partial name="_VisitActions" model="new VisitActionsModel(a.Id, a.PatientId, a.Status, a.PatientName, a.ScheduledAtUtc, Compact: true)" /></td>
                         </tr>
                     }
                 </tbody>

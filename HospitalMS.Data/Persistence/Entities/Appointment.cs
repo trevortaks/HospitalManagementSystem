@@ -95,4 +95,7 @@ public static class AppointmentType
     public const string Teleconsult = "Teleconsult";
 
     public static readonly string[] All = [General, FollowUp, Emergency, Procedure, Teleconsult];
+
+    /// <summary>What a type is called on a page.</summary>
+    public static string Label(string type) => type == FollowUp ? "Follow-up" : type;
 }

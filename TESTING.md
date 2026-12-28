@@ -29,6 +29,7 @@ HOSPITALMS_TEST_POSTGRES="Host=localhost;Port=5433;Username=postgres;Password=po
 ```
 
 - `PostgresSchemaTests`: the schema on new and existing databases, and simultaneous requests.
+- `StaffWorkflowTests`: a day at the clinic for reception, nurse, doctor and lab, through the real web app and API.
 - `PortalWorkflowTests`: sign-up to cancellation through the real web app and API.
 
 ## Test fixtures and helpers

@@ -58,6 +58,10 @@ Everything is in `/opt/hospitalms`.
 
 ## Settings for appointments
 
+This release adds tables, columns and indexes at the first start of the API and changes no existing row. The
+previous release runs on the new schema, so rolling back needs no database change. Check the time zone before
+staff start: appointments keep the same moment, but pages show it in the hospital's zone instead of UTC.
+
 Both are optional. Add them to `/opt/hospitalms/.env`, then run **Actions → Deploy → Run workflow**.
 
 | Setting | Meaning |

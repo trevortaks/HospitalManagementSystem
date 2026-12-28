@@ -1059,7 +1059,7 @@ select.pf-input {
 .view-tab:hover { color: var(--navy-700); }
 .view-tab.active { color: var(--navy-900); border-bottom-color: var(--gold); }
 
-.count-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: .75rem; margin: 0 0 1.25rem; }
+.count-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: .75rem; margin: 0 0 1.25rem; }
 .count-row > div { background: #fff; border: 1px solid var(--border-color); border-radius: 10px; padding: .7rem .9rem; display: flex; flex-direction: column-reverse; }
 .count-row dt { font-size: .78rem; font-weight: 500; color: var(--text-muted); }
 .count-row dd { margin: 0; font-size: 1.5rem; font-weight: 700; line-height: 1.2; color: var(--navy-900); }
@@ -1170,3 +1170,6 @@ select.pf-input {
     .timeline-when span { display: inline; margin-left: .4rem; }
     .timeline-what { margin-left: 6px; }
 }
+.validation-summary-valid { display: none; }
+/* Keeps hidden column names inside the scrolling table, so that the page itself does not scroll sideways. */
+.table-responsive th { position: relative; }

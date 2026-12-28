@@ -76,7 +76,7 @@
                         <select asp-for="Type" class="pf-input">
                             @foreach (var t in AppointmentType.All)
                             {
-                                <option value="@t">@t</option>
+                                <option value="@t">@AppointmentType.Label(t)</option>
                             }
                         </select>
                     </div>
