@@ -9,6 +9,7 @@ public interface IUserService
     Task<bool> IsSetupRequiredAsync(CancellationToken cancellationToken = default);
     /// <summary>Creates the first Admin account; throws <see cref="UnauthorizedAccessException"/> once one exists.</summary>
     Task<AuthResponse> RegisterFirstAdminAsync(RegisterRequest request, CancellationToken cancellationToken = default);
+    Task<UserSummary> CreateUserAsync(RegisterRequest request, CancellationToken cancellationToken = default);
     Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<UserSummary>> GetAllAsync(CancellationToken cancellationToken = default);
     /// <summary>Active, non-patient accounts by display name.</summary>

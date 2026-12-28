@@ -20,6 +20,18 @@ public sealed class UserService(
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
     {
+        var user = await CreateUserInternalAsync(request, cancellationToken);
+        return BuildAuthResponse(user);
+    }
+
+    public async Task<UserSummary> CreateUserAsync(RegisterRequest request, CancellationToken cancellationToken = default)
+    {
+        var user = await CreateUserInternalAsync(request, cancellationToken);
+        return ToSummary(user);
+    }
+
+    private async Task<User> CreateUserInternalAsync(RegisterRequest request, CancellationToken cancellationToken)
+    {
         if (!UserRoles.IsValid(request.Role))
             throw new ArgumentException($"'{request.Role}' is not a valid role.", nameof(request));
 
@@ -56,7 +68,7 @@ public sealed class UserService(
         };
 
         await repository.AddAsync(user, cancellationToken);
-        return BuildAuthResponse(user);
+        return user;
     }
 
     public async Task<bool> IsSetupRequiredAsync(CancellationToken cancellationToken = default) =>
