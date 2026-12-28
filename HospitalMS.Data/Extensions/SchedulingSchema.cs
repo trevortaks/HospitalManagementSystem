@@ -107,4 +107,18 @@ internal static class SchedulingSchema
         END $$
         """
     ];
+
+    public static readonly string[] HospitalSettings =
+    [
+        """
+        CREATE TABLE IF NOT EXISTS "HospitalSettings" (
+            "Key" character varying(50) NOT NULL,
+            "Value" character varying(200),
+            "UpdatedAtUtc" timestamp with time zone NOT NULL,
+            "UpdatedByUserId" uuid NOT NULL,
+            CONSTRAINT "PK_HospitalSettings" PRIMARY KEY ("Key"),
+            CONSTRAINT "FK_HospitalSettings_UpdatedBy" FOREIGN KEY ("UpdatedByUserId") REFERENCES "Users" ("Id") ON DELETE RESTRICT
+        )
+        """
+    ];
 }

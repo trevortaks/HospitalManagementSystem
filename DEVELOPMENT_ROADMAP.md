@@ -82,7 +82,7 @@ Baseline when this work began: 386 tests, 374 passing and 12 skipped without Pos
 - [x] Overlap report for Admins (`/appointments/overlaps`) and an optional exclusion constraint. It is **off** until someone sets `OVERLAP_CONSTRAINT` (see [DEPLOYMENT.md](DEPLOYMENT.md))
 - [x] Weekly hours with several periods and breaks, days off, other hours, approved leave; doctors without hours stay bookable
 - [x] Appointments that no longer fit the hours are listed at `/schedules/affected`. Nothing is moved or cancelled automatically
-- [x] Hospital time zone (`HOSPITAL_TIME_ZONE`, UTC when not set); patients also see their own time
+- [x] Hospital time zone, chosen by an Admin at `/settings` (until then `HOSPITAL_TIME_ZONE`, or else UTC); patients also see their own time
 - [x] Free times for reception, staff and portal; calendar by day, week and month
 - [x] Status rules in one table (`AppointmentLifecycle`) with a history of who, when and why
 

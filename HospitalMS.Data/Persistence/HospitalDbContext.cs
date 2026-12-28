@@ -75,6 +75,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
     public DbSet<AppointmentStatusChange> AppointmentStatusChanges => Set<AppointmentStatusChange>();
     public DbSet<DoctorSchedule> DoctorSchedules => Set<DoctorSchedule>();
     public DbSet<DoctorDateChange> DoctorDateChanges => Set<DoctorDateChange>();
+    public DbSet<HospitalSetting> HospitalSettings => Set<HospitalSetting>();
 
     /// <summary>
     /// Called by <see cref="AuditInterceptor"/> while a save is starting: adds one AuditEntries row per
@@ -224,6 +225,14 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.HasOne(c => c.DoctorUser).WithMany().HasForeignKey(c => c.DoctorUserId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(c => c.CreatedByUser).WithMany().HasForeignKey(c => c.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(c => new { c.DoctorUserId, c.StartDate });
+        });
+
+        modelBuilder.Entity<HospitalSetting>(entity =>
+        {
+            entity.HasKey(s => s.Key);
+            entity.Property(s => s.Key).HasMaxLength(50);
+            entity.Property(s => s.Value).HasMaxLength(200);
+            entity.HasOne(s => s.UpdatedByUser).WithMany().HasForeignKey(s => s.UpdatedByUserId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<AppointmentVitals>(entity =>

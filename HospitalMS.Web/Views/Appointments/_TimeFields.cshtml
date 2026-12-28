@@ -1,6 +1,8 @@
 @model AppointmentForm
 @* Start and end in hospital time, and the doctor's free times to choose from (js/pages/appointment-form.js). *@
 <div class="mb-4" data-time-range data-except="@ViewData["AppointmentId"]">
+    @* Not asp-for: after an error it must hold the zone of this page, not the posted one. *@
+    <input type="hidden" name="Zone" value="@Clock.ZoneName" />
     <div class="pf-grid-2">
         <div class="pf-field">
             <label asp-for="StartsAt" class="pf-label">Start (@Clock.ZoneName) <span class="pf-required">*</span></label>

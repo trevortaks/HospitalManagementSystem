@@ -35,6 +35,7 @@ No secret needs to be set up for this. Open `/auth/register` to create the first
 | Lab, imaging, doctors | `/results` | Orders waiting, results and their review |
 | Accounts | `/billing/unbilled` | Finished encounters without an invoice |
 | Everyone who books | `/appointments/calendar` | Day, week and month, with free times |
+| Admins | `/settings` | The hospital's time zone |
 | Admins, doctors | `/schedules` | Working hours, breaks and days off |
 
 A visit goes from Scheduled (or Confirmed) to Checked in, In triage, Waiting for doctor, In progress and

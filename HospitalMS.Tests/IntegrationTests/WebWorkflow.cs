@@ -39,6 +39,7 @@ public abstract class WebWorkflow(string? timeZone = null) : IAsyncLifetime
         _web = new WebApplicationFactory<WebAuthController>().WithWebHostBuilder(host =>
         {
             host.UseEnvironment("Production");
+            host.UseSetting("ConnectionStrings:hospitalms", _database.ConnectionString);
             host.UseSetting(JwtSecret.SettingName, "test-only-secret-of-at-least-32-characters");
             host.UseSetting(HospitalClock.Setting, timeZone);
             host.UseSetting("RateLimiting:SignUpsPerMinutePerAddress", "100");

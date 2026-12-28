@@ -4,7 +4,7 @@ namespace HospitalMS.Common.Time;
 
 /// <summary>
 /// The hospital's own time. Times are stored in UTC; everything a person reads or types on a page is in
-/// this zone. Without a <c>Hospital:TimeZone</c> setting the zone is UTC.
+/// this zone. An Admin chooses it on the Settings page; until then the <c>Hospital:TimeZone</c> setting counts, or else UTC.
 /// </summary>
 public sealed class HospitalClock(TimeZoneInfo? zone = null, TimeProvider? time = null)
 {
@@ -31,6 +31,10 @@ public sealed class HospitalClock(TimeZoneInfo? zone = null, TimeProvider? time 
         warn?.Invoke($"{Setting} is '{id}', which is not a known time zone. Times are shown in UTC.");
         return new HospitalClock();
     }
+
+    /// <summary>The zones an Admin can choose from: UTC and those named after a place, such as "Africa/Harare".</summary>
+    public static IEnumerable<TimeZoneInfo> Zones() =>
+        TimeZoneInfo.GetSystemTimeZones().Where(z => z.HasIanaId && (z.Id == "UTC" || z.Id.Contains('/')));
 
     public DateTime ToLocal(DateTime utc) => DateTime.SpecifyKind(
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone), DateTimeKind.Unspecified);

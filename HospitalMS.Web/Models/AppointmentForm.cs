@@ -22,6 +22,13 @@ public class AppointmentForm : IValidatableObject
     public string? Reason { get; set; }
     public string? Notes { get; set; }
 
+    /// <summary>The hospital's zone when the page was opened. The times were typed for that one.</summary>
+    public string? Zone { get; set; }
+
+    protected DateTime StartUtc(HospitalClock clock) => Zone is null || Zone == clock.ZoneName
+        ? clock.ToUtc(StartsAt!.Value)
+        : throw new ArgumentException($"The hospital's time zone changed to {clock.ZoneName} while this page was open. Check the times and save again.");
+
     protected int DurationMinutes => (int)(EndsAt!.Value - StartsAt!.Value).TotalMinutes;
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
@@ -47,9 +54,9 @@ public sealed class CreateAppointmentForm : AppointmentForm
     public string? PatientSearch { get; set; }
     public string? DoctorSearch { get; set; }
 
-    /// <exception cref="ArgumentException">The clocks skip the start.</exception>
+    /// <exception cref="ArgumentException">The clocks skip the start, or the zone changed.</exception>
     public CreateAppointmentRequest ToRequest(HospitalClock clock) => new(
-        PatientId!.Value, DoctorUserId!.Value, clock.ToUtc(StartsAt!.Value), DurationMinutes, Type, Reason, Notes);
+        PatientId!.Value, DoctorUserId!.Value, StartUtc(clock), DurationMinutes, Type, Reason, Notes);
 }
 
 public sealed class EditAppointmentForm : AppointmentForm
@@ -61,7 +68,7 @@ public sealed class EditAppointmentForm : AppointmentForm
     /// <summary>The appointment as it was when the page was opened, so that nobody's change is overwritten.</summary>
     public uint? Version { get; set; }
 
-    /// <exception cref="ArgumentException">The clocks skip the start.</exception>
+    /// <exception cref="ArgumentException">The clocks skip the start, or the zone changed.</exception>
     public UpdateAppointmentRequest ToRequest(HospitalClock clock) => new(
-        clock.ToUtc(StartsAt!.Value), DurationMinutes, Type, Reason, Notes, DoctorUserId, Version);
+        StartUtc(clock), DurationMinutes, Type, Reason, Notes, DoctorUserId, Version);
 }

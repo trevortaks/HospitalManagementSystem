@@ -1,0 +1,60 @@
+@model TimeZonePage
+@{
+    ViewData["Title"] = "Settings";
+    ViewData["ActivePage"] = "Settings";
+    var s = Model.Setting;
+}
+
+<div class="page-header">
+    <div>
+        <div class="section-label">Administration</div>
+        <h1 class="page-header-title">Settings</h1>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <form asp-action="TimeZone" method="post" class="dash-card" data-time-zone-form>
+            <div class="dash-card-header"><h2 class="dash-card-title">Hospital time zone</h2></div>
+            <div class="pf-body">
+                <p>
+                    In use now: <strong>@s.TimeZone</strong>, where it is <strong>@Clock.Now.ToString("dddd d MMMM, HH:mm")</strong>.
+                    @if (s.UpdatedAtUtc is { } at) { <span class="pf-hint d-block">Last changed by @s.UpdatedByName: <partial name="_LocalTime" model="at" /></span> }
+                </p>
+                <input type="hidden" name="previous" value="@s.Saved" />
+                <div class="pf-field">
+                    <label for="timeZone" class="pf-label">Time zone</label>
+                    <select id="timeZone" name="timeZone" class="pf-input" aria-describedby="timeZonePreview">
+                        <option value="" data-zone="@s.ServerDefault">Server setting (@s.ServerDefault)</option>
+                        @foreach (var region in Model.Regions)
+                        {
+                            <optgroup label="@region.Key">
+                                @foreach (var zone in region)
+                                {
+                                    <option value="@zone.Id" data-zone="@zone.Id" selected="@(zone.Id == s.Saved)">@zone.Label</option>
+                                }
+                            </optgroup>
+                        }
+                    </select>
+                    <div class="pf-hint" id="timeZonePreview" role="status" data-zone-preview></div>
+                    <button type="button" class="btn btn-sm btn-outline-primary mt-2 align-self-start" data-use-browser-zone hidden></button>
+                </div>
+                <div class="alert alert-info mt-4 mb-0">
+                    <strong>What changes</strong>
+                    <ul class="mb-0">
+                        <li>Every page, calendar and report shows and reads times in this zone, for everyone.</li>
+                        <li>Booked appointments keep their exact moment, so the time shown for them can change.</li>
+                        <li>Doctors' working hours keep their clock times. Appointments that then fall outside them are listed under Doctor Schedules; nothing is moved or cancelled.</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="pf-footer">
+                <button type="submit" class="btn-primary-dash" data-confirm="Change the time zone for the whole hospital? Times on all pages will be shown in the new zone.">Save time zone</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/pages/settings.js" asp-append-version="true"></script>
+}

@@ -46,9 +46,9 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddHospitalBusinessServices(this IServiceCollection services)
     {
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
-        services.AddSingleton(sp => HospitalClock.FromConfiguration(
-            sp.GetRequiredService<IConfiguration>(),
-            message => sp.GetRequiredService<ILoggerFactory>().CreateLogger<HospitalClock>().LogError("{Problem}", message)));
+        services.AddSingleton<HospitalTimeZone>();
+        services.AddScoped(sp => sp.GetRequiredService<HospitalTimeZone>().Clock);
+        services.AddScoped<IHospitalSettingsService, HospitalSettingsService>();
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
         services.AddScoped<IPatientService, PatientService>();
         services.AddScoped<IUserService, UserService>();

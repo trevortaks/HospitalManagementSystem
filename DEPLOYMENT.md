@@ -62,11 +62,13 @@ This release adds tables, columns and indexes at the first start of the API and 
 previous release runs on the new schema, so rolling back needs no database change. Check the time zone before
 staff start: appointments keep the same moment, but pages show it in the hospital's zone instead of UTC.
 
-Both are optional. Add them to `/opt/hospitalms/.env`, then run **Actions → Deploy → Run workflow**.
+An Admin sets the time zone on the **Settings** page; that takes effect at once and needs no deploy.
+
+The settings below are optional. Add them to `/opt/hospitalms/.env`, then run **Actions → Deploy → Run workflow**.
 
 | Setting | Meaning |
 | --- | --- |
-| `HOSPITAL_TIME_ZONE` | The hospital's time zone, as an IANA name such as `Europe/London`. Pages show and read times in this zone; the database keeps UTC. Without it, or with an unknown name (reported in the API log), the zone is UTC. |
+| `HOSPITAL_TIME_ZONE` | The time zone until an Admin chooses one on the Settings page, as an IANA name such as `Europe/London`. Without it, or with an unknown name (reported in the API log), it is UTC. The database always keeps UTC. |
 | `OVERLAP_CONSTRAINT` | `true` lets PostgreSQL itself refuse overlapping appointments. See below. |
 
 ### Switching on the overlap constraint

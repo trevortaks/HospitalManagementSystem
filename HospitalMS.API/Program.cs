@@ -103,6 +103,7 @@ if (HasHttpsEndpoint(builder.Configuration))
 app.UseRouting();
 app.UseRateLimiter();
 app.UseHospitalSecurity();
+app.UseHospitalTimeZone();
 // Signed-in users only, unless an endpoint says [AllowAnonymous].
 app.MapControllers().RequireAuthorization();
 app.MapDefaultHealthChecks();
