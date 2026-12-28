@@ -47,6 +47,10 @@ The database and the API are not reachable from the internet, with or without th
 
 Everything is in `/opt/hospitalms`.
 
+- Set the hospital's time zone once: add `HOSPITAL_TIME_ZONE=Africa/Harare` (or another IANA name) to `/opt/hospitalms/.env`
+  and run the Deploy workflow. Without it, working hours and staff pages are in UTC. An unknown name stops the applications.
+- A warning with `EX_Appointments_` in the API log means old open appointments overlap, so the database could not add its
+  protection against double booking. Complete or cancel one of each pair, then restart the API.
 - `.env` holds the generated secrets. Keep a copy somewhere safe: the database cannot be opened without it.
 - `backups/` holds a database dump from before each of the last 7 deploys. These are on the same
   disk and do not include uploaded files, so they do not replace off-server backups.

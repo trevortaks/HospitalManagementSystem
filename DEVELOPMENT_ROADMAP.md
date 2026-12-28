@@ -23,7 +23,7 @@ What the code actually did when this work began, against what was reported:
 
 ## Phases
 
-Phase 1, 2 and 3 are the current milestone.
+Phases 1 to 4 are done, apart from the open items listed under them.
 
 ### Phase 1: build stability and dependencies
 - [x] Exact versions in `Directory.Packages.props`; EF Core 10.0.16 with Npgsql provider 10.0.4
@@ -60,20 +60,24 @@ Details are in [SECURITY.md](SECURITY.md).
 - [x] Staff notes on appointments are no longer sent to the portal
 - [x] Workflow tests through web, API and PostgreSQL
 - [ ] Tell patients by email or SMS when they are linked or an appointment changes: needs a mail or SMS service
-- [ ] Portal bookings take turns on PostgreSQL, but staff bookings can still overlap them (first item to do in Phase 4)
-
-**Resume here:** Phase 4, starting with the rules for staff bookings.
 
 ### Phase 4: appointment scheduling
-- [ ] Doctor working hours, leave and unavailable dates (HR leave requests exist but do not affect booking)
-- [ ] Slot generation and availability views
-- [ ] Overlap, past-date and duration rules for **staff** bookings (`AppointmentService.CreateAsync` checks nothing)
-- [ ] Database protection against double booking: a PostgreSQL exclusion constraint. Existing overlaps must be found first, or creating it fails at startup
-- [ ] A hospital time zone setting. Staff pages show UTC
-- [ ] Statuses Checked In, In Triage and Waiting for Doctor, with enforced transitions. Recording vitals currently jumps to `InProgress`
+- [x] One set of booking rules for staff and patients (`AppointmentBooking`): active doctor, known patient, type, 5 minutes to 8 hours, not in the past (staff: at most 15 minutes ago, for walk-ins), at most two years ahead (patients: 180 days), no overlap for the doctor or the patient
+- [x] Database protection against double booking: exclusion constraints `EX_Appointments_DoctorTime` and `EX_Appointments_PatientTime`, and a concurrency check on every appointment change
+- [x] Doctors' weekly hours, including split and night shifts, and time off (`/doctors/{id}/schedule`). An admin or the doctor in person changes them. Approved HR leave blocks booking too. A doctor without hours can be booked at any time, as before
+- [x] Free times in the staff and patient booking and rescheduling forms, and a weekly calendar (`/appointments/calendar`)
+- [x] Booked appointments that no longer fit the hours or time off are listed on the schedule page, with a warning on the calendar
+- [x] Hospital time zone, `HOSPITAL_TIME_ZONE` in `.env` (setting `Hospital:TimeZone`; empty means UTC). Staff pages show and take hospital time; the patient portal shows the time of the patient's device
+- [x] Statuses `CheckedIn`, `InTriage` and `WaitingForDoctor`, with allowed moves and roles in `AppointmentTransitions`. The first vitals now send the patient to `WaitingForDoctor`, no longer straight to `InProgress`
+- [ ] Before using working hours on the live site, set `HOSPITAL_TIME_ZONE`, or the hours are read as UTC
+- [ ] After the first deployment, look for `EX_Appointments_` warnings in the API log. They mean old open appointments overlap, so the constraint was not created; the services still check. Complete or cancel those appointments, then restart the API
+- [ ] Patients are not told when their appointment has to move; there is no email or SMS service yet
+- [ ] Appointment lists show the doctor's username, not the full name
+
+**Resume here:** Phase 5, starting with walk-in registration and a waiting queue for the front desk, on top of the new statuses.
 
 ### Phase 5: outpatient workflow
-- [ ] Walk-in registration, reception check-in and waiting queue
+- [ ] Walk-in registration and a waiting queue for reception (check-in exists in the appointments list)
 - [ ] Results review and acknowledgement; follow-up booking from a consultation
 - [ ] Work queues for lab, imaging, pharmacy, reception and accounts (doctor, nurse, admin and patient dashboards exist)
 
