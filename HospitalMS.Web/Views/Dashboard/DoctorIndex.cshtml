@@ -17,7 +17,7 @@
 <div class="hero dash-hero">
     <partial name="_HeroMark" />
     <div>
-        <div class="section-label">@Clock.Now.ToString("dddd, MMMM d, yyyy")</div>
+        <div class="section-label">@Clock.Now.ToString($"dddd {Clock.LongDateFormat}")</div>
         <h1>Good @(Clock.Now.Hour < 12 ? "Morning" : Clock.Now.Hour < 17 ? "Afternoon" : "Evening"), @displayName</h1>
         <div class="hero-actions">
             <a asp-controller="Visits" asp-action="DoctorQueue" class="btn-gold">Open My Queue</a>
@@ -28,7 +28,7 @@
     {
         <div class="glass-card">
             <div class="section-label">Next up</div>
-            <div class="dash-hero-value">@Clock.ToLocal(nextUp.ScheduledAtUtc).ToString("HH:mm") · @nextUp.PatientName</div>
+            <div class="dash-hero-value">@Clock.ToLocal(nextUp.ScheduledAtUtc).ToString(Clock.TimeFormat) · @nextUp.PatientName</div>
             <div>@AppointmentType.Label(nextUp.Type) · @nextUp.DurationMinutes min</div>
         </div>
     }
@@ -133,7 +133,7 @@
                             <div style="width:8px;height:8px;border-radius:50%;background:var(--success);flex-shrink:0"></div>
                             <div class="flex-grow-1 overflow-hidden">
                                 <div class="fw-semibold small text-truncate">@e.PatientName</div>
-                                <div class="text-muted" style="font-size:.75rem">@e.EncounterType · @Clock.ToLocal(e.StartedAtUtc).ToString("HH:mm")</div>
+                                <div class="text-muted" style="font-size:.75rem">@e.EncounterType · @Clock.ToLocal(e.StartedAtUtc).ToString(Clock.TimeFormat)</div>
                             </div>
                             <a asp-controller="Encounters" asp-action="Detail" asp-route-id="@e.Id"
                                class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:.72rem">Open</a>

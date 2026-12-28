@@ -10,7 +10,7 @@ namespace HospitalMS.Business.Services;
 
 public sealed class AppointmentService(
     HospitalDbContext dbContext, IAppointmentScheduler scheduler, IAvailabilityService availability,
-    HospitalClock clock, SchedulingOptions options, ICurrentUser currentUser) : IAppointmentService
+    HospitalClock clock, SchedulingOptions options, AppointmentPolicy rules, ICurrentUser currentUser) : IAppointmentService
 {
     private const int MaxPageSize = 100;
 
@@ -82,7 +82,7 @@ public sealed class AppointmentService(
             PatientId = request.PatientId,
             DoctorUserId = request.DoctorUserId,
             ScheduledAtUtc = request.ScheduledAtUtc,
-            DurationMinutes = request.DurationMinutes,
+            DurationMinutes = request.DurationMinutes ?? rules.DurationMinutes,
             Type = request.Type,
             Reason = request.Reason,
             Notes = request.Notes
@@ -140,7 +140,7 @@ public sealed class AppointmentService(
 
     internal static string DescribeMove(DateTime fromUtc, DateTime toUtc, HospitalClock clock) => fromUtc == toUtc
         ? "Doctor or duration changed"
-        : $"Moved from {clock.ToLocal(fromUtc):d MMM yyyy HH:mm} to {clock.ToLocal(toUtc):d MMM yyyy HH:mm} ({clock.ZoneName})";
+        : $"Moved from {clock.ToLocal(fromUtc).ToString(clock.DateTimeFormat)} to {clock.ToLocal(toUtc).ToString(clock.DateTimeFormat)} ({clock.ZoneName})";
 
     public Task<AppointmentResponse> CancelAsync(Guid id, CancelAppointmentRequest request, CancellationToken cancellationToken = default) =>
         ChangeStatusAsync(id, AppointmentStatus.Cancelled, request.Reason, cancellationToken);
@@ -215,7 +215,7 @@ public sealed class AppointmentService(
             .FirstOrDefaultAsync(cancellationToken);
         if (booked is not null)
             throw new InvalidOperationException(
-                $"This patient already has a visit with this doctor today at {clock.ToLocal(booked.ScheduledAtUtc):HH:mm} ({AppointmentLifecycle.Label(booked.Status).ToLowerInvariant()}). Use that one.");
+                $"This patient already has a visit with this doctor today at {clock.ToLocal(booked.ScheduledAtUtc).ToString(clock.TimeFormat)} ({AppointmentLifecycle.Label(booked.Status).ToLowerInvariant()}). Use that one.");
 
         // Someone else can take the time between choosing and saving it, so look again then.
         const int attempts = 5;
@@ -225,7 +225,7 @@ public sealed class AppointmentService(
             {
                 PatientId = request.PatientId,
                 DoctorUserId = request.DoctorUserId,
-                DurationMinutes = request.DurationMinutes ?? options.DefaultSlotMinutes,
+                DurationMinutes = request.DurationMinutes ?? rules.SlotMinutes,
                 Type = request.Type,
                 Reason = request.Reason,
                 IsWalkIn = true

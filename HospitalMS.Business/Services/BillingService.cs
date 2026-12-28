@@ -103,6 +103,20 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         return await sorted.ToPageAsync(list.Page, list.PageSize, ToInvoiceResponse, cancellationToken);
     }
 
+    /// <summary>
+    /// The profile that a document gets for good. Call inside a transaction: until it ends, the profile and
+    /// with it the currency cannot change.
+    /// </summary>
+    private async Task<long?> GetProfileIdAsync(CancellationToken cancellationToken)
+    {
+        await dbContext.LockSharedAsync(HospitalSettingsService.ProfileLock, cancellationToken);
+        return await dbContext.HospitalProfiles.MaxAsync(p => (long?)p.Id, cancellationToken);
+    }
+
+    /// <summary>Null on a draft: it is not issued yet and shows the hospital's present details.</summary>
+    private static HospitalIdentity? IssuerOf(Invoice i) =>
+        i.Status == InvoiceStatus.Draft ? null : HospitalIdentity.From(i.Profile);
+
     public async Task<InvoiceResponse?> GetInvoiceByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var invoice = await LoadInvoiceAsync(id, cancellationToken);
@@ -110,7 +124,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         var automatic = await dbContext.VisitCharges.Where(c => c.InvoiceId == id && c.InvoiceLineItemId != null)
             .Select(c => c.InvoiceLineItemId!.Value).ToListAsync(cancellationToken);
         var response = ToInvoiceResponse(invoice);
-        return response with { LineItems = [.. response.LineItems.Select(l => l with { IsAutomatic = automatic.Contains(l.Id) })] };
+        return response with { Issuer = IssuerOf(invoice), LineItems = [.. response.LineItems.Select(l => l with { IsAutomatic = automatic.Contains(l.Id) })] };
     }
 
     public async Task<InvoiceResponse> CreateInvoiceAsync(CreateInvoiceRequest request, CancellationToken cancellationToken = default)
@@ -205,6 +219,8 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
 
     public async Task<InvoiceResponse> IssueInvoiceAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        await using var transaction = await dbContext.BeginLockedAsync([], cancellationToken);
+        var profileId = await GetProfileIdAsync(cancellationToken);
         var invoice = await dbContext.Invoices
             .Include(i => i.LineItems)
             .FirstOrDefaultAsync(i => i.Id == id, cancellationToken)
@@ -216,9 +232,10 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         if (!invoice.LineItems.Any())
             throw new InvalidOperationException("Cannot issue an invoice with no line items.");
 
-        invoice.Status = InvoiceStatus.Issued;
+        (invoice.Status, invoice.ProfileId) = (InvoiceStatus.Issued, profileId);
         invoice.UpdatedAtUtc = DateTime.UtcNow;
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return ToInvoiceResponse(await LoadInvoiceAsync(id, cancellationToken)!);
     }
 
@@ -259,7 +276,9 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         // second save fail on the stale PaidAmount, and the retry re-reads it.
         await dbContext.SaveWithRetryAsync(async ct =>
         {
-            var invoice = await dbContext.Invoices.FindAsync([request.InvoiceId], ct)
+            await using var transaction = await dbContext.BeginLockedAsync([], ct);
+            var profileId = await GetProfileIdAsync(ct);
+            var invoice = await dbContext.Invoices.Include(i => i.Profile).FirstOrDefaultAsync(i => i.Id == request.InvoiceId, ct)
                 ?? throw new KeyNotFoundException($"Invoice '{request.InvoiceId}' not found.");
 
             if (invoice.Status is InvoiceStatus.Voided or InvoiceStatus.Draft)
@@ -270,11 +289,12 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
             if (request.Amount > balance)
                 throw new InvalidOperationException(balance <= 0
                     ? "This invoice is already paid."
-                    : $"Only {balance:N2} is still to be paid. Record that amount and give the rest back as change.");
+                    : $"Only {HospitalIdentity.From(invoice.Profile).Money(balance)} is still to be paid. Record that amount and give the rest back as change.");
 
             var payment = new Payment
             {
                 InvoiceId = request.InvoiceId,
+                ProfileId = profileId,
                 RecordedByUserId = request.RecordedByUserId,
                 Amount = request.Amount,
                 Method = request.Method,
@@ -289,6 +309,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
                 : InvoiceStatus.PartiallyPaid;
             invoice.UpdatedAtUtc = DateTime.UtcNow;
             await dbContext.SaveChangesAsync(ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
             return true;
         }, cancellationToken);
         return ToInvoiceResponse(await LoadInvoiceAsync(request.InvoiceId, cancellationToken)!);
@@ -303,13 +324,14 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         var payment = payments[index];
         var before = payments.Take(index).Sum(p => p.Amount);
         var by = await dbContext.Payments.Where(p => p.Id == paymentId)
-            .Select(p => new { p.RecordedByUser.FirstName, p.RecordedByUser.LastName }).SingleAsync(cancellationToken);
+            .Select(p => new { p.RecordedByUser.FirstName, p.RecordedByUser.LastName, p.Profile }).SingleAsync(cancellationToken);
         var name = $"{by.FirstName} {by.LastName}".Trim();
         return new PaymentReceipt(
             $"RCT-{payment.PaidAtUtc:yyyyMMdd}-{payment.Id.ToString("N")[..8].ToUpperInvariant()}",
             invoice.Id, invoice.InvoiceNumber, invoice.PatientName, invoice.PatientMrn,
             payment.Amount, payment.Method, payment.ReferenceNumber, name.Length > 0 ? name : payment.RecordedByName, payment.PaidAtUtc,
-            invoice.TotalAmount, before, invoice.TotalAmount - before - payment.Amount, invoice.Status == InvoiceStatus.Voided);
+            invoice.TotalAmount, before, invoice.TotalAmount - before - payment.Amount, invoice.Status == InvoiceStatus.Voided,
+            HospitalIdentity.From(by.Profile));
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
@@ -326,6 +348,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         await dbContext.Invoices
             .AsNoTracking()
             .Include(i => i.Patient)
+            .Include(i => i.Profile)
             .Include(i => i.CreatedByUser)
             .Include(i => i.LineItems).ThenInclude(li => li.ChargeItem)
             .Include(i => i.Payments).ThenInclude(p => p.RecordedByUser)

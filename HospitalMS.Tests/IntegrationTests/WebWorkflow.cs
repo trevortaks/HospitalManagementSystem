@@ -122,10 +122,29 @@ public abstract class WebWorkflow(string? timeZone = null) : IAsyncLifetime
         public async Task<HttpStatusCode> SubmitStatusAsync(string page, string action, params (string Name, string Value)[] fields) =>
             (await PostAsync(page, action, fields)).StatusCode;
 
-        private async Task<HttpResponseMessage> PostAsync(string page, string action, (string Name, string Value)[] fields)
+        /// <summary>As <see cref="SubmitAsync"/>, with a file, as a form with a file field sends it.</summary>
+        public async Task<string> UploadAsync(string page, string action, string field, string fileName, string type, byte[] file, params (string Name, string Value)[] fields)
+        {
+            var form = new MultipartFormDataContent { { new StringContent(await TokenAsync(page)), "__RequestVerificationToken" } };
+            foreach (var (name, value) in fields) form.Add(new StringContent(value), name);
+            var content = new ByteArrayContent(file);
+            content.Headers.ContentType = new(type);
+            form.Add(content, field, fileName);
+            return await ReadAsync(await client.PostAsync(action, form));
+        }
+
+        public Task<HttpResponseMessage> GetAsync(string url) => client.GetAsync(url);
+
+        private async Task<string> TokenAsync(string page)
         {
             var token = Regex.Match(await OpenAsync(page), "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
             Assert.NotEmpty(token);
+            return token;
+        }
+
+        private async Task<HttpResponseMessage> PostAsync(string page, string action, (string Name, string Value)[] fields)
+        {
+            var token = await TokenAsync(page);
             var form = fields.Append(("__RequestVerificationToken", token))
                 .Select(f => new KeyValuePair<string, string>(f.Item1, f.Item2));
             return await client.PostAsync(action, new FormUrlEncodedContent(form));

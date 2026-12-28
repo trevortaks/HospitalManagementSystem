@@ -28,10 +28,11 @@
     <dl class="receipt-lines">
         <dt>Examination</dt><dd>@Model.Modality @Model.BodyPart</dd>
         <dt>Requested by</dt><dd>@Model.RequestedByName</dd>
-        <dt>Requested</dt><dd>@Clock.ToLocal(Model.RequestedAtUtc).ToString("d MMMM yyyy")</dd>
+        <dt>Requested</dt><dd>@Clock.ToLocal(Model.RequestedAtUtc).ToString(Clock.LongDateFormat)</dd>
         @if (!string.IsNullOrWhiteSpace(Model.ClinicalIndication)) { <dt>Reason for the examination</dt><dd>@Model.ClinicalIndication</dd> }
     </dl>
     <section class="mt-4"><h2 class="h6 fw-bold">Findings</h2><div class="note-text">@report.ReportText</div></section>
     @if (!string.IsNullOrWhiteSpace(report.Impression)) { <section class="mt-4"><h2 class="h6 fw-bold">Impression</h2><div class="note-text">@report.Impression</div></section> }
-    <p class="mt-4 mb-0">Reported by @report.RadiologyUserName, @Clock.ToLocal(report.ReportedAtUtc).ToString("d MMMM yyyy, HH:mm")</p>
+    <p class="mt-4 mb-0">Reported by @report.RadiologyUserName, @Clock.ToLocal(report.ReportedAtUtc).ToString($"{Clock.LongDateFormat}, {Clock.TimeFormat}")</p>
+    <partial name="_DocumentFoot" model="Hospital" />
 </article>

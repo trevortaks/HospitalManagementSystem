@@ -1,4 +1,5 @@
 @model PortalAppointmentsViewModel
+@inject HospitalMS.Business.Models.AppointmentPolicy Rules
 @using HospitalMS.Business.Services
 @using HospitalMS.Data.Persistence.Entities
 @{
@@ -74,15 +75,18 @@
                             <td>@a.DurationMinutes min</td>
                             <td><partial name="_StatusBadge" model="a.Status" /></td>
                             <td class="text-end text-nowrap">
-                                @if (a.CanChange)
+                                @if (a.CanReschedule)
                                 {
                                     <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#rescheduleModal"
                                             data-action="@Url.Action("RescheduleAppointment", new { id = a.Id })" data-doctor="@a.DoctorName"
                                             data-doctor-id="@a.DoctorUserId" data-duration="@a.DurationMinutes" data-appointment-id="@a.Id" data-start="@Clock.ToLocal(a.ScheduledAtUtc).ToString("yyyy-MM-dd")">Reschedule</button>
+                                }
+                                @if (a.CanCancel)
+                                {
                                     <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancelModal"
                                             data-action="@Url.Action("CancelAppointment", new { id = a.Id })" data-doctor="@a.DoctorName">Cancel</button>
                                 }
-                                else
+                                @if (!a.CanReschedule && !a.CanCancel)
                                 {
                                     <span class="text-muted small">Call the hospital to change</span>
                                 }
@@ -161,9 +165,10 @@
                         <div class="col-md-6">
                             <label class="form-label" for="bookingDuration">Duration</label>
                             <select name="DurationMinutes" id="bookingDuration" class="form-select">
-                                @foreach (var minutes in new[] { 15, 30, 45, 60 })
+                                @{ var length = Model.Booking.DurationMinutes ?? Rules.DurationMinutes; }
+                                @foreach (var minutes in new SortedSet<int> { 15, 30, 45, 60, Rules.DurationMinutes, length })
                                 {
-                                    <option value="@minutes" selected="@(minutes == Model.Booking.DurationMinutes)">@minutes minutes</option>
+                                    <option value="@minutes" selected="@(minutes == length)">@minutes minutes</option>
                                 }
                             </select>
                         </div>
@@ -178,7 +183,7 @@
                         </div>
                         <div class="col-md-12" data-time-pick>
                             <label class="form-label" for="bookingDate">Date <span class="text-danger">*</span></label>
-                            <input type="date" id="bookingDate" class="form-control" min="@Clock.Today.ToString("yyyy-MM-dd")" max="@Clock.Today.AddDays(SchedulingPolicy.Portal.MaxDaysAhead ?? 180).ToString("yyyy-MM-dd")" data-pick-date required />
+                            <input type="date" id="bookingDate" class="form-control" min="@Clock.Today.ToString("yyyy-MM-dd")" max="@Clock.Today.AddDays(Rules.BookingHorizonDays).ToString("yyyy-MM-dd")" data-pick-date required />
                             <input type="hidden" name="ScheduledAtUtc" value="@(Model.Booking.ScheduledAtUtc == default ? "" : Model.Booking.ScheduledAtUtc.ToString("yyyy-MM-ddTHH:mm:ssZ"))" />
                             <div class="form-label mt-3 mb-1" id="bookingTimesLabel">Time <span class="text-danger">*</span> <span class="text-muted fw-normal">(hospital time, @Clock.ZoneName)</span></div>
                             <div class="slot-times" data-pick-times role="group" aria-labelledby="bookingTimesLabel"></div>
@@ -211,7 +216,7 @@
                 </div>
                 <div class="modal-body" data-time-pick>
                     <label class="form-label" for="rescheduleDate">Date <span class="text-danger">*</span></label>
-                    <input type="date" id="rescheduleDate" class="form-control" min="@Clock.Today.ToString("yyyy-MM-dd")" max="@Clock.Today.AddDays(SchedulingPolicy.Portal.MaxDaysAhead ?? 180).ToString("yyyy-MM-dd")" data-pick-date required />
+                    <input type="date" id="rescheduleDate" class="form-control" min="@Clock.Today.ToString("yyyy-MM-dd")" max="@Clock.Today.AddDays(Rules.BookingHorizonDays).ToString("yyyy-MM-dd")" data-pick-date required />
                     <input type="hidden" name="ScheduledAtUtc" value="" />
                     <div class="form-label mt-3 mb-1" id="rescheduleTimesLabel">Time <span class="text-danger">*</span> <span class="text-muted fw-normal">(hospital time, @Clock.ZoneName)</span></div>
                     <div class="slot-times" data-pick-times role="group" aria-labelledby="rescheduleTimesLabel"></div>

@@ -985,6 +985,90 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.ToTable("GoodsReceiptLines");
                 });
 
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.HospitalProfile", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("DateFormat")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("DocumentFooter")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("LogoContentType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("LogoFile")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("PhysicalAddress")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("PostalAddress")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("RegistrationNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("TaxNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("TimeFormat")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("TradingName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("Website")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.ToTable("HospitalProfiles");
+                });
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.HospitalSetting", b =>
                 {
                     b.Property<string>("Key")
@@ -1317,6 +1401,9 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Property<Guid>("PatientId")
                         .HasColumnType("uuid");
 
+                    b.Property<long?>("ProfileId")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -1353,6 +1440,8 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("PatientId");
+
+                    b.HasIndex("ProfileId");
 
                     b.HasIndex("Status");
 
@@ -2126,6 +2215,9 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Property<DateTime>("PaidAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<long?>("ProfileId")
+                        .HasColumnType("bigint");
+
                     b.Property<Guid>("RecordedByUserId")
                         .HasColumnType("uuid");
 
@@ -2136,6 +2228,8 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("InvoiceId");
+
+                    b.HasIndex("ProfileId");
 
                     b.HasIndex("RecordedByUserId");
 
@@ -3271,6 +3365,17 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Navigation("Receipt");
                 });
 
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.HospitalProfile", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+                });
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.HospitalSetting", b =>
                 {
                     b.HasOne("HospitalMS.Data.Persistence.Entities.User", "UpdatedByUser")
@@ -3397,11 +3502,18 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("FK_Invoices_Patients");
 
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.HospitalProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("CreatedByUser");
 
                     b.Navigation("Encounter");
 
                     b.Navigation("Patient");
+
+                    b.Navigation("Profile");
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.InvoiceLineItem", b =>
@@ -3709,6 +3821,11 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("FK_Payments_Invoices");
 
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.HospitalProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("HospitalMS.Data.Persistence.Entities.User", "RecordedByUser")
                         .WithMany()
                         .HasForeignKey("RecordedByUserId")
@@ -3717,6 +3834,8 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .HasConstraintName("FK_Payments_Users");
 
                     b.Navigation("Invoice");
+
+                    b.Navigation("Profile");
 
                     b.Navigation("RecordedByUser");
                 });

@@ -98,7 +98,7 @@
                                     @(nurse.IsActive ? "Active" : "Inactive")
                                 </span>
                             </td>
-                            <td class="small text-muted">@Clock.ToLocal(nurse.CreatedAtUtc).ToString("dd MMM yyyy")</td>
+                            <td class="small text-muted">@Clock.ToLocal(nurse.CreatedAtUtc).ToString(Clock.DateFormat)</td>
                             <td class="text-end">
                                 <div class="d-flex gap-2 justify-content-end">
                                     <a asp-action="Details" asp-route-id="@nurse.Id"

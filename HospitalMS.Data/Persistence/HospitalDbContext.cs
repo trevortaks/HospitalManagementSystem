@@ -84,6 +84,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
     public DbSet<DoctorSchedule> DoctorSchedules => Set<DoctorSchedule>();
     public DbSet<DoctorDateChange> DoctorDateChanges => Set<DoctorDateChange>();
     public DbSet<HospitalSetting> HospitalSettings => Set<HospitalSetting>();
+    public DbSet<HospitalProfile> HospitalProfiles => Set<HospitalProfile>();
 
     /// <summary>
     /// Called by <see cref="AuditInterceptor"/> while a save is starting: adds one AuditEntries row per
@@ -257,6 +258,29 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.Property(s => s.Value).HasMaxLength(200);
             entity.HasOne(s => s.UpdatedByUser).WithMany().HasForeignKey(s => s.UpdatedByUserId).OnDelete(DeleteBehavior.Restrict);
         });
+
+        modelBuilder.Entity<HospitalProfile>(entity =>
+        {
+            entity.HasKey(p => p.Id);
+            entity.Property(p => p.Name).HasMaxLength(150);
+            entity.Property(p => p.TradingName).HasMaxLength(150);
+            entity.Property(p => p.PhysicalAddress).HasMaxLength(300);
+            entity.Property(p => p.PostalAddress).HasMaxLength(300);
+            entity.Property(p => p.Phone).HasMaxLength(50);
+            entity.Property(p => p.Email).HasMaxLength(200);
+            entity.Property(p => p.Website).HasMaxLength(200);
+            entity.Property(p => p.RegistrationNumber).HasMaxLength(50);
+            entity.Property(p => p.TaxNumber).HasMaxLength(50);
+            entity.Property(p => p.DocumentFooter).HasMaxLength(500);
+            entity.Property(p => p.Currency).HasMaxLength(3);
+            entity.Property(p => p.DateFormat).HasMaxLength(20);
+            entity.Property(p => p.TimeFormat).HasMaxLength(20);
+            entity.Property(p => p.LogoFile).HasMaxLength(100);
+            entity.Property(p => p.LogoContentType).HasMaxLength(50);
+            entity.HasOne(p => p.CreatedByUser).WithMany().HasForeignKey(p => p.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<Invoice>().HasOne(i => i.Profile).WithMany().HasForeignKey(i => i.ProfileId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<Payment>().HasOne(p => p.Profile).WithMany().HasForeignKey(p => p.ProfileId).OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<AppointmentVitals>(entity =>
         {

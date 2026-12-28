@@ -20,7 +20,7 @@
     async Task Entry(AppointmentResponse a, bool withDoctor)
     {
         <a asp-action="Details" asp-route-id="@a.Id" class="cal-entry cal-entry--@a.Status.ToLowerInvariant()">
-            <span class="cal-time">@Clock.ToLocal(a.ScheduledAtUtc).ToString("HH:mm")–@Clock.ToLocal(a.EndsAtUtc).ToString("HH:mm")</span>
+            <span class="cal-time">@Clock.ToLocal(a.ScheduledAtUtc).ToString(Clock.TimeFormat)–@Clock.ToLocal(a.EndsAtUtc).ToString(Clock.TimeFormat)</span>
             <span class="cal-name">@a.PatientName</span>
             <span class="cal-meta">@(withDoctor ? $"{a.DoctorName} · " : "")@AppointmentLifecycle.Label(a.Status)</span>
         </a>
@@ -29,7 +29,7 @@
     void Away(UnavailablePeriod away, DateOnly date)
     {
         var whole = away.EndUtc - away.StartUtc >= TimeSpan.FromHours(20);
-        <div class="cal-away">@if (!whole) { <span class="cal-time">@Clock.ToLocal(away.StartUtc).ToString("HH:mm")–@Clock.ToLocal(away.EndUtc).ToString("HH:mm")</span> } @away.Label</div>
+        <div class="cal-away">@if (!whole) { <span class="cal-time">@Clock.ToLocal(away.StartUtc).ToString(Clock.TimeFormat)–@Clock.ToLocal(away.EndUtc).ToString(Clock.TimeFormat)</span> } @away.Label</div>
     }
 
     async Task Free(CalendarDay day)

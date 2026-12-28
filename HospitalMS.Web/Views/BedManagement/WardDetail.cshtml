@@ -156,7 +156,7 @@ else
                         <td>@a.PatientName</td>
                         <td><code>@a.MedicalRecordNumber</code></td>
                         <td>@a.AdmittedByUsername</td>
-                        <td>@Clock.ToLocal(a.AdmittedAtUtc).ToString("dd MMM yyyy HH:mm")</td>
+                        <td>@Clock.ToLocal(a.AdmittedAtUtc).ToString(Clock.DateTimeFormat)</td>
                     </tr>
                 }
             </tbody>

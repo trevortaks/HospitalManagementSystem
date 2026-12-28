@@ -64,7 +64,7 @@
     <div class="col-md-3">
         <div class="card stat-tile text-center">
             <div class="card-body">
-                <div class="stat-value">$@Model.TotalOrderValue.ToString("0.00")</div>
+                <div class="stat-value">@Hospital.Money(Model.TotalOrderValue)</div>
                 <div class="stat-label">Total Value</div>
             </div>
         </div>
@@ -80,7 +80,7 @@
     <div class="col-md-3">
         <div class="card stat-tile text-center">
             <div class="card-body">
-                <div class="stat-value text-muted">@(Model.ExpectedDeliveryDate?.ToString("dd MMM") ?? "—")</div>
+                <div class="stat-value text-muted">@(Model.ExpectedDeliveryDate?.ToString("d MMM") ?? "—")</div>
                 <div class="stat-label">Expected</div>
             </div>
         </div>
@@ -117,8 +117,8 @@
                             </div>
                         </div>
                     </td>
-                    <td>$@line.UnitCost.ToString("0.00")</td>
-                    <td>$@line.TotalCost.ToString("0.00")</td>
+                    <td>@Hospital.Money(line.UnitCost)</td>
+                    <td>@Hospital.Money(line.TotalCost)</td>
                 </tr>
             }
         </tbody>
@@ -176,7 +176,7 @@
         <div class="card mb-2">
             <div class="card-body py-2">
                 <div class="d-flex justify-content-between">
-                    <span><strong>Received by:</strong> @r.ReceivedByUsername &bull; @Clock.ToLocal(r.ReceivedAtUtc).ToString("dd MMM yyyy HH:mm")</span>
+                    <span><strong>Received by:</strong> @r.ReceivedByUsername &bull; @Clock.ToLocal(r.ReceivedAtUtc).ToString(Clock.DateTimeFormat)</span>
                     <span class="text-muted small">@r.Lines.Count line(s)</span>
                 </div>
                 @if (!string.IsNullOrWhiteSpace(r.Notes))

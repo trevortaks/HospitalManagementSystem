@@ -80,7 +80,7 @@
                             </td>
                             <td>@(rx.DurationDays.HasValue ? $"{rx.DurationDays} days" : "—")</td>
                             <td>@rx.PrescribedByName</td>
-                            <td>@Clock.ToLocal(rx.PrescribedAtUtc).ToString("MMM d, yyyy HH:mm")</td>
+                            <td>@Clock.ToLocal(rx.PrescribedAtUtc).ToString(Clock.DateTimeFormat)</td>
                             <td>
                                 <a asp-action="Dispense" asp-route-id="@rx.Id" class="btn-primary-dash btn-sm"
                                    aria-label="Dispense @rx.MedicationGenericName for @rx.PatientName">Dispense</a>

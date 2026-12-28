@@ -62,7 +62,7 @@ else
                         <td class="small">@(e.LocationRoomName ?? "—")</td>
                         <td><span class="badge @statusClass">@e.Status</span></td>
                         <td class="small @(maintenanceDue ? "text-danger fw-semibold" : "text-muted")">
-                            @(e.NextMaintenanceDue?.ToString("dd MMM yyyy") ?? "—")
+                            @(e.NextMaintenanceDue?.ToString(Clock.DateFormat) ?? "—")
                         </td>
                         <td>
                             <div class="d-flex gap-1 flex-wrap">

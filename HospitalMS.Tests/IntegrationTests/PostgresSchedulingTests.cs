@@ -266,7 +266,7 @@ public sealed class PostgresSchedulingTests : IAsyncLifetime
         Assert.Equal((3, 1, 1, 1), (results.Page.Total, results.Counts[ResultState.AwaitingProcessing],
             results.Counts[ResultState.AwaitingReview], results.Counts[ResultState.Reviewed]));
 
-        var timeline = await new PatientTimelineService(check, doctor).GetAsync(sample.Patient.Id, new(Take: 100));
+        var timeline = await new PatientTimelineService(check, doctor, HospitalIdentity.Default).GetAsync(sample.Patient.Id, new(Take: 100));
         Assert.Equal(TimelineEventType.All.Order(), timeline!.Events.Select(e => e.Type).Distinct().Order());
     }
 

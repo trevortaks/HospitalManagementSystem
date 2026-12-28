@@ -1,0 +1,19 @@
+@model DocumentBrand
+@{
+    var h = Model.Hospital;
+    string Join(params string?[] parts) => string.Join(" · ", parts.Where(p => !string.IsNullOrEmpty(p)));
+    var contact = Join(h.Phone, h.Email, h.Website);
+    var numbers = Join(h.RegistrationNumber is { } r ? $"Reg. no. {r}" : null, h.TaxNumber is { } t ? $"Tax no. {t}" : null);
+}
+<div class="document-brand">
+    @if (h.HasLogo) { <img src="/hospital-logo/@h.Version" alt="" class="document-logo" /> }
+    <div>
+        <div class="print-brand-name">@h.Name</div>
+        @if (h.TradingName is not null) { <div class="patient-mrn">Trading as @h.TradingName</div> }
+        @if (h.PhysicalAddress is not null) { <div class="patient-mrn note-text">@h.PhysicalAddress</div> }
+        @if (h.PostalAddress is not null) { <div class="patient-mrn note-text">Postal: @h.PostalAddress</div> }
+        @if (contact.Length > 0) { <div class="patient-mrn">@contact</div> }
+        @if (numbers.Length > 0) { <div class="patient-mrn">@numbers</div> }
+        <div class="document-title">@Model.Title</div>
+    </div>
+</div>

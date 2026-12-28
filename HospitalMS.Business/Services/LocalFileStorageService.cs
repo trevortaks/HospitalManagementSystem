@@ -14,17 +14,24 @@ public sealed class LocalFileStorageService(IConfiguration configuration) : IFil
 
         var ext = Path.GetExtension(fileName);
         var storageName = $"{Guid.NewGuid():N}{ext}";
-        var fullPath = Path.Combine(BasePath, storageName);
+        var fullPath = Locate(storageName);
 
-        await using var file = File.Create(fullPath);
-        await content.CopyToAsync(file, cancellationToken);
-
+        try
+        {
+            await using var file = File.Create(fullPath);
+            await content.CopyToAsync(file, cancellationToken);
+        }
+        catch
+        {
+            File.Delete(fullPath); // half a file is of no use to anyone
+            throw;
+        }
         return storageName;
     }
 
     public Task<Stream> DownloadAsync(string storagePath, CancellationToken cancellationToken = default)
     {
-        var fullPath = Path.Combine(BasePath, storagePath);
+        var fullPath = Locate(storagePath);
         if (!File.Exists(fullPath))
             throw new FileNotFoundException("Stored file not found.", storagePath);
 
@@ -34,9 +41,15 @@ public sealed class LocalFileStorageService(IConfiguration configuration) : IFil
 
     public Task DeleteAsync(string storagePath, CancellationToken cancellationToken = default)
     {
-        var fullPath = Path.Combine(BasePath, storagePath);
+        var fullPath = Locate(storagePath);
         if (File.Exists(fullPath))
             File.Delete(fullPath);
         return Task.CompletedTask;
     }
+
+    /// <summary>Files lie directly in the folder, so a name that leads anywhere else is wrong.</summary>
+    private string Locate(string storageName) =>
+        storageName.Length > 0 && storageName is not ("." or "..") && storageName.IndexOfAny(['/', '\\', '\0']) < 0
+            ? Path.Combine(BasePath, storageName)
+            : throw new ArgumentException("This is not the name of a stored file.", nameof(storageName));
 }

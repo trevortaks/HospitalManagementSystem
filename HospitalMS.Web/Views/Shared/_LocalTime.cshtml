@@ -1,3 +1,3 @@
 @model DateTime
 @* A stored moment in hospital time, with its zone; js/site.js adds the reader's own time where that differs. *@
-<time datetime="@Model.ToString("yyyy-MM-ddTHH:mm:ssZ")" data-local data-shown="@Clock.ToLocal(Model).ToString("yyyy-MM-ddTHH:mm")">@Clock.ToLocal(Model).ToString("ddd d MMM yyyy, HH:mm") <span class="time-zone">@Clock.ZoneName</span></time>
+<time datetime="@Model.ToString("yyyy-MM-ddTHH:mm:ssZ")" data-local data-shown="@Clock.ToLocal(Model).ToString("yyyy-MM-ddTHH:mm")">@Clock.ToLocal(Model).ToString($"ddd {Clock.DateTimeFormat}") <span class="time-zone">@Clock.ZoneName</span></time>

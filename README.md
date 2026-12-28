@@ -36,7 +36,7 @@ No secret needs to be set up for this. Open `/auth/register` to create the first
 | Pharmacy | `/prescriptions/queue`, `/inventory/checks` | Dispensing from stock; shortages and batches that expire |
 | Accounts | `/billing/unbilled` | Drafts to issue, charges that need a decision, finished encounters without an invoice |
 | Everyone who books | `/appointments/calendar` | Day, week and month, with free times |
-| Admins | `/settings` | The hospital's time zone |
+| Admins | `/settings` | Hospital details, logo, currency, date display, appointment rules and time zone |
 | Admins | `/system-status` | Whether the backups are in order |
 | Admins | `/billing/automatic-charges` | Which charge item each consultation, test, examination medication and night in the hospital puts on the draft invoice |
 | Nurses, doctors | `/inpatients` | Admission, notes, medication, transfer, discharge summary; `/inpatients/medication` lists the doses due per ward |

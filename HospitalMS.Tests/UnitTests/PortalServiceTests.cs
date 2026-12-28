@@ -335,4 +335,34 @@ public sealed class PortalServiceTests : IntegrationTestBase
         await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CancelAppointmentAsync(_userId, appointment.Id, null));
         await Assert.ThrowsAsync<InvalidOperationException>(() => _service.RescheduleAppointmentAsync(_userId, appointment.Id, Tomorrow.AddDays(1)));
     }
+
+    [Fact]
+    public async Task TheHospitalsNotices_CountForPatients_EachForItself()
+    {
+        var service = TestServices.Portal(Context, rules: new(CancellationNoticeHours: 24, RescheduleNoticeHours: 0));
+        var appointment = await AddAppointmentAsync(DateTime.UtcNow.AddHours(3));
+
+        var shown = Assert.Single((await service.GetAppointmentsAsync(_userId))!);
+        Assert.Equal((false, true, false), (shown.CanCancel, shown.CanReschedule, shown.CanChange));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.CancelAppointmentAsync(_userId, appointment.Id, null));
+        Assert.Contains("Changes close 24 hours before", error.Message);
+        await service.RescheduleAppointmentAsync(_userId, appointment.Id, Tomorrow.AddDays(1));
+    }
+
+    [Fact]
+    public async Task TheHospitalsHorizonAndUsualLength_CountForPatients_AndNotTheHorizonForStaff()
+    {
+        var rules = new AppointmentPolicy(DurationMinutes: 45, BookingHorizonDays: 10);
+        var service = TestServices.Portal(Context, rules: rules);
+        var far = Tomorrow.AddDays(20);
+
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => service.BookAppointmentAsync(_userId, new(_doctorId, far)));
+        Assert.Contains("within the next 10 days", error.Message);
+        Assert.Contains("10 days", (await service.GetAvailableTimesAsync(_userId, _doctorId, DateOnly.FromDateTime(far), null, null))!.Note);
+
+        var id = await TestServices.Portal(CreateContext(), rules: rules).BookAppointmentAsync(_userId, new(_doctorId, Tomorrow.AddDays(2)));
+        Assert.Equal(45, (await CreateContext().Appointments.SingleAsync(a => a.Id == id)).DurationMinutes);
+        var byStaff = await TestServices.Appointments(CreateContext(), rules: rules).CreateAsync(new(_patientId, _doctorId, far));
+        Assert.Equal((far, 45), (byStaff.ScheduledAtUtc, byStaff.DurationMinutes));
+    }
 }

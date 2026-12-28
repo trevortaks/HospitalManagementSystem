@@ -16,7 +16,7 @@
     <div>
         <div class="section-label">Nursing</div>
         <h1 class="page-header-title">Triage</h1>
-        <div class="page-header-subtitle">Today, @board.Date.ToString("dddd d MMMM yyyy") · Times in @Clock.ZoneName</div>
+        <div class="page-header-subtitle">Today, @board.Date.ToString($"dddd {Clock.LongDateFormat}") · Times in @Clock.ZoneName</div>
     </div>
 </div>
 

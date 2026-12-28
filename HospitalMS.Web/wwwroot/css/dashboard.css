@@ -1193,3 +1193,4 @@ select.pf-input {
 .note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .dose-list { list-style: none; padding-left: 0; margin: .5rem 0 0; display: grid; gap: .5rem; }
 .dose-list.pf-body { padding: 1.5rem; margin: 0; }
+.settings-logo { max-width: 200px; max-height: 100px; object-fit: contain; align-self: flex-start; }

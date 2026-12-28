@@ -62,11 +62,11 @@
                         <tr>
                             <td class="fw-semibold small">@l.EmployeeName</td>
                             <td><span class="badge bg-light text-dark border">@l.LeaveType</span></td>
-                            <td class="small">@l.StartDate.ToString("dd MMM yyyy")</td>
-                            <td class="small">@l.EndDate.ToString("dd MMM yyyy")</td>
+                            <td class="small">@l.StartDate.ToString(Clock.DateFormat)</td>
+                            <td class="small">@l.EndDate.ToString(Clock.DateFormat)</td>
                             <td class="text-center small fw-semibold">@l.DurationDays</td>
                             <td><span class="badge @StatusBadge(l.Status)">@l.Status</span></td>
-                            <td class="small text-muted">@Clock.ToLocal(l.RequestedAtUtc).ToString("dd MMM yyyy")</td>
+                            <td class="small text-muted">@Clock.ToLocal(l.RequestedAtUtc).ToString(Clock.DateFormat)</td>
                             <td>
                                 @if (l.Status == LeaveRequestStatus.Pending)
                                 {

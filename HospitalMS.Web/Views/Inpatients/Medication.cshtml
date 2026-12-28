@@ -42,7 +42,7 @@
                 <tbody>
                     @foreach (var d in Model.Doses)
                     {
-                        var due = Clock.ToLocal(d.DueAtUtc).ToString(Clock.LocalDate(d.DueAtUtc) == Clock.Today ? "HH:mm" : "d MMM, HH:mm");
+                        var due = Clock.ToLocal(d.DueAtUtc).ToString(Clock.LocalDate(d.DueAtUtc) == Clock.Today ? Clock.TimeFormat : $"d MMM, {Clock.TimeFormat}");
                         <tr>
                             <td><strong>@due</strong>@if (d.DueAtUtc <= now) { <div><span class="appt-status-badge appt-badge--cancelled">Overdue</span></div> }</td>
                             <td>@d.BedNumber<div class="patient-mrn">@d.WardName</div></td>

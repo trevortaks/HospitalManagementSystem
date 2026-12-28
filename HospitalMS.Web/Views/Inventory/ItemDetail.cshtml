@@ -47,7 +47,7 @@
     <div class="col-md-3">
         <div class="card stat-tile text-center">
             <div class="card-body">
-                <div class="stat-value">$@Model.UnitCost.ToString("0.00")</div>
+                <div class="stat-value">@Hospital.Money(Model.UnitCost)</div>
                 <div class="stat-label">Unit Cost</div>
             </div>
         </div>
@@ -55,7 +55,7 @@
     <div class="col-md-3">
         <div class="card stat-tile text-center">
             <div class="card-body">
-                <div class="stat-value">$@((Model.UnitCost * Model.CurrentStock).ToString("0.00"))</div>
+                <div class="stat-value">@Hospital.Money(Model.UnitCost * Model.CurrentStock)</div>
                 <div class="stat-label">Total Value</div>
             </div>
         </div>
@@ -104,7 +104,7 @@
                                 <td class="text-muted">@(tx.ReferenceType ?? "—")</td>
                                 <td class="text-muted">@(tx.Notes ?? "—")</td>
                                 <td>@tx.PerformedByUsername</td>
-                                <td>@Clock.ToLocal(tx.TransactedAtUtc).ToString("dd MMM HH:mm")</td>
+                                <td>@Clock.ToLocal(tx.TransactedAtUtc).ToString($"d MMM, {Clock.TimeFormat}")</td>
                             </tr>
                         }
                     </tbody>
@@ -121,7 +121,7 @@
                 @foreach (var b in stock.Batches)
                 {
                     <li class="list-group-item d-flex justify-content-between">
-                        <span>@b.BatchNumber<span class="d-block small @(b.IsExpired ? "text-danger" : "text-muted")">@(b.ExpiryDate is { } d ? $"{(b.IsExpired ? "Expired" : "Expires")} {d:d MMM yyyy}" : "No expiry date")</span></span>
+                        <span>@b.BatchNumber<span class="d-block small @(b.IsExpired ? "text-danger" : "text-muted")">@(b.ExpiryDate is { } d ? $"{(b.IsExpired ? "Expired" : "Expires")} {d.ToString(Clock.DateFormat)}" : "No expiry date")</span></span>
                         <strong>@b.Quantity</strong>
                     </li>
                 }

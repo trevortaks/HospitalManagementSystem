@@ -1,8 +1,13 @@
-@model TimeZonePage
+@model SettingsPage
+@using HospitalMS.Business.Models
+@using HospitalMS.Common.Money
 @{
     ViewData["Title"] = "Settings";
     ViewData["ActivePage"] = "Settings";
-    var s = Model.Setting;
+    var s = Model.Zone.Setting;
+    var f = Model.ProfileForm;
+    var change = Model.Profile.CurrencyChange;
+    var locked = change == CurrencyChange.Locked;
 }
 
 <div class="page-header">
@@ -14,11 +19,113 @@
 
 <div class="row">
     <div class="col-lg-8">
-        <form asp-action="TimeZone" method="post" class="dash-card" data-time-zone-form>
+        <form asp-action="Profile" method="post" enctype="multipart/form-data" class="dash-card mb-4" id="hospital" aria-labelledby="hospitalTitle">
+            <div class="dash-card-header"><h2 class="dash-card-title" id="hospitalTitle">Hospital details</h2></div>
+            <div class="pf-body">
+                @if (Model.ProfileError is not null) { <div class="alert alert-danger" role="alert">@Model.ProfileError</div> }
+                <p>
+                    Shown at the top of invoices, receipts, prescriptions, reports and summaries.
+                    @if (Model.Profile.UpdatedAtUtc is { } saved) { <span class="pf-hint d-block">Last changed by @Model.Profile.UpdatedByName: <partial name="_LocalTime" model="saved" /></span> }
+                </p>
+                <input type="hidden" name="Version" value="@f.Version" />
+                <div class="pf-grid-2">
+                    <div class="pf-field"><label class="pf-label" for="Name">Hospital name <span class="text-danger">*</span></label><input id="Name" name="Name" value="@f.Name" maxlength="150" class="pf-input" required /></div>
+                    <div class="pf-field"><label class="pf-label" for="TradingName">Trading name</label><input id="TradingName" name="TradingName" value="@f.TradingName" maxlength="150" class="pf-input" /></div>
+                    <div class="pf-field"><label class="pf-label" for="PhysicalAddress">Physical address</label><textarea id="PhysicalAddress" name="PhysicalAddress" maxlength="300" rows="3" class="pf-input">@f.PhysicalAddress</textarea></div>
+                    <div class="pf-field"><label class="pf-label" for="PostalAddress">Postal address</label><textarea id="PostalAddress" name="PostalAddress" maxlength="300" rows="3" class="pf-input">@f.PostalAddress</textarea></div>
+                    <div class="pf-field"><label class="pf-label" for="Phone">Telephone</label><input id="Phone" name="Phone" type="tel" value="@f.Phone" maxlength="50" class="pf-input" /></div>
+                    <div class="pf-field"><label class="pf-label" for="Email">Email</label><input id="Email" name="Email" type="email" value="@f.Email" maxlength="200" class="pf-input" /></div>
+                    <div class="pf-field"><label class="pf-label" for="Website">Website</label><input id="Website" name="Website" type="url" value="@f.Website" maxlength="200" placeholder="https://" class="pf-input" /></div>
+                    <div class="pf-field"><label class="pf-label" for="RegistrationNumber">Registration number</label><input id="RegistrationNumber" name="RegistrationNumber" value="@f.RegistrationNumber" maxlength="50" class="pf-input" /></div>
+                    <div class="pf-field"><label class="pf-label" for="TaxNumber">Tax registration number</label><input id="TaxNumber" name="TaxNumber" value="@f.TaxNumber" maxlength="50" class="pf-input" /></div>
+                    <div class="pf-field">
+                        <label class="pf-label" for="Logo">Logo</label>
+                        <input id="Logo" name="Logo" type="file" accept="image/png,image/jpeg" class="form-control" aria-describedby="logoHint" />
+                        <div class="pf-hint" id="logoHint">PNG or JPEG, up to 512 KB and 2000 by 2000 pixels.</div>
+                        @if (Model.Profile.Identity.HasLogo)
+                        {
+                            <img src="/hospital-logo/@Model.Profile.Identity.Version" alt="The present logo" class="mt-2 settings-logo" />
+                            <label class="form-check mt-1"><input type="checkbox" name="RemoveLogo" value="true" class="form-check-input" checked="@f.RemoveLogo" /> Remove the logo</label>
+                        }
+                    </div>
+                </div>
+                <div class="pf-field mt-3"><label class="pf-label" for="DocumentFooter">Text at the foot of documents</label><textarea id="DocumentFooter" name="DocumentFooter" maxlength="500" rows="2" class="pf-input">@f.DocumentFooter</textarea></div>
+                <div class="pf-grid-2 mt-3">
+                    <div class="pf-field">
+                        <label class="pf-label" for="DateFormat">Dates</label>
+                        <select id="DateFormat" name="DateFormat" class="pf-input">
+                            @foreach (var (format, example) in HospitalProfileForm.Dates(Clock.Now)) { <option value="@format" selected="@(format == f.DateFormat)">@example</option> }
+                        </select>
+                    </div>
+                    <div class="pf-field">
+                        <label class="pf-label" for="TimeFormat">Times of day</label>
+                        <select id="TimeFormat" name="TimeFormat" class="pf-input">
+                            @foreach (var (format, example) in HospitalProfileForm.Times(Clock.Now)) { <option value="@format" selected="@(format == f.TimeFormat)">@example</option> }
+                        </select>
+                    </div>
+                </div>
+                <div class="pf-field mt-3">
+                    <label class="pf-label" for="Currency">Currency</label>
+                    @if (locked)
+                    {
+                        <input type="hidden" name="Currency" value="@Model.Profile.Identity.Currency" />
+                        <input id="Currency" value="@Model.Profile.Identity.Currency – @HospitalCurrency.All.GetValueOrDefault(Model.Profile.Identity.Currency ?? "")" class="pf-input" readonly aria-describedby="currencyHint" />
+                        <div class="pf-hint" id="currencyHint">Invoices, payments or purchase orders were made in this currency, so it can no longer be changed. Amounts are never converted.</div>
+                    }
+                    else
+                    {
+                        <select id="Currency" name="Currency" class="pf-input" aria-describedby="currencyHint">
+                            <option value="">None: amounts without a currency</option>
+                            @foreach (var (code, name) in HospitalCurrency.All) { <option value="@code" selected="@(code == f.Currency)">@code – @name</option> }
+                        </select>
+                        <div class="pf-hint" id="currencyHint">Choose carefully: it can no longer be changed after the first invoice, payment or purchase order in it.</div>
+                    }
+                </div>
+                @if (change == CurrencyChange.NeedsConfirmation)
+                {
+                    <label class="form-check mt-2"><input type="checkbox" name="ConfirmCurrency" value="true" class="form-check-input" checked="@f.ConfirmCurrency" />
+                        All prices, invoices and orders recorded so far are already in the currency I choose. (Needed only when you change it. No amount is converted.)</label>
+                }
+                <div class="alert alert-info mt-4 mb-0">Invoices and receipts that were already issued keep the details, logo and currency they were issued with.</div>
+            </div>
+            <div class="pf-footer"><button type="submit" class="btn-primary-dash">Save hospital details</button></div>
+        </form>
+
+        <form asp-action="Appointments" method="post" class="dash-card mb-4" id="appointments" aria-labelledby="appointmentsTitle">
+            <div class="dash-card-header"><h2 class="dash-card-title" id="appointmentsTitle">Appointments</h2></div>
+            <div class="pf-body">
+                @if (Model.RulesError is not null) { <div class="alert alert-danger" role="alert">@Model.RulesError</div> }
+                @{
+                    var fields = new (string Name, string Label, string Hint, int Min, int Max, int Value, int Previous)[]
+                    {
+                        (nameof(AppointmentPolicy.DurationMinutes), "Usual length of an appointment (minutes)", "For staff and patients, who can still choose another length.", 5, 120, Model.RulesForm.DurationMinutes, Model.Rules.DurationMinutes),
+                        (nameof(AppointmentPolicy.SlotMinutes), "Usual length of a slot (minutes)", "For doctors whose schedule does not set one, and for walk-ins.", 5, 240, Model.RulesForm.SlotMinutes, Model.Rules.SlotMinutes),
+                        (nameof(AppointmentPolicy.BookingHorizonDays), "Patients can book ahead (days)", "Staff are not limited by this.", 1, 730, Model.RulesForm.BookingHorizonDays, Model.Rules.BookingHorizonDays),
+                        (nameof(AppointmentPolicy.CancellationNoticeHours), "Patients can cancel until (hours before)", "Later they have to call. Staff can always cancel.", 0, 720, Model.RulesForm.CancellationNoticeHours, Model.Rules.CancellationNoticeHours),
+                        (nameof(AppointmentPolicy.RescheduleNoticeHours), "Patients can reschedule until (hours before)", "Later they have to call. Staff can always reschedule.", 0, 720, Model.RulesForm.RescheduleNoticeHours, Model.Rules.RescheduleNoticeHours)
+                    };
+                }
+                <div class="pf-grid-2">
+                    @foreach (var x in fields)
+                    {
+                        <div class="pf-field">
+                            <label class="pf-label" for="@x.Name">@x.Label</label>
+                            <input type="hidden" name="Previous.@x.Name" value="@x.Previous" />
+                            <input id="@x.Name" name="Rules.@x.Name" type="number" min="@x.Min" max="@x.Max" step="1" value="@x.Value" class="pf-input" required aria-describedby="@(x.Name)Hint" />
+                            <div class="pf-hint" id="@(x.Name)Hint">@x.Hint</div>
+                        </div>
+                    }
+                </div>
+                <p class="pf-hint mt-3 mb-0">Appointments that are already booked stay as they are.</p>
+            </div>
+            <div class="pf-footer"><button type="submit" class="btn-primary-dash">Save appointment rules</button></div>
+        </form>
+
+        <form asp-action="TimeZone" method="post" class="dash-card" id="time-zone" data-time-zone-form>
             <div class="dash-card-header"><h2 class="dash-card-title">Hospital time zone</h2></div>
             <div class="pf-body">
                 <p>
-                    In use now: <strong>@s.TimeZone</strong>, where it is <strong>@Clock.Now.ToString("dddd d MMMM, HH:mm")</strong>.
+                    In use now: <strong>@s.TimeZone</strong>, where it is <strong>@Clock.Now.ToString($"dddd d MMMM, {Clock.TimeFormat}")</strong>.
                     @if (s.UpdatedAtUtc is { } at) { <span class="pf-hint d-block">Last changed by @s.UpdatedByName: <partial name="_LocalTime" model="at" /></span> }
                 </p>
                 <input type="hidden" name="previous" value="@s.Saved" />
@@ -26,7 +133,7 @@
                     <label for="timeZone" class="pf-label">Time zone</label>
                     <select id="timeZone" name="timeZone" class="pf-input" aria-describedby="timeZonePreview">
                         <option value="" data-zone="@s.ServerDefault">Server setting (@s.ServerDefault)</option>
-                        @foreach (var region in Model.Regions)
+                        @foreach (var region in Model.Zone.Regions)
                         {
                             <optgroup label="@region.Key">
                                 @foreach (var zone in region)

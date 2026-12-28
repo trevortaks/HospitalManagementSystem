@@ -45,7 +45,7 @@
                             <td><span class="pt-mrn-badge">@item.Code</span></td>
                             <td>@item.Description</td>
                             <td>@(item.Category ?? "—")</td>
-                            <td><strong>@item.UnitPrice.ToString("N2")</strong></td>
+                            <td><strong>@Hospital.Money(item.UnitPrice)</strong></td>
                             <td>
                                 @if (item.IsActive)
                                 {

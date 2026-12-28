@@ -99,7 +99,18 @@ This release adds tables, columns and indexes at the first start of the API and 
 previous release runs on the new schema, so rolling back needs no database change. Check the time zone before
 staff start: appointments keep the same moment, but pages show it in the hospital's zone instead of UTC.
 
-An Admin sets the time zone on the **Settings** page; that takes effect at once and needs no deploy.
+An Admin sets the time zone on the **Settings** page; that takes effect at once and needs no deploy. The same page
+holds the hospital's details, logo, currency, date display and appointment rules:
+
+- Without any of them the application looks and behaves as before, except that amounts no longer show a `$` on some
+  pages: until a currency is chosen, amounts have no currency at all.
+- **Choose the currency carefully.** When there are prices, invoices or orders already, the Admin has to confirm that
+  their amounts are in that currency. After the first invoice, payment or purchase order in it, it can no longer be
+  changed. Amounts are never converted.
+- Invoices and receipts keep the details, logo and currency they were issued with. Those from before the details were
+  set up print as they did then. Prescriptions, reports and summaries always show the present details.
+- The logo is stored with the uploaded files, so it is in the backups. It must be a PNG or JPEG of at most 512 KB.
+- `Scheduling__DefaultSlotMinutes` counts until an Admin saves another slot length.
 
 The settings below are optional. Add them to `/opt/hospitalms/.env`, then run **Actions → Deploy → Run workflow**.
 

@@ -5,6 +5,8 @@ using HospitalMS.Data.Extensions;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HospitalMS.Tests.IntegrationTests;
@@ -125,6 +127,7 @@ public sealed class PostgresSchemaTests : IAsyncLifetime
         var account = await AddLinkedPatientAsync();
         await using var context = _database.CreateContext();
         var complete = await DescribeAsync(context);
+        await context.GetService<IMigrator>().MigrateAsync("AddForeignKeyIndexes"); // later migrations came long after such a database
         await context.Database.ExecuteSqlRawAsync("""
             DELETE FROM "__EFMigrationsHistory";
             INSERT INTO "__EFMigrationsHistory" VALUES ('20260607000000_RemoveMultiTenancy', '10.0.8'), ('20261229100000_AddVisitCharges', '10.0.16');

@@ -7,6 +7,8 @@
     var chargeItems  = ViewBag.ChargeItems  as IReadOnlyList<HospitalMS.Business.Models.ChargeItemResponse> ?? [];
     var claims       = ViewBag.Claims        as IReadOnlyList<HospitalMS.Business.Models.InsuranceClaimResponse> ?? [];
     var policies     = ViewBag.Policies      as IReadOnlyList<HospitalMS.Business.Models.PatientInsuranceResponse> ?? [];
+    // Issued invoices keep the hospital's details and currency from the day they were issued.
+    var issuer = Model.Issuer ?? Hospital;
     var canManageClaims = ViewBag.CanManageClaims as bool? ?? false;
     var canFileClaim    = canManageClaims && Model.Status is not (InvoiceStatus.Draft or InvoiceStatus.Voided);
 
@@ -39,13 +41,10 @@
 
 <div class="print-header mb-3 pb-2">
     <div class="print-brand">
-        <div>
-            <div class="print-brand-name">Hospital Management System</div>
-            <div style="color:var(--text-muted);font-size:.85rem">Tax Invoice</div>
-        </div>
+        <partial name="_DocumentBrand" model="@(new DocumentBrand(issuer, "Tax Invoice"))" />
         <div style="text-align:right">
             <div style="font-size:1.1rem;font-weight:600">@Model.InvoiceNumber</div>
-            <div style="color:var(--text-muted);font-size:.8rem">@Clock.ToLocal(Model.CreatedAtUtc).ToString("dd MMM yyyy")</div>
+            <div style="color:var(--text-muted);font-size:.8rem">@Clock.ToLocal(Model.CreatedAtUtc).ToString(Clock.DateFormat)</div>
         </div>
     </div>
     <div style="margin-top:.5rem;font-size:.85rem"><strong>Patient:</strong> @Model.PatientName (@Model.PatientMrn)</div>
@@ -96,22 +95,22 @@
 <div class="row g-4 mb-4">
     <div class="col-md-3">
         <div class="dash-card stat-card">
-            <div><div class="stat-label">Subtotal</div><div class="pt-fullname mt-1">@Model.SubtotalAmount.ToString("N2")</div></div>
+            <div><div class="stat-label">Subtotal</div><div class="pt-fullname mt-1">@issuer.Money(Model.SubtotalAmount)</div></div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="dash-card stat-card">
-            <div><div class="stat-label">Total (after disc/tax)</div><div class="pt-fullname mt-1">@Model.TotalAmount.ToString("N2")</div></div>
+            <div><div class="stat-label">Total (after disc/tax)</div><div class="pt-fullname mt-1">@issuer.Money(Model.TotalAmount)</div></div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="dash-card stat-card">
-            <div><div class="stat-label">Paid</div><div class="pt-fullname mt-1" style="color:var(--success)">@Model.PaidAmount.ToString("N2")</div></div>
+            <div><div class="stat-label">Paid</div><div class="pt-fullname mt-1" style="color:var(--success)">@issuer.Money(Model.PaidAmount)</div></div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="dash-card stat-card">
-            <div><div class="stat-label">Balance Due</div><div class="pt-fullname mt-1" style="color:@(Model.BalanceDue > 0 ? "var(--danger)" : "var(--success)")">@Model.BalanceDue.ToString("N2")</div></div>
+            <div><div class="stat-label">Balance Due</div><div class="pt-fullname mt-1" style="color:@(Model.BalanceDue > 0 ? "var(--danger)" : "var(--success)")">@issuer.Money(Model.BalanceDue)</div></div>
         </div>
     </div>
 </div>
@@ -139,8 +138,8 @@
                                     <td><span class="pt-mrn-badge">@li.ChargeItemCode</span></td>
                                     <td>@li.Description@if (li.IsAutomatic) { <span class="patient-mrn no-print"> · added automatically</span> }</td>
                                     <td>@li.Quantity</td>
-                                    <td>@li.UnitPrice.ToString("N2")</td>
-                                    <td><strong>@li.TotalPrice.ToString("N2")</strong></td>
+                                    <td>@issuer.Money(li.UnitPrice)</td>
+                                    <td><strong>@issuer.Money(li.TotalPrice)</strong></td>
                                     <td class="col-actions">
                                         @if (Model.Status == InvoiceStatus.Draft)
                                         {
@@ -170,7 +169,7 @@
                                 <option value="">— Select —</option>
                                 @foreach (var ci in chargeItems)
                                 {
-                                    <option value="@ci.Id">[@ci.Code] @ci.Description — @ci.UnitPrice.ToString("N2")</option>
+                                    <option value="@ci.Id">[@ci.Code] @ci.Description — @issuer.Money(ci.UnitPrice)</option>
                                 }
                             </select>
                         </div>
@@ -198,11 +197,11 @@
                             @foreach (var p in Model.Payments)
                             {
                                 <tr>
-                                    <td><strong>@p.Amount.ToString("N2")</strong></td>
+                                    <td><strong>@issuer.Money(p.Amount)</strong></td>
                                     <td>@p.Method</td>
                                     <td>@(p.ReferenceNumber ?? "—")</td>
                                     <td>@p.RecordedByName</td>
-                                    <td>@Clock.ToLocal(p.PaidAtUtc).ToString("MMM d, yyyy HH:mm")</td>
+                                    <td>@Clock.ToLocal(p.PaidAtUtc).ToString(Clock.DateTimeFormat)</td>
                                     <td class="no-print"><a asp-action="Receipt" asp-route-id="@Model.Id" asp-route-paymentId="@p.Id" class="btn btn-sm btn-outline-primary">Receipt</a></td>
                                 </tr>
                             }
@@ -263,8 +262,8 @@
                         <span class="appt-status-badge @ClaimClass(c.Status)" style="font-size:.7rem">@c.Status</span>
                     </div>
                     <div style="font-size:.78rem;color:var(--text-muted)" class="mt-1">
-                        Filed @Clock.ToLocal(c.SubmittedAtUtc).ToString("dd MMM yyyy")
-                        @if (c.ApprovedAmount.HasValue) { <text> · Approved: <strong>@c.ApprovedAmount.Value.ToString("N2")</strong></text> }
+                        Filed @Clock.ToLocal(c.SubmittedAtUtc).ToString(Clock.DateFormat)
+                        @if (c.ApprovedAmount.HasValue) { <text> · Approved: <strong>@issuer.Money(c.ApprovedAmount.Value)</strong></text> }
                     </div>
                     @if (!string.IsNullOrWhiteSpace(c.RejectionReason))
                     {
@@ -329,3 +328,5 @@
         </div>
     </div>
 </div>
+
+<div class="print-header document-foot-print"><partial name="_DocumentFoot" model="issuer" /></div>

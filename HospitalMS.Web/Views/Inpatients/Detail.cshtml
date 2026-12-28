@@ -12,8 +12,8 @@
     var bed = s.Beds.LastOrDefault();
     var now = DateTime.UtcNow;
     var here = $"/inpatients/{s.Id}";
-    string At(DateTime utc) => Clock.ToLocal(utc).ToString("d MMM yyyy, HH:mm");
-    string Short(DateTime utc) => Clock.ToLocal(utc).ToString(Clock.LocalDate(utc) == Clock.Today ? "HH:mm" : "d MMM, HH:mm");
+    string At(DateTime utc) => Clock.ToLocal(utc).ToString(Clock.DateTimeFormat);
+    string Short(DateTime utc) => Clock.ToLocal(utc).ToString(Clock.LocalDate(utc) == Clock.Today ? Clock.TimeFormat : $"d MMM, {Clock.TimeFormat}");
 }
 
 <div class="page-header">
@@ -24,7 +24,7 @@
             <span class="pf-breadcrumb-current">@ViewData["Title"]</span>
         </div>
         <h1 class="page-header-title">@s.PatientName</h1>
-        <div class="page-header-subtitle">@s.PatientMrn · born @s.DateOfBirth.ToString("d MMM yyyy")@(s.Gender is null ? "" : $" · {s.Gender}")</div>
+        <div class="page-header-subtitle">@s.PatientMrn · born @s.DateOfBirth.ToString(Clock.DateFormat)@(s.Gender is null ? "" : $" · {s.Gender}")</div>
     </div>
     <div class="d-flex gap-2 flex-wrap">
         <a asp-controller="Encounters" asp-action="Detail" asp-route-id="@s.EncounterId" class="pf-back-btn">Vitals &amp; diagnoses</a>
@@ -43,7 +43,7 @@
             @if (s.Bill.Drafts > 0 || s.Bill.Unpaid > 0)
             {
                 <p class="text-danger mb-2">The bill is still open:
-                    @(s.Bill.Unpaid > 0 ? $"{s.Bill.Unpaid:N2} to be paid" : "")@(s.Bill.Drafts > 0 && s.Bill.Unpaid > 0 ? " and " : "")@(s.Bill.Drafts > 0 ? $"{s.Bill.Drafts:N2} not invoiced yet" : "").</p>
+                    @(s.Bill.Unpaid > 0 ? $"{Hospital.Money(s.Bill.Unpaid)} to be paid" : "")@(s.Bill.Drafts > 0 && s.Bill.Unpaid > 0 ? " and " : "")@(s.Bill.Drafts > 0 ? $"{Hospital.Money(s.Bill.Drafts)} not invoiced yet" : "").</p>
             }
             <div class="d-flex gap-2 flex-wrap">
                 @if (role is "Nurse" or "Admin")

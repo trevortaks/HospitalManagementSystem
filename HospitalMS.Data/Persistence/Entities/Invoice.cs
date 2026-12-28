@@ -19,11 +19,15 @@ public sealed class Invoice
     public decimal TaxAmount { get; set; }
     public decimal TotalAmount { get; set; }
     public decimal PaidAmount { get; set; }
+
+    /// <summary>The hospital's details when the invoice was issued. Null on a draft, and when none were set up at that time.</summary>
+    public long? ProfileId { get; set; }
     public DateTime? DueDate { get; set; }
     public string? Notes { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 
+    public HospitalProfile? Profile { get; set; }
     public Patient Patient { get; set; } = null!;
     public ClinicalEncounter? Encounter { get; set; }
     public User CreatedByUser { get; set; } = null!;

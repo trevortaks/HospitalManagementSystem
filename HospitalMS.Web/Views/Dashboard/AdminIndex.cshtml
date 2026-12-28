@@ -27,7 +27,7 @@
     <div>
         <div class="section-label">@(Context.Session.GetString("role")) overview</div>
         <h1>Dashboard</h1>
-        <div>@Clock.Now.ToString("dddd, MMMM d, yyyy")</div>
+        <div>@Clock.Now.ToString($"dddd {Clock.LongDateFormat}")</div>
     </div>
     <a asp-roles="Admin,Receptionist" asp-controller="Patients" asp-action="Create" class="btn-gold">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
@@ -102,7 +102,7 @@
                 </svg>
             </div>
             <div class="stat-body">
-                <div class="stat-value">@(Model.Summary?.OutstandingInvoiceBalance.ToString("N0") ?? "0")</div>
+                <div class="stat-value">@Hospital.Money(Model.Summary?.OutstandingInvoiceBalance ?? 0)</div>
                 <div class="stat-label">Outstanding Balance</div>
                 @if (Model.Summary is not null && Model.Summary.LowStockItemCount > 0)
                 {
@@ -195,7 +195,7 @@
                                            class="fw-semibold text-decoration-none">@p.FirstName @p.LastName</a>
                                     </td>
                                     <td><span class="patient-mrn">@p.MedicalRecordNumber</span></td>
-                                    <td>@p.DateOfBirth.ToString("MMM d, yyyy")</td>
+                                    <td>@p.DateOfBirth.ToString(Clock.DateFormat)</td>
                                     <td>
                                         @if (!string.IsNullOrWhiteSpace(p.BloodGroup))
                                         {
@@ -203,7 +203,7 @@
                                         }
                                         else { <span class="text-muted">—</span> }
                                     </td>
-                                    <td style="color:var(--text-muted);font-size:.8rem">@Clock.ToLocal(p.CreatedAtUtc).ToString("MMM d")</td>
+                                    <td style="color:var(--text-muted);font-size:.8rem">@Clock.ToLocal(p.CreatedAtUtc).ToString("d MMM")</td>
                                 </tr>
                             }
                         </tbody>

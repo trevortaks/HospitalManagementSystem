@@ -1,3 +1,4 @@
+using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
@@ -29,8 +30,8 @@ public sealed class FixedTime(DateTime utcNow) : TimeProvider
 /// <summary>The services with their real parts, as dependency injection puts them together.</summary>
 public static class TestServices
 {
-    public static AvailabilityService Availability(HospitalDbContext context, HospitalClock? clock = null) =>
-        new(context, clock ?? new HospitalClock(), new SchedulingOptions());
+    public static AvailabilityService Availability(HospitalDbContext context, HospitalClock? clock = null, AppointmentPolicy? rules = null) =>
+        new(context, clock ?? new HospitalClock(), new SchedulingOptions(), rules ?? AppointmentPolicy.Default);
 
     public static DoctorScheduleService Schedules(HospitalDbContext context, ICurrentUser? user = null, HospitalClock? clock = null) =>
         new(context, Availability(context, clock), clock ?? new HospitalClock(), user ?? TestUser.Admin);
@@ -38,11 +39,11 @@ public static class TestServices
     public static AppointmentScheduler Scheduler(HospitalDbContext context, HospitalClock? clock = null) =>
         new(context, Availability(context, clock), clock ?? new HospitalClock());
 
-    public static AppointmentService Appointments(HospitalDbContext context, HospitalClock? clock = null, ICurrentUser? user = null) =>
-        new(context, Scheduler(context, clock), Availability(context, clock), clock ?? new HospitalClock(), new SchedulingOptions(), user ?? TestUser.Admin);
+    public static AppointmentService Appointments(HospitalDbContext context, HospitalClock? clock = null, ICurrentUser? user = null, AppointmentPolicy? rules = null) =>
+        new(context, Scheduler(context, clock), Availability(context, clock, rules), clock ?? new HospitalClock(), new SchedulingOptions(), rules ?? AppointmentPolicy.Default, user ?? TestUser.Admin);
 
-    public static PortalService Portal(HospitalDbContext context, HospitalClock? clock = null, ICurrentUser? user = null) =>
-        new(context, Scheduler(context, clock), Availability(context, clock), clock ?? new HospitalClock(), user ?? TestUser.Admin);
+    public static PortalService Portal(HospitalDbContext context, HospitalClock? clock = null, ICurrentUser? user = null, AppointmentPolicy? rules = null) =>
+        new(context, Scheduler(context, clock), Availability(context, clock, rules), clock ?? new HospitalClock(), rules ?? AppointmentPolicy.Default, user ?? TestUser.Admin);
 
     public static EncounterService Encounters(HospitalDbContext context, HospitalClock? clock = null, ICurrentUser? user = null) =>
         new(context, clock ?? new HospitalClock(), user ?? TestUser.Admin);

@@ -1,5 +1,6 @@
 using HospitalMS.Common.Constants;
 using HospitalMS.Data.Persistence.Entities;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
@@ -25,6 +26,9 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
     private IBrowser _browser = null!;
     private string _address = "";
     private readonly List<string> _problems = [];
+    private readonly DirectoryInfo _files = Directory.CreateTempSubdirectory("hms-files-");
+
+    protected override void ConfigureApi(IWebHostBuilder host) => host.UseSetting("FileStorage:BasePath", _files.FullName);
 
     public override async Task InitializeAsync()
     {
@@ -37,10 +41,13 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
 
     public override async Task DisposeAsync()
     {
-        if (_browser is null) return;
-        await _browser.DisposeAsync();
-        _playwright.Dispose();
-        await base.DisposeAsync();
+        if (_browser is not null)
+        {
+            await _browser.DisposeAsync();
+            _playwright.Dispose();
+            await base.DisposeAsync();
+        }
+        _files.Delete(recursive: true);
     }
 
     /// <summary>Signs in through the page. Script errors, refused scripts and failed requests are collected.</summary>
@@ -169,6 +176,57 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
         {
             await nurse.GotoAsync(url);
             if (await IsTooWideAsync(nurse)) tooWide.Add($"{url} scrolls sideways on a phone");
+        }
+        AssertNone(_problems.Concat(tooWide));
+    }
+
+    [BrowserFact]
+    public async Task TheHospitalsDetails_AndLogo_AreOnThePrintedInvoice()
+    {
+        var admin = await AddStaffAsync("boss", UserRoles.Admin);
+        var jane = await AddAsync(TestFixtures.CreatePatient(firstName: "Jane"));
+        var item = await AddAsync(TestFixtures.CreateChargeItem(unitPrice: 1250));
+        var invoice = await AddAsync(new Invoice
+        {
+            InvoiceNumber = "INV-1", PatientId = jane.Id, CreatedByUserId = admin.Id, SubtotalAmount = 1250, TotalAmount = 1250,
+            LineItems = [new() { ChargeItemId = item.Id, Description = "Operation", Quantity = 1, UnitPrice = 1250, TotalPrice = 1250 }]
+        });
+
+        var boss = await SignInPageAsync("boss");
+        var logo = await boss.Locator(".brand-name").First.ScreenshotAsync(); // a real picture, straight from the browser
+        await boss.GotoAsync("/settings");
+        await boss.FillAsync("#Name", "St Anne's Hospital");
+        await boss.FillAsync("#PhysicalAddress", "1 Main Road\nHarare");
+        await boss.FillAsync("#Phone", "+263 24 270 0000");
+        await boss.FillAsync("#DocumentFooter", "Payment is due within 30 days.");
+        await boss.SetInputFilesAsync("#Logo", new FilePayload { Name = "logo.png", MimeType = "image/png", Buffer = logo });
+        await boss.SelectOptionAsync("#Currency", "USD");
+        await boss.CheckAsync("[name=ConfirmCurrency]");
+        await boss.GetByRole(AriaRole.Button, new() { Name = "Save hospital details" }).ClickAsync();
+        await Expect(boss.GetByText("The hospital's details are saved.")).ToBeVisibleAsync();
+
+        await boss.GotoAsync($"/billing/invoices/{invoice.Id}");
+        await boss.GetByRole(AriaRole.Button, new() { Name = "Issue" }).ClickAsync();
+        await Expect(boss.GetByText("Invoice issued.")).ToBeVisibleAsync();
+        await boss.FillAsync("[name=amount]", "250");
+        await boss.GetByRole(AriaRole.Button, new() { Name = "Record", Exact = true }).ClickAsync();
+        await Expect(boss.GetByText("Payment recorded.")).ToBeVisibleAsync();
+        await boss.EmulateMediaAsync(new() { Media = Media.Print });
+        foreach (var text in new[] { "St Anne's Hospital", "1 Main Road", "Payment is due within 30 days." })
+            await Expect(boss.GetByText(text)).ToBeVisibleAsync();
+        await Expect(boss.GetByText("USD\u00a01,000.00")).ToBeVisibleAsync();
+        Assert.True(await boss.EvaluateAsync<bool>("document.querySelector('.document-logo').naturalWidth > 0"), "The logo is not shown.");
+        await boss.EmulateMediaAsync(new() { Media = Media.Screen });
+        await Expect(boss.GetByText("Payment is due within 30 days.")).ToBeHiddenAsync();
+
+        var tooWide = new List<string>();
+        await boss.GetByRole(AriaRole.Link, new() { Name = "Receipt" }).ClickAsync();
+        await Expect(boss.GetByText("Payment is due within 30 days.")).ToBeVisibleAsync();
+        await boss.SetViewportSizeAsync(390, 844);
+        foreach (var url in new[] { boss.Url, "/settings" })
+        {
+            await boss.GotoAsync(url);
+            if (await IsTooWideAsync(boss)) tooWide.Add($"{url} scrolls sideways on a phone");
         }
         AssertNone(_problems.Concat(tooWide));
     }

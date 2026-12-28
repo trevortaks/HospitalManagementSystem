@@ -92,12 +92,12 @@
                                 </div>
                             </td>
                             <td class="pt-age">@age yrs</td>
-                            <td>@p.DateOfBirth.ToString("MMM d, yyyy")</td>
+                            <td>@p.DateOfBirth.ToString(Clock.DateFormat)</td>
                             <td>
                                 <a href="mailto:@p.Email" class="pt-email-link">@p.Email</a>
                             </td>
                             <td><span class="pt-mrn-badge">@p.MedicalRecordNumber</span></td>
-                            <td class="pt-registered">@Clock.ToLocal(p.CreatedAtUtc).ToString("MMM d, yyyy")</td>
+                            <td class="pt-registered">@Clock.ToLocal(p.CreatedAtUtc).ToString(Clock.DateFormat)</td>
                             <td class="col-actions">
                                 <div class="dropdown">
                                     <button class="pt-actions-btn" type="button"

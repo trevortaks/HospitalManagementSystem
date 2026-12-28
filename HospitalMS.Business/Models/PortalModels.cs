@@ -36,8 +36,13 @@ public sealed record PortalAppointmentResponse(
     string Type,
     string? Reason,
     string DoctorName,
-    bool CanChange = false,
-    Guid DoctorUserId = default);
+    bool CanReschedule = false,
+    bool CanCancel = false,
+    Guid DoctorUserId = default)
+{
+    /// <summary>For clients from before the two had notices of their own.</summary>
+    public bool CanChange => CanReschedule && CanCancel;
+}
 
 /// <summary>What patients may know about a doctor when choosing one.</summary>
 public sealed record PortalDoctorResponse(Guid Id, string Name, string? Specialization);
@@ -49,7 +54,8 @@ public sealed record CancelPortalAppointmentRequest(string? Reason = null);
 public sealed record BookPortalAppointmentRequest(
     Guid DoctorUserId,
     DateTime ScheduledAtUtc,
-    int DurationMinutes = 30,
+    /// <summary>Null for the hospital's usual length.</summary>
+    int? DurationMinutes = null,
     string Type = "General",
     string? Reason = null);
 

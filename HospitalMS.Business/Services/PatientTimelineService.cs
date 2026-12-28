@@ -20,7 +20,8 @@ public interface IPatientTimelineService
     Task<PatientTimeline?> GetOwnAsync(TimelineQuery query, CancellationToken cancellationToken = default);
 }
 
-public sealed class PatientTimelineService(HospitalDbContext dbContext, ICurrentUser currentUser) : IPatientTimelineService
+public sealed class PatientTimelineService(
+    HospitalDbContext dbContext, ICurrentUser currentUser, HospitalIdentity hospital) : IPatientTimelineService
 {
     private const int MaxTake = 100;
 
@@ -197,13 +198,13 @@ public sealed class PatientTimelineService(HospitalDbContext dbContext, ICurrent
                     .OrderByDescending(i => i.CreatedAtUtc).Take(limit)
                     .Select(i => new { i.Id, i.CreatedAtUtc, i.InvoiceNumber, i.TotalAmount, i.Status })
                     .ToListAsync(cancellationToken))
-                .Select(i => new TimelineEvent(i.CreatedAtUtc, TimelineEventType.Billing, $"Invoice {i.InvoiceNumber}", $"Total {i.TotalAmount:N2}", i.Status, null, i.Id)));
+                .Select(i => new TimelineEvent(i.CreatedAtUtc, TimelineEventType.Billing, $"Invoice {i.InvoiceNumber}", $"Total {hospital.Money(i.TotalAmount)}", i.Status, null, i.Id)));
             events.AddRange((await dbContext.Payments.AsNoTracking()
                     .Where(p => p.Invoice.PatientId == patientId && p.PaidAtUtc < before && p.PaidAtUtc >= from)
                     .OrderByDescending(p => p.PaidAtUtc).Take(limit)
                     .Select(p => new { p.InvoiceId, p.PaidAtUtc, p.Amount, p.Method, p.Invoice.InvoiceNumber })
                     .ToListAsync(cancellationToken))
-                .Select(p => new TimelineEvent(p.PaidAtUtc, TimelineEventType.Billing, $"Payment for {p.InvoiceNumber}", $"{p.Amount:N2} by {p.Method}", null, null, p.InvoiceId)));
+                .Select(p => new TimelineEvent(p.PaidAtUtc, TimelineEventType.Billing, $"Payment for {p.InvoiceNumber}", $"{hospital.Money(p.Amount)} by {p.Method}", null, null, p.InvoiceId)));
         }
 
         var ordered = events.OrderByDescending(e => e.AtUtc).ToList();

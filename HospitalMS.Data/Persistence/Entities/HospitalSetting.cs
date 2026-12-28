@@ -7,6 +7,11 @@ namespace HospitalMS.Data.Persistence.Entities;
 public sealed class HospitalSetting
 {
     public const string TimeZone = "TimeZone";
+    public const string AppointmentMinutes = "Appointments.DurationMinutes";
+    public const string BookingHorizonDays = "Appointments.BookingHorizonDays";
+    public const string CancellationNoticeHours = "Appointments.CancellationNoticeHours";
+    public const string RescheduleNoticeHours = "Appointments.RescheduleNoticeHours";
+    public const string SlotMinutes = "Appointments.SlotMinutes";
 
     public required string Key { get; set; }
     public string? Value { get; set; }

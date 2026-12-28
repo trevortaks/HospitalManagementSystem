@@ -44,7 +44,7 @@
 <div class="hero dash-hero">
     <partial name="_HeroMark" />
     <div>
-        <div class="section-label">@Clock.Now.ToString("dddd, MMMM d, yyyy")</div>
+        <div class="section-label">@Clock.Now.ToString($"dddd {Clock.LongDateFormat}")</div>
         <h1>@greeting, @p.FirstName!</h1>
         <div class="hero-actions">
             <a asp-controller="Portal" asp-action="Appointments" class="btn-gold">My Appointments</a>
@@ -97,7 +97,7 @@
                     <div class="d-flex flex-column gap-3">
                         <div class="d-flex justify-content-between">
                             <span class="text-muted small">Date of Birth</span>
-                            <span class="small fw-semibold">@p.DateOfBirth.ToString("MMM d, yyyy")</span>
+                            <span class="small fw-semibold">@p.DateOfBirth.ToString(Clock.DateFormat)</span>
                         </div>
                         @if (!string.IsNullOrWhiteSpace(p.Email))
                         {
@@ -328,7 +328,7 @@
                                         <td class="text-muted small">
                                             @(rx.DurationDays.HasValue ? $"{rx.DurationDays} days" : "—")
                                         </td>
-                                        <td class="text-muted small">@Clock.ToLocal(rx.PrescribedAtUtc).ToString("MMM d, yyyy")</td>
+                                        <td class="text-muted small">@Clock.ToLocal(rx.PrescribedAtUtc).ToString(Clock.DateFormat)</td>
                                         <td><span class="appt-status-badge @RxStatusColor(rx.Status)">@rx.Status</span></td>
                                     </tr>
                                 }

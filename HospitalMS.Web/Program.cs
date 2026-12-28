@@ -68,7 +68,7 @@ if (HasHttpsEndpoint(builder.Configuration))
 
 app.UseRouting();
 app.UseHospitalSecurity();
-app.UseHospitalTimeZone();
+app.UseHospitalConfig();
 app.UseSession();
 app.MapStaticAssets();
 app.MapControllerRoute(

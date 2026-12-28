@@ -101,7 +101,7 @@ Baseline when this work began: 386 tests, 374 passing and 12 skipped without Pos
 - "Undo check-in" gives a new queue number at the next check-in.
 
 ### Resume here
-Phases 1 to 10 are finished; Phase 11 is next. What remains open is listed under each phase as its known limits.
+Phases 1 to 11 are finished; Phase 12 is next: start with the account pages (`UserService`, `StaffController`), then password recovery. What remains open is listed under each phase as its known limits.
 
 ### Phase 6: pharmacy, inventory and billing
 - [x] Dispensing takes from stock, once, in the same transaction (`StockLedger`). The pharmacy links a medication to a stock item on its Stock item page; without a link, dispensing works as before. When the records have too little, a reason is required and the shortage is listed under Stock to Check. Recorded stock goes below zero until it is corrected, so a delivery entered late makes it right by itself
@@ -111,7 +111,6 @@ Phases 1 to 10 are finished; Phase 11 is next. What remains open is listed under
 - [x] Printable receipt for each payment, with the balance right after it. Payments and invoices are signed by the signed-in user, and a payment cannot exceed the balance
 
 Known limits of Phase 6:
-- Amounts have no currency sign, except for the `$` on the stock, purchasing and revenue pages. There is no currency setting.
 - Medications are charged by quantity dispensed; there is no price per box.
 - There are no refunds: an issued invoice can be voided, but a payment cannot be taken back in the system.
 - A service that is no longer wanted after the invoice was issued is listed for accounts, who decide by hand.
@@ -181,10 +180,18 @@ Known limits of Phase 10:
 - The backup needs the Docker names of the production stack, or settings that name others.
 
 ### Phase 11: hospital configuration
-- [ ] An Admin sets name, address, contact, registration, logo and footer of the hospital; each change is checked and audited
-- [ ] All printed documents carry them. Invoices and receipts keep the details they were issued with
-- [ ] One currency for the whole application, shown the same way everywhere. It cannot be changed once there are invoices, and never converts or renames amounts silently
-- [ ] Length of appointments, how far ahead patients book, and the notice for cancelling and moving are settings; without them all stays as it was
+- [x] An Admin sets name, trading name, addresses, contact, registration and tax number, logo, footer and date display at `/settings`. Each save is checked, audited and adds a new version (`HospitalProfile`); nothing is overwritten
+- [x] All printed documents carry them (`_DocumentBrand`, `_DocumentFoot`). An invoice points to the version it was issued with and a payment to the one it was recorded with, so both print the same later. Documents from before keep the former heading
+- [x] One currency, written as its code ("USD 1,234.50") on all pages (`HospitalCurrency`). It is fixed by the first invoice, payment or purchase order in it; before that, existing amounts need a confirmation. Nothing is converted
+- [x] Usual length of appointments and slots, how far ahead patients book, and separate notices for cancelling and rescheduling (`AppointmentPolicy`). Without them all stays as it was; staff are not limited by the rules for patients
+- [x] The logo is judged by its bytes (PNG or JPEG), and stored file names cannot lead out of their folder
+
+Known limits of Phase 11:
+- Prescriptions, reports and summaries show the hospital's present details, also when an old one is printed again.
+- Logos are not re-encoded, and a replaced one stays in storage for the documents that show it.
+- Currencies with three decimals, such as KWD, are not offered: amounts are stored with two.
+- Fields for typing a date or time, the calendar's headings and times that scripts add follow the browser or a fixed format, not the date display setting.
+- A currency chosen by mistake cannot be changed in the application once it is fixed.
 
 ### Phase 12: accounts and authentication
 - [ ] Page for Admins to find, create, edit, activate and deactivate accounts, with their history; the last Admin stays protected

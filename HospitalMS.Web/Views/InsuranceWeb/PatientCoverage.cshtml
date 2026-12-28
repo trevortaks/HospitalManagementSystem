@@ -50,7 +50,7 @@
                                             <span style="color:var(--text-muted);font-size:.8rem">—</span>
                                         }
                                     </td>
-                                    <td>@(pi.ExpiresAt?.ToString("MMM d, yyyy") ?? "—")</td>
+                                    <td>@(pi.ExpiresAt?.ToString(Clock.DateFormat) ?? "—")</td>
                                     <td class="col-actions">
                                         <div class="d-flex gap-1">
                                             @if (!pi.IsPrimary)

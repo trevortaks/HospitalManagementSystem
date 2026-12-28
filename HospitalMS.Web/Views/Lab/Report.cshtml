@@ -28,9 +28,9 @@
     <dl class="receipt-lines">
         <dt>Test</dt><dd>@Model.PanelName</dd>
         <dt>Ordered by</dt><dd>@Model.OrderedByName</dd>
-        <dt>Ordered</dt><dd>@Clock.ToLocal(Model.OrderedAtUtc).ToString("d MMMM yyyy, HH:mm")</dd>
-        @if (Model.CollectedAtUtc is { } collected) { <dt>Sample taken</dt><dd>@Clock.ToLocal(collected).ToString("d MMMM yyyy, HH:mm")</dd> }
-        @if (Model.ResultedAtUtc is { } resulted) { <dt>Results</dt><dd>@Clock.ToLocal(resulted).ToString("d MMMM yyyy, HH:mm")</dd> }
+        <dt>Ordered</dt><dd>@Clock.ToLocal(Model.OrderedAtUtc).ToString($"{Clock.LongDateFormat}, {Clock.TimeFormat}")</dd>
+        @if (Model.CollectedAtUtc is { } collected) { <dt>Sample taken</dt><dd>@Clock.ToLocal(collected).ToString($"{Clock.LongDateFormat}, {Clock.TimeFormat}")</dd> }
+        @if (Model.ResultedAtUtc is { } resulted) { <dt>Results</dt><dd>@Clock.ToLocal(resulted).ToString($"{Clock.LongDateFormat}, {Clock.TimeFormat}")</dd> }
         @if (Model.Status != LabOrderStatus.Resulted) { <dt>Status</dt><dd>@ViewHelpers.Words(Model.Status)</dd> }
     </dl>
     @if (Model.Results.Count == 0)
@@ -55,5 +55,6 @@
         </div>
         <p class="mt-4 mb-0">Recorded by @string.Join(", ", Model.Results.Select(r => r.RecordedByName).Distinct())</p>
     }
-    @if (Model.ReviewedAtUtc is { } reviewed) { <p class="mb-0">Reviewed by @Model.ReviewedByName, @Clock.ToLocal(reviewed).ToString("d MMMM yyyy, HH:mm")</p> }
+    @if (Model.ReviewedAtUtc is { } reviewed) { <p class="mb-0">Reviewed by @Model.ReviewedByName, @Clock.ToLocal(reviewed).ToString($"{Clock.LongDateFormat}, {Clock.TimeFormat}")</p> }
+    <partial name="_DocumentFoot" model="Hospital" />
 </article>

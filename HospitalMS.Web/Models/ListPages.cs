@@ -22,6 +22,9 @@ public sealed record Pager(int Page, int Pages, int PageSize, int Total, string 
 public sealed record ListFilter(ListQuery Query, string Placeholder, IReadOnlyList<string> Statuses, bool Filtered);
 
 /// <summary>What stands at the top of a printed document.</summary>
+/// <summary>Who a document is from: the hospital now, or as it was when the document was issued.</summary>
+public sealed record DocumentBrand(HospitalIdentity Hospital, string Title);
+
 public sealed record DocumentHead(string Title, string PatientName, string PatientMrn, DateTime? DateOfBirth);
 
 /// <summary>What the audit log is narrowed to; the dates are days in the hospital.</summary>

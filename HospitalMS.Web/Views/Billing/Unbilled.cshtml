@@ -24,7 +24,7 @@
                     @foreach (var c in Model.Charges)
                     {
                         <tr>
-                            <td>@Clock.ToLocal(c.CreatedAtUtc).ToString("d MMM yyyy, HH:mm")</td>
+                            <td>@Clock.ToLocal(c.CreatedAtUtc).ToString(Clock.DateTimeFormat)</td>
                             <td><span class="patient-name">@c.PatientName</span><div class="patient-mrn">@c.PatientMrn</div></td>
                             <td>@c.Description@(c.Quantity == 1 ? "" : $" × {c.Quantity}")<div class="patient-mrn">@c.Source</div></td>
                             <td>
@@ -39,7 +39,7 @@
                                 else { <text>No price was set.</text> }
                                 @if (!c.CancelledAfterIssue)
                                 {
-                                    <div class="patient-mrn">@(c.UnitPrice is { } price ? $"Price now: {price:N2} ({c.ChargeItemCode})" : "Still no price under Automatic Charges")</div>
+                                    <div class="patient-mrn">@(c.UnitPrice is { } price ? $"Price now: {Hospital.Money(price)} ({c.ChargeItemCode})" : "Still no price under Automatic Charges")</div>
                                 }
                             </td>
                             <td class="text-end">
@@ -74,7 +74,7 @@
                     @foreach (var v in Model.Visits)
                     {
                         <tr>
-                            <td>@Clock.ToLocal(v.ClosedAtUtc).ToString("d MMM yyyy, HH:mm")</td>
+                            <td>@Clock.ToLocal(v.ClosedAtUtc).ToString(Clock.DateTimeFormat)</td>
                             <td><span class="patient-name">@v.PatientName</span><div class="patient-mrn">@v.PatientMrn</div></td>
                             <td>@v.DoctorName</td>
                             <td class="text-end"><a asp-action="CreateInvoice" asp-route-patientId="@v.PatientId" asp-route-encounterId="@v.EncounterId" class="btn btn-sm btn-outline-primary">Create invoice</a></td>

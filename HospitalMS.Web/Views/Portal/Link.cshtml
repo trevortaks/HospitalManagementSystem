@@ -18,7 +18,7 @@
     <div class="dash-card">
         <div class="pf-body">
             <h2 class="dash-card-title mb-3">We are checking your details</h2>
-            <p>Sent <partial name="_LocalTime" model="request.RequestedAtUtc" /> for <strong>@request.FirstName @request.LastName</strong>, born @request.DateOfBirth.ToString("d MMMM yyyy").</p>
+            <p>Sent <partial name="_LocalTime" model="request.RequestedAtUtc" /> for <strong>@request.FirstName @request.LastName</strong>, born @request.DateOfBirth.ToString(Clock.LongDateFormat).</p>
             <p>Please visit the front desk with an identity document. Once they have checked it, your appointments and prescriptions appear here.</p>
             <form asp-action="WithdrawLink" method="post">
                 <button type="submit" class="pf-back-btn" data-confirm="Withdraw this request?">Withdraw and correct my details</button>

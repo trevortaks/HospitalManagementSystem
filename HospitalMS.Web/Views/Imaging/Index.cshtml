@@ -81,7 +81,7 @@
                                 }
                             </td>
                             <td>@r.RequestedByName</td>
-                            <td>@Clock.ToLocal(r.RequestedAtUtc).ToString("MMM d, yyyy")</td>
+                            <td>@Clock.ToLocal(r.RequestedAtUtc).ToString(Clock.DateFormat)</td>
                             <td>
                                 @if (r.Report is not null)
                                 {

@@ -10,7 +10,7 @@ namespace HospitalMS.Web.Controllers;
 /// <summary>Doctors' weekly hours, time off, and the appointments that no longer fit them.</summary>
 [Route("schedules")]
 [RequireSession(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.Receptionist)]
-public sealed class SchedulesController(IHttpClientFactory f, HospitalClock clock) : AppController(f)
+public sealed class SchedulesController(IHttpClientFactory f, HospitalClock clock, AppointmentPolicy rules) : AppController(f)
 {
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken) =>
@@ -48,7 +48,7 @@ public sealed class SchedulesController(IHttpClientFactory f, HospitalClock cloc
         var schedule = overview.Schedules.FirstOrDefault(s => s.Id == scheduleId);
         if (scheduleId is not null && schedule is null) return NotFound();
         return View(new ScheduleEditPage(doctorId, scheduleId, overview.DoctorName,
-            schedule is null ? new ScheduleForm { EffectiveFrom = clock.Today } : ScheduleForm.From(schedule)));
+            schedule is null ? new ScheduleForm { EffectiveFrom = clock.Today, SlotMinutes = rules.SlotMinutes } : ScheduleForm.From(schedule)));
     }
 
     [HttpPost("{doctorId:guid}/edit")]

@@ -66,7 +66,7 @@
                                     @emp.Status
                                 </span>
                             </td>
-                            <td class="small text-muted">@emp.HiredAtUtc.ToString("dd MMM yyyy")</td>
+                            <td class="small text-muted">@emp.HiredAtUtc.ToString(Clock.DateFormat)</td>
                             <td>
                                 @if (emp.Status != EmployeeStatus.Terminated)
                                 {

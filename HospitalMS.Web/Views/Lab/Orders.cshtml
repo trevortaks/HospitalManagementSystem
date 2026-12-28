@@ -77,7 +77,7 @@
                             </td>
                             <td><span class="appt-status-badge @PriorityClass(o.Priority)">@o.Priority</span></td>
                             <td>@o.OrderedByName</td>
-                            <td>@Clock.ToLocal(o.OrderedAtUtc).ToString("MMM d, yyyy")</td>
+                            <td>@Clock.ToLocal(o.OrderedAtUtc).ToString(Clock.DateFormat)</td>
                             <td>
                                 @if (o.Results.Any())
                                 {

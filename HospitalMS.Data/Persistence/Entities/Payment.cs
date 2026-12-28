@@ -9,8 +9,12 @@ public sealed class Payment
     public string Method { get; set; } = PaymentMethod.Cash;
     public string? ReferenceNumber { get; set; }
     public string? Notes { get; set; }
+
+    /// <summary>The hospital's details on the receipt. Null when none were set up at that time.</summary>
+    public long? ProfileId { get; set; }
     public DateTime PaidAtUtc { get; set; } = DateTime.UtcNow;
 
+    public HospitalProfile? Profile { get; set; }
     public Invoice Invoice { get; set; } = null!;
     public User RecordedByUser { get; set; } = null!;
 }

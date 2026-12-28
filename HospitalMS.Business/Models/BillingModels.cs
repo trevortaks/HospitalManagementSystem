@@ -49,7 +49,8 @@ public sealed record PaymentResponse(
 public sealed record PaymentReceipt(
     string ReceiptNumber, Guid InvoiceId, string InvoiceNumber, string PatientName, string PatientMrn,
     decimal Amount, string Method, string? ReferenceNumber, string ReceivedByName, DateTime PaidAtUtc,
-    decimal InvoiceTotal, decimal PaidBefore, decimal BalanceAfter, bool InvoiceVoided);
+    decimal InvoiceTotal, decimal PaidBefore, decimal BalanceAfter, bool InvoiceVoided,
+    HospitalIdentity Issuer);
 
 public sealed record RecordPaymentRequest(
     Guid InvoiceId,
@@ -59,6 +60,7 @@ public sealed record RecordPaymentRequest(
     string? ReferenceNumber = null,
     string? Notes = null);
 
+/// <param name="Issuer">The hospital as it was when the invoice was issued. Null on a draft and in lists.</param>
 public sealed record InvoiceResponse(
     Guid Id,
     string InvoiceNumber,
@@ -79,7 +81,8 @@ public sealed record InvoiceResponse(
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc,
     IReadOnlyList<InvoiceLineItemResponse> LineItems,
-    IReadOnlyList<PaymentResponse> Payments);
+    IReadOnlyList<PaymentResponse> Payments,
+    HospitalIdentity? Issuer = null);
 
 public sealed record CreateInvoiceRequest(
     Guid PatientId,

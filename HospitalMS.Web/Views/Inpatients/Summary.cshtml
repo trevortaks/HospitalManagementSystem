@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "Discharge Summary";
     ViewData["ActivePage"] = "Inpatients";
-    string Day(DateTime utc) => Clock.ToLocal(utc).ToString("d MMMM yyyy");
+    string Day(DateTime utc) => Clock.ToLocal(utc).ToString(Clock.LongDateFormat);
     var parts = new (string Title, string? Text)[]
     {
         ("Reason for the admission", Model.Reason), ("Diagnosis", Model.FinalDiagnosis), ("Course of the stay and treatment", Model.HospitalCourse),
@@ -41,5 +41,6 @@
     {
         <section class="mt-4"><h2 class="h6 fw-bold">@p.Title</h2><div class="note-text">@p.Text</div></section>
     }
-    <p class="mt-4 mb-0">Approved by @Model.ApprovedByName, @Clock.ToLocal(Model.ApprovedAtUtc!.Value).ToString("d MMMM yyyy, HH:mm")</p>
+    <p class="mt-4 mb-0">Approved by @Model.ApprovedByName, @Clock.ToLocal(Model.ApprovedAtUtc!.Value).ToString($"{Clock.LongDateFormat}, {Clock.TimeFormat}")</p>
+    <partial name="_DocumentFoot" model="Hospital" />
 </article>

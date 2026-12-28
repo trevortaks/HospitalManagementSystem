@@ -109,7 +109,7 @@
                             </td>
                             <td>@(rx.DurationDays.HasValue ? $"{rx.DurationDays} days" : "—")</td>
                             <td>@rx.PrescribedByName</td>
-                            <td>@Clock.ToLocal(rx.PrescribedAtUtc).ToString("MMM d, yyyy")</td>
+                            <td>@Clock.ToLocal(rx.PrescribedAtUtc).ToString(Clock.DateFormat)</td>
                             <td><span class="appt-status-badge @StatusClass(rx.Status)">@rx.Status</span></td>
                             <td class="col-actions">
                                 <div class="dropdown">

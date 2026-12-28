@@ -6,8 +6,23 @@ namespace HospitalMS.Common.Time;
 /// The hospital's own time. Times are stored in UTC; everything a person reads or types on a page is in
 /// this zone. An Admin chooses it on the Settings page; until then the <c>Hospital:TimeZone</c> setting counts, or else UTC.
 /// </summary>
-public sealed class HospitalClock(TimeZoneInfo? zone = null, TimeProvider? time = null)
+/// <param name="dateFormat">How pages write a date; one of <see cref="DateFormats"/>.</param>
+/// <param name="timeFormat">How pages write a time of day; one of <see cref="TimeFormats"/>.</param>
+public sealed class HospitalClock(
+    TimeZoneInfo? zone = null, TimeProvider? time = null, string? dateFormat = null, string? timeFormat = null)
 {
+    /// <summary>The first is the default. Slashes are quoted, or the server's language would replace them.</summary>
+    public static readonly IReadOnlyList<string> DateFormats = ["d MMM yyyy", "dd'/'MM'/'yyyy", "MM'/'dd'/'yyyy", "yyyy-MM-dd"];
+    public static readonly IReadOnlyList<string> TimeFormats = ["HH:mm", "h:mm tt"];
+
+    /// <summary>For people to read. Values of form fields and addresses have their own fixed format.</summary>
+    public string DateFormat { get; } = dateFormat ?? DateFormats[0];
+    public string TimeFormat { get; } = timeFormat ?? TimeFormats[0];
+    public string DateTimeFormat => $"{DateFormat}, {TimeFormat}";
+
+    /// <summary>For documents: the month in full, unless the hospital chose numbers.</summary>
+    public string LongDateFormat => DateFormat == DateFormats[0] ? "d MMMM yyyy" : DateFormat;
+
     public const string Setting = "Hospital:TimeZone";
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;

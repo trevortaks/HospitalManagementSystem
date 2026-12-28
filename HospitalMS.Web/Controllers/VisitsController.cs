@@ -41,7 +41,7 @@ public sealed class VisitsController(IHttpClientFactory f, HospitalClock clock) 
         }
 
         var visit = (await response.Content.ReadFromJsonAsync<AppointmentResponse>(cancellationToken))!;
-        TempData["SuccessMessage"] = $"{visit.PatientName} is checked in for {visit.DoctorName} at {clock.ToLocal(visit.ScheduledAtUtc):HH:mm}. Queue number {visit.QueueNumber}.";
+        TempData["SuccessMessage"] = $"{visit.PatientName} is checked in for {visit.DoctorName} at {clock.ToLocal(visit.ScheduledAtUtc).ToString(clock.TimeFormat)}. Queue number {visit.QueueNumber}.";
         return RedirectToAction(nameof(Reception));
     }
 

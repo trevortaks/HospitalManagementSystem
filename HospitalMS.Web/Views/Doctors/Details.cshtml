@@ -115,7 +115,7 @@
                         }
                         <div class="d-flex justify-content-between">
                             <span class="text-muted small">Joined</span>
-                            <span class="small fw-semibold">@Clock.ToLocal(s.CreatedAtUtc).ToString("dd MMM yyyy")</span>
+                            <span class="small fw-semibold">@Clock.ToLocal(s.CreatedAtUtc).ToString(Clock.DateFormat)</span>
                         </div>
                     </div>
                 </div>
@@ -182,7 +182,7 @@
                         </div>
                         <div class="d-flex justify-content-between">
                             <span class="text-muted small">Hired</span>
-                            <span class="small fw-semibold">@emp.HiredAtUtc.ToString("dd MMM yyyy")</span>
+                            <span class="small fw-semibold">@emp.HiredAtUtc.ToString(Clock.DateFormat)</span>
                         </div>
                     </div>
                 </div>
@@ -277,7 +277,7 @@
                                         @foreach (var a in Model.Appointments.OrderByDescending(x => x.ScheduledAtUtc))
                                         {
                                             <tr>
-                                                <td>@Clock.ToLocal(a.ScheduledAtUtc).ToString("dd MMM yyyy HH:mm")</td>
+                                                <td>@Clock.ToLocal(a.ScheduledAtUtc).ToString(Clock.DateTimeFormat)</td>
                                                 <td>
                                                     <div class="fw-semibold">@a.PatientName</div>
                                                     <div class="text-muted">@a.PatientMrn</div>
@@ -316,7 +316,7 @@
                                         @foreach (var e in Model.Encounters.OrderByDescending(x => x.StartedAtUtc))
                                         {
                                             <tr>
-                                                <td>@Clock.ToLocal(e.StartedAtUtc).ToString("dd MMM yyyy")</td>
+                                                <td>@Clock.ToLocal(e.StartedAtUtc).ToString(Clock.DateFormat)</td>
                                                 <td>
                                                     <div class="fw-semibold">@e.PatientName</div>
                                                     <div class="text-muted">@e.PatientMrn</div>
@@ -365,10 +365,10 @@
                                             {
                                                 <tr>
                                                     <td>@lr.LeaveType</td>
-                                                    <td>@lr.StartDate.ToString("dd MMM yyyy")</td>
-                                                    <td>@lr.EndDate.ToString("dd MMM yyyy")</td>
+                                                    <td>@lr.StartDate.ToString(Clock.DateFormat)</td>
+                                                    <td>@lr.EndDate.ToString(Clock.DateFormat)</td>
                                                     <td>@lr.DurationDays</td>
-                                                    <td class="text-muted">@Clock.ToLocal(lr.RequestedAtUtc).ToString("dd MMM yyyy")</td>
+                                                    <td class="text-muted">@Clock.ToLocal(lr.RequestedAtUtc).ToString(Clock.DateFormat)</td>
                                                     <td><span class="badge @LeaveStatusColor(lr.Status)">@lr.Status</span></td>
                                                 </tr>
                                             }

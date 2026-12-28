@@ -29,7 +29,7 @@ else
             <div class="card stat-tile h-100 border-0 shadow-sm">
                 <div class="card-body">
                     <div class="stat-label mb-1">Total Patients</div>
-                    <div class="stat-value">@Model.TotalPatients.ToString("N0")</div>
+                    <div class="stat-value">@Hospital.Money(Model.TotalPatients)</div>
                     <div class="text-success small">+@Model.NewPatientsThisMonth new this month</div>
                 </div>
             </div>
@@ -60,7 +60,7 @@ else
             <div class="card stat-tile h-100 border-0 shadow-sm">
                 <div class="card-body">
                     <div class="stat-label mb-1">Outstanding Balance</div>
-                    <div class="stat-value text-danger">$@Model.OutstandingInvoiceBalance.ToString("N2")</div>
+                    <div class="stat-value text-danger">@Hospital.Money(Model.OutstandingInvoiceBalance)</div>
                     <div class="text-muted small">unpaid invoices</div>
                 </div>
             </div>

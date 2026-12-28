@@ -30,7 +30,7 @@
 @if (appointment is not null)
 {
     <div class="alert alert-light border mb-4" style="border-radius:10px;font-size:.875rem">
-        <strong>@appointment.PatientName</strong> (@appointment.PatientMrn) &mdash; @appointment.DoctorName, @Clock.ToLocal(appointment.ScheduledAtUtc).ToString("ddd d MMM yyyy HH:mm") &mdash;
+        <strong>@appointment.PatientName</strong> (@appointment.PatientMrn) &mdash; @appointment.DoctorName, @Clock.ToLocal(appointment.ScheduledAtUtc).ToString($"ddd {Clock.DateTimeFormat}") &mdash;
         <partial name="_StatusBadge" model="appointment.Status" />
     </div>
 }

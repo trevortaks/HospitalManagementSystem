@@ -21,3 +21,9 @@
 .receipt--wide { max-width: 860px; }
 .signature-line { width: 260px; max-width: 100%; margin-top: 4rem; padding-top: .35rem; border-top: 1px solid var(--text-primary); font-size: .85rem; }
 .document-void { margin: 1.25rem 0 0; padding: .6rem .9rem; border: 2px solid var(--danger); color: var(--danger); font-weight: 700; }
+.print-brand { gap: 1.5rem; }
+.document-brand { display: flex; gap: 1rem; align-items: flex-start; min-width: 0; overflow-wrap: anywhere; }
+.document-logo { max-width: 140px; max-height: 90px; object-fit: contain; flex: none; }
+.document-title { margin-top: .25rem; font-size: .9rem; font-weight: 600; }
+.document-foot { margin-top: 2rem; padding-top: .75rem; border-top: 1px solid var(--border-color); font-size: .8rem; color: var(--text-muted); }
+@media print { .print-header.document-foot-print { border-bottom: 0; clear: both; } }

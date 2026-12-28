@@ -1,4 +1,5 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Time;
 using HospitalMS.Web.Filters;
 using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +9,7 @@ namespace HospitalMS.Web.Controllers;
 /// <summary>Choices for the search boxes and dependent lists in forms (see wwwroot/js/search-pick.js).</summary>
 [Route("pick-lists")]
 [RequireSession]
-public sealed class PickListsController(IHttpClientFactory f) : AppController(f)
+public sealed class PickListsController(IHttpClientFactory f, HospitalClock clock) : AppController(f)
 {
     [HttpGet("patients")]
     public async Task<IActionResult> Patients(string? q, CancellationToken cancellationToken)
@@ -19,7 +20,7 @@ public sealed class PickListsController(IHttpClientFactory f) : AppController(f)
         {
             id = p.Id,
             label = PatientPicker.LabelFor(p),
-            detail = $"Born {p.DateOfBirth:d MMM yyyy}"
+            detail = $"Born {p.DateOfBirth.ToString(clock.DateFormat)}"
         }));
     }
 
@@ -31,7 +32,7 @@ public sealed class PickListsController(IHttpClientFactory f) : AppController(f)
         return Json(encounters.Select(e => new
         {
             id = e.Id,
-            label = $"{e.StartedAtUtc:d MMM yyyy HH:mm} · {e.EncounterType} · {e.DoctorName}{(e.IsClosed ? " (closed)" : "")}"
+            label = $"{e.StartedAtUtc.ToString(clock.DateTimeFormat)} · {e.EncounterType} · {e.DoctorName}{(e.IsClosed ? " (closed)" : "")}"
         }));
     }
 
@@ -43,7 +44,7 @@ public sealed class PickListsController(IHttpClientFactory f) : AppController(f)
         return Json(appointments.OrderByDescending(a => a.ScheduledAtUtc).Select(a => new
         {
             id = a.Id,
-            label = $"{a.ScheduledAtUtc:d MMM yyyy HH:mm} · {a.Type} · {a.DoctorName} ({a.Status})"
+            label = $"{a.ScheduledAtUtc.ToString(clock.DateTimeFormat)} · {a.Type} · {a.DoctorName} ({a.Status})"
         }));
     }
 }
