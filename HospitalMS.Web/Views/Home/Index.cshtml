@@ -99,9 +99,12 @@
             <div>
                 <div class="section-label">Get started</div>
                 <h2>Ready to sign in?</h2>
-                <p>Use your hospital account. If you need one, ask your administrator.</p>
+                <p>Patients can create their own account. Staff accounts come from the administrator.</p>
             </div>
-            <a class="btn-gold" asp-controller="Auth" asp-action="Login">Log in</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn-ghost" asp-controller="Auth" asp-action="SignUp">Create a patient account</a>
+                <a class="btn-gold" asp-controller="Auth" asp-action="Login">Log in</a>
+            </div>
         </div>
     </div>
 </section>

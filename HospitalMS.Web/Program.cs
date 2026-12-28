@@ -23,14 +23,20 @@ builder.Services.AddControllersWithViews(options =>
     options.Filters.Add<ExpiredFormFilter>();
 });
 builder.Services.AddHospitalDataAccess(builder.Configuration);
-builder.Services.AddHospitalSecurity(builder.Configuration);
+builder.Services.AddHospitalSecurity(builder.Configuration, builder.Environment);
 builder.Services.AddHospitalBusinessServices();
 builder.Services.AddSession(options =>
 {
     options.IdleTimeout = TimeSpan.FromMinutes(60);
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
 });
+// Not Always: antiforgery then throws on plain http, which health checks and local containers use.
+builder.Services.AddAntiforgery(options => options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest);
 void UseApiAddress(HttpClient client) =>
     client.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"] ?? "http://localhost:5002");
 builder.Services.AddHttpClient("HospitalAPI", UseApiAddress);
@@ -39,6 +45,9 @@ builder.Services.AddHttpClient(CalendarFeedController.FeedClient, UseApiAddress)
 
 builder.Services.AddSingleton(_ => new SignInRateLimiter(
     builder.Configuration.GetValue(SignInRateLimiter.PerAddressSetting, SignInRateLimiter.DefaultPerAddress)));
+// Counted apart from sign-ins, and much lower: one address rarely needs several new accounts.
+builder.Services.AddKeyedSingleton(SignInRateLimiter.SignUpKey, (_, _) => new SignInRateLimiter(
+    builder.Configuration.GetValue(SignInRateLimiter.SignUpsPerAddressSetting, SignInRateLimiter.DefaultSignUpsPerAddress)));
 
 var app = builder.Build();
 

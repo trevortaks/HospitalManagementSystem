@@ -9,7 +9,8 @@ namespace HospitalMS.Web.Controllers;
 [Route("auth")]
 public sealed class AuthController(
     IHttpClientFactory httpClientFactory,
-    SignInRateLimiter signInLimiter) : AppController(httpClientFactory)
+    SignInRateLimiter signInLimiter,
+    [FromKeyedServices(SignInRateLimiter.SignUpKey)] SignInRateLimiter signUpLimiter) : AppController(httpClientFactory)
 {
     private const string TokenSessionKey = "jwt_token";
 
@@ -38,13 +39,49 @@ public sealed class AuthController(
             return View(request);
         }
 
+        await StartSessionAsync(response, cancellationToken);
+        return RedirectToAction("Index", "Dashboard");
+    }
+
+    [HttpGet("sign-up")]
+    public IActionResult SignUp() => View(new PatientSignUpRequest(string.Empty, string.Empty, string.Empty));
+
+    [HttpPost("sign-up")]
+    public async Task<IActionResult> SignUp(PatientSignUpRequest request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid) return View(request);
+
+        var response = signUpLimiter.TryAcquireForAddress(HttpContext.Connection.RemoteIpAddress)
+            ? await Api().PostAsJsonAsync("/api/auth/sign-up", request, cancellationToken)
+            : new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+        {
+            Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            ModelState.AddModelError(string.Empty, "Too many new accounts. Try again in a minute.");
+            return View(request);
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            ModelState.AddModelError(string.Empty,
+                await ApiErrorAsync(response, "The account could not be created. Please try again.", cancellationToken));
+            return View(request);
+        }
+
+        await StartSessionAsync(response, cancellationToken);
+        TempData["SuccessMessage"] = "Welcome! Your account is ready.";
+        return RedirectToAction("Index", "Portal");
+    }
+
+    private async Task StartSessionAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
         var auth = await response.Content.ReadFromJsonAsync<AuthResponse>(cancellationToken: cancellationToken);
+        HttpContext.Session.Clear(); // nothing of a previous user may remain
         HttpContext.Session.SetString(TokenSessionKey, auth!.Token);
         HttpContext.Session.SetString("username", auth.Username);
         HttpContext.Session.SetString("role", auth.Role);
         HttpContext.Session.SetString("userId", auth.UserId.ToString());
-
-        return RedirectToAction("Index", "Dashboard");
     }
 
     // Used twice: by an Admin to add accounts, and once by the first visitor to create
@@ -62,10 +99,13 @@ public sealed class AuthController(
     }
 
     [HttpPost("register")]
-    public async Task<IActionResult> Register(RegisterRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Register(RegisterRequest request, string? setupToken, CancellationToken cancellationToken)
     {
         var isAdmin = IsAdmin;
-        var response = await Api().PostAsJsonAsync(isAdmin ? "/api/users" : "/api/auth/register", request, cancellationToken);
+        var response = isAdmin
+            ? await Api().PostAsJsonAsync("/api/users", request, cancellationToken)
+            : await Api().PostAsJsonAsync("/api/auth/register",
+                new SetupAdminRequest(request.Username, request.Email, request.Password, setupToken), cancellationToken);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -87,7 +127,7 @@ public sealed class AuthController(
     [HttpPost("logout")]
     public IActionResult Logout()
     {
-        HttpContext.Session.Remove(TokenSessionKey);
+        HttpContext.Session.Clear();
         return RedirectToAction("Login");
     }
 

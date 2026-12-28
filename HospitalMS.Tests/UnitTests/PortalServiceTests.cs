@@ -1,5 +1,6 @@
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
+using HospitalMS.Data.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace HospitalMS.Tests.UnitTests;
@@ -162,7 +163,7 @@ public sealed class PortalServiceTests : IntegrationTestBase
         using var ctx = CreateContext();
         var svc = new PortalService(ctx);
 
-        await svc.LogSessionAsync(new LogPortalSessionRequest(_userId, _patientId, "10.0.0.1", "Mozilla/5.0"));
+        await svc.LogSessionAsync(_userId, new LogPortalSessionRequest("10.0.0.1", "Mozilla/5.0"));
 
         var session = await ctx.PatientPortalSessions
             .FirstOrDefaultAsync(s => s.UserId == _userId && s.PatientId == _patientId);
@@ -200,5 +201,138 @@ public sealed class PortalServiceTests : IntegrationTestBase
         await Assert.ThrowsAsync<ArgumentException>(() => svc.BookAppointmentAsync(_userId, new(_doctorId, DateTime.UtcNow.AddDays(-1))));
         await Assert.ThrowsAsync<ArgumentException>(() => svc.BookAppointmentAsync(_userId, new(_doctorId, tomorrow, 0)));
         await Assert.ThrowsAsync<ArgumentException>(() => svc.BookAppointmentAsync(_userId, new(_userId, tomorrow)));
+    }
+
+    [Fact]
+    public async Task ListsAreNull_WhenAccountHasNoPatientRecord()
+    {
+        Assert.Null(await _service.GetAppointmentsAsync(_doctorId));
+        Assert.Null(await _service.GetEncountersAsync(_doctorId));
+        Assert.Null(await _service.GetPrescriptionsAsync(_doctorId));
+    }
+
+    [Fact]
+    public async Task LogSessionAsync_DoesNothing_WhenAccountHasNoPatientRecord()
+    {
+        await _service.LogSessionAsync(_doctorId, new LogPortalSessionRequest("10.0.0.1", "Mozilla/5.0"));
+        Assert.Empty(CreateContext().PatientPortalSessions);
+    }
+
+    [Fact]
+    public async Task GetDoctorsAsync_ListsActiveDoctorsOnly()
+    {
+        var named = TestFixtures.CreateUser(role: "Doctor");
+        (named.FirstName, named.LastName, named.Specialization) = ("Ada", "Banda", "Cardiology");
+        var gone = TestFixtures.CreateUser(role: "Doctor");
+        gone.IsActive = false;
+        Context.Users.AddRange(named, gone, TestFixtures.CreateUser(role: "Nurse"));
+        await Context.SaveChangesAsync();
+
+        var doctors = await _service.GetDoctorsAsync();
+        Assert.Equal(new[] { _doctorId, named.Id }.Order(), doctors.Select(d => d.Id).Order());
+        Assert.Contains(new PortalDoctorResponse(named.Id, "Ada Banda", "Cardiology"), doctors);
+    }
+
+    private static DateTime Tomorrow => DateTime.UtcNow.Date.AddDays(1).AddHours(10);
+
+    private async Task<Appointment> AddAppointmentAsync(
+        DateTime at, Guid? patientId = null, Guid? doctorId = null, string status = AppointmentStatus.Scheduled)
+    {
+        var appointment = TestFixtures.CreateAppointment(patientId: patientId ?? _patientId, doctorUserId: doctorId ?? _doctorId, status: status);
+        appointment.ScheduledAtUtc = at;
+        Context.Appointments.Add(appointment);
+        await Context.SaveChangesAsync();
+        return appointment;
+    }
+
+    [Theory]
+    [InlineData(-29, false)] // ends inside the existing one
+    [InlineData(0, false)]
+    [InlineData(29, false)]
+    [InlineData(-30, true)] // ends as it starts
+    [InlineData(30, true)]
+    public async Task BookAppointmentAsync_RefusesATimeWhenTheDoctorIsBusy(int minutesAfter, bool free)
+    {
+        await AddAppointmentAsync(Tomorrow, patientId: Guid.NewGuid());
+        var booking = () => _service.BookAppointmentAsync(_userId, new(_doctorId, Tomorrow.AddMinutes(minutesAfter)));
+
+        if (free) Assert.NotNull(await booking());
+        else await Assert.ThrowsAsync<InvalidOperationException>(booking);
+    }
+
+    [Fact]
+    public async Task BookAppointmentAsync_RefusesATimeWhenThePatientIsBusy_ButNotOneThatWasCancelled()
+    {
+        var otherDoctor = TestFixtures.CreateUser(role: "Doctor");
+        Context.Users.Add(otherDoctor);
+        var existing = await AddAppointmentAsync(Tomorrow, doctorId: otherDoctor.Id);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.BookAppointmentAsync(_userId, new(_doctorId, Tomorrow)));
+
+        Context.ChangeTracker.Clear();
+        await _service.CancelAppointmentAsync(_userId, existing.Id, null);
+        Assert.NotNull(await _service.BookAppointmentAsync(_userId, new(_doctorId, Tomorrow)));
+    }
+
+    [Fact]
+    public async Task BookAppointmentAsync_RefusesTooFarAheadUnknownTypesAndLongReasons()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.BookAppointmentAsync(_userId, new(_doctorId, DateTime.UtcNow.AddDays(181))));
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.BookAppointmentAsync(_userId, new(_doctorId, Tomorrow, Type: "Free")));
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.BookAppointmentAsync(_userId, new(_doctorId, Tomorrow, Reason: new string('x', 501))));
+    }
+
+    [Fact]
+    public async Task CancelAppointmentAsync_CancelsAndKeepsTheReason()
+    {
+        var appointment = await AddAppointmentAsync(Tomorrow, status: AppointmentStatus.Confirmed);
+        await _service.CancelAppointmentAsync(_userId, appointment.Id, " Feeling better ");
+
+        var saved = await CreateContext().Appointments.SingleAsync(a => a.Id == appointment.Id);
+        Assert.Equal(AppointmentStatus.Cancelled, saved.Status);
+        Assert.Equal("Cancelled by the patient: Feeling better", saved.CancelledReason);
+    }
+
+    [Fact]
+    public async Task RescheduleAppointmentAsync_MovesIt_AndItNeedsConfirmingAgain()
+    {
+        var appointment = await AddAppointmentAsync(Tomorrow, status: AppointmentStatus.Confirmed);
+        await _service.RescheduleAppointmentAsync(_userId, appointment.Id, Tomorrow.AddMinutes(10)); // overlaps only itself
+
+        var saved = await CreateContext().Appointments.SingleAsync(a => a.Id == appointment.Id);
+        Assert.Equal((Tomorrow.AddMinutes(10), AppointmentStatus.Scheduled), (saved.ScheduledAtUtc, saved.Status));
+    }
+
+    [Fact]
+    public async Task RescheduleAppointmentAsync_RefusesPastAndTakenTimes()
+    {
+        var appointment = await AddAppointmentAsync(Tomorrow);
+        await AddAppointmentAsync(Tomorrow.AddHours(3), patientId: Guid.NewGuid());
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.RescheduleAppointmentAsync(_userId, appointment.Id, DateTime.UtcNow.AddDays(-1)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.RescheduleAppointmentAsync(_userId, appointment.Id, Tomorrow.AddHours(3)));
+        Assert.Equal(Tomorrow, (await CreateContext().Appointments.SingleAsync(a => a.Id == appointment.Id)).ScheduledAtUtc);
+    }
+
+    [Fact]
+    public async Task AnotherPatientsAppointment_LooksLikeItDoesNotExist()
+    {
+        var theirs = await AddAppointmentAsync(Tomorrow, patientId: Guid.NewGuid());
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => _service.CancelAppointmentAsync(_userId, theirs.Id, null));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => _service.RescheduleAppointmentAsync(_userId, theirs.Id, Tomorrow.AddDays(1)));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => _service.CancelAppointmentAsync(_doctorId, theirs.Id, null));
+    }
+
+    [Theory]
+    [InlineData(AppointmentStatus.Scheduled, 1)] // less than two hours away
+    [InlineData(AppointmentStatus.Completed, 24)]
+    [InlineData(AppointmentStatus.Cancelled, 24)]
+    [InlineData(AppointmentStatus.InProgress, 24)]
+    public async Task AppointmentThatCanNoLongerChange_IsMarkedAndRefused(string status, int hoursAway)
+    {
+        var appointment = await AddAppointmentAsync(DateTime.UtcNow.AddHours(hoursAway), status: status);
+
+        Assert.False(Assert.Single((await _service.GetAppointmentsAsync(_userId))!).CanChange);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CancelAppointmentAsync(_userId, appointment.Id, null));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.RescheduleAppointmentAsync(_userId, appointment.Id, Tomorrow.AddDays(1)));
     }
 }

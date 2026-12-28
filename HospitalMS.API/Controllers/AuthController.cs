@@ -1,6 +1,9 @@
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
+using HospitalMS.Common.Auth;
+using HospitalMS.Common.Constants;
 using HospitalMS.Common.RateLimiting;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -8,7 +11,9 @@ namespace HospitalMS.API.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public sealed class AuthController(IUserService userService, SignInRateLimiter signInLimiter) : ControllerBase
+[AllowAnonymous]
+public sealed class AuthController(
+    IUserService userService, SignInRateLimiter signInLimiter, AdminSetupGate setupGate) : ControllerBase
 {
     [HttpGet("setup-required")]
     [DisableRateLimiting]
@@ -22,12 +27,17 @@ public sealed class AuthController(IUserService userService, SignInRateLimiter s
     [HttpPost("register")]
     [EnableRateLimiting("register")]
     public async Task<IActionResult> Register(
-        [FromBody] RegisterRequest request,
+        [FromBody] SetupAdminRequest request,
         CancellationToken cancellationToken)
     {
+        // "message" rather than "error" and not 403, so that the setup page shows this text.
+        if (!setupGate.Allows(request.SetupToken))
+            return BadRequest(new { message = $"The setup password is wrong, or {AdminSetupGate.SettingName} is not configured on the server." });
+
         try
         {
-            var result = await userService.RegisterFirstAdminAsync(request, cancellationToken);
+            var result = await userService.RegisterFirstAdminAsync(
+                new RegisterRequest(request.Username, request.Email, request.Password, UserRoles.Admin), cancellationToken);
             return Ok(result);
         }
         catch (UnauthorizedAccessException ex)
@@ -42,6 +52,19 @@ public sealed class AuthController(IUserService userService, SignInRateLimiter s
         {
             return BadRequest(new { error = ex.Message });
         }
+    }
+
+    /// <summary>
+    /// Public sign-up for patients. The account sees nothing until staff link it to a patient record,
+    /// see <see cref="PatientLinkRequestsController"/>.
+    /// </summary>
+    [HttpPost("sign-up")]
+    [EnableRateLimiting("sign-up")]
+    public async Task<IActionResult> SignUp([FromBody] PatientSignUpRequest request, CancellationToken cancellationToken)
+    {
+        try { return Ok(await userService.SignUpPatientAsync(request, cancellationToken)); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
     }
 
     [HttpPost("login")]

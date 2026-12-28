@@ -4,7 +4,7 @@ ARG APP_DLL=HospitalMS.Web.dll
 
 WORKDIR /src
 
-COPY HospitalManagementSystem.sln ./
+COPY HospitalManagementSystem.sln Directory.Packages.props ./
 COPY HospitalMS.API/HospitalMS.API.csproj HospitalMS.API/
 COPY HospitalMS.AppHost/HospitalMS.AppHost.csproj HospitalMS.AppHost/
 COPY HospitalMS.Business/HospitalMS.Business.csproj HospitalMS.Business/

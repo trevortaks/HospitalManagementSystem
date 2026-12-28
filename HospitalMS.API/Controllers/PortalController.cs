@@ -1,35 +1,55 @@
+using HospitalMS.API.Infrastructure;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 
 namespace HospitalMS.API.Controllers;
 
 [ApiController]
 [Route("api/portal")]
 [RoleBasedAuth(UserRoles.Patient, UserRoles.Admin)]
-public sealed class PortalController(IPortalService portalService) : ControllerBase
+public sealed class PortalController(IPortalService portalService, IPatientLinkService linkService) : ControllerBase
 {
+    private const string NotLinked = "No patient record linked to this account.";
+
+    /// <summary>The account's latest request to be linked to a patient record; 204 when it never asked.</summary>
+    [HttpGet("link-request")]
+    [RoleBasedAuth(UserRoles.Patient)]
+    public async Task<IActionResult> GetLinkRequest(CancellationToken cancellationToken) =>
+        Ok(await linkService.GetMineAsync(User.GetUserId(), cancellationToken));
+
+    [HttpPost("link-request")]
+    [RoleBasedAuth(UserRoles.Patient)]
+    public async Task<IActionResult> SubmitLinkRequest([FromBody] SubmitPatientLinkRequest request, CancellationToken cancellationToken)
+    {
+        try { return Ok(await linkService.SubmitAsync(User.GetUserId(), request, cancellationToken)); }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+    }
+
+    [HttpDelete("link-request")]
+    [RoleBasedAuth(UserRoles.Patient)]
+    public async Task<IActionResult> WithdrawLinkRequest(CancellationToken cancellationToken) =>
+        await linkService.WithdrawAsync(User.GetUserId(), cancellationToken) ? NoContent() : NotFound();
+
+    [HttpGet("doctors")]
+    public async Task<IActionResult> GetDoctors(CancellationToken cancellationToken) =>
+        Ok(await portalService.GetDoctorsAsync(cancellationToken));
+
     [HttpGet("dashboard")]
     public async Task<IActionResult> GetDashboard(CancellationToken cancellationToken)
     {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-
-        var dashboard = await portalService.GetDashboardAsync(userId.Value, cancellationToken);
-        return dashboard is null ? NotFound(new { message = "No patient record linked to this account." }) : Ok(dashboard);
+        var dashboard = await portalService.GetDashboardAsync(User.GetUserId(), cancellationToken);
+        return dashboard is null ? NotFound(new { message = NotLinked }) : Ok(dashboard);
     }
 
     [HttpGet("profile")]
     public async Task<IActionResult> GetProfile(CancellationToken cancellationToken)
     {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-
-        var profile = await portalService.GetProfileAsync(userId.Value, cancellationToken);
-        return profile is null ? NotFound(new { message = "No patient record linked to this account." }) : Ok(profile);
+        var profile = await portalService.GetProfileAsync(User.GetUserId(), cancellationToken);
+        return profile is null ? NotFound(new { message = NotLinked }) : Ok(profile);
     }
 
     [HttpPatch("profile")]
@@ -37,21 +57,15 @@ public sealed class PortalController(IPortalService portalService) : ControllerB
         [FromBody] UpdatePortalProfileRequest request,
         CancellationToken cancellationToken)
     {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-
-        var profile = await portalService.UpdateProfileAsync(userId.Value, request, cancellationToken);
-        return profile is null ? NotFound(new { message = "No patient record linked to this account." }) : Ok(profile);
+        var profile = await portalService.UpdateProfileAsync(User.GetUserId(), request, cancellationToken);
+        return profile is null ? NotFound(new { message = NotLinked }) : Ok(profile);
     }
 
     [HttpGet("appointments")]
     public async Task<IActionResult> GetAppointments(CancellationToken cancellationToken)
     {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-
-        var appointments = await portalService.GetAppointmentsAsync(userId.Value, cancellationToken);
-        return Ok(appointments);
+        var appointments = await portalService.GetAppointmentsAsync(User.GetUserId(), cancellationToken);
+        return appointments is null ? NotFound(new { message = NotLinked }) : Ok(appointments);
     }
 
     [HttpPost("appointments")]
@@ -59,35 +73,45 @@ public sealed class PortalController(IPortalService portalService) : ControllerB
         [FromBody] BookPortalAppointmentRequest request,
         CancellationToken cancellationToken)
     {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-
         try
         {
-            var id = await portalService.BookAppointmentAsync(userId.Value, request, cancellationToken);
-            return id is null ? NotFound(new { message = "No patient record linked to this account." }) : Ok(new { id });
+            var id = await portalService.BookAppointmentAsync(User.GetUserId(), request, cancellationToken);
+            return id is null ? NotFound(new { message = NotLinked }) : Ok(new { id });
         }
         catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+    }
+
+    [HttpPost("appointments/{id:guid}/cancel")]
+    public Task<IActionResult> CancelAppointment(
+        Guid id, [FromBody] CancelPortalAppointmentRequest request, CancellationToken cancellationToken) =>
+        ChangeAsync(() => portalService.CancelAppointmentAsync(User.GetUserId(), id, request.Reason, cancellationToken));
+
+    [HttpPost("appointments/{id:guid}/reschedule")]
+    public Task<IActionResult> RescheduleAppointment(
+        Guid id, [FromBody] ReschedulePortalAppointmentRequest request, CancellationToken cancellationToken) =>
+        ChangeAsync(() => portalService.RescheduleAppointmentAsync(User.GetUserId(), id, request.ScheduledAtUtc, cancellationToken));
+
+    private async Task<IActionResult> ChangeAsync(Func<Task> change)
+    {
+        try { await change(); return NoContent(); }
+        catch (KeyNotFoundException) { return NotFound(new { message = "Appointment not found." }); }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
     }
 
     [HttpGet("encounters")]
     public async Task<IActionResult> GetEncounters(CancellationToken cancellationToken)
     {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-
-        var encounters = await portalService.GetEncountersAsync(userId.Value, cancellationToken);
-        return Ok(encounters);
+        var encounters = await portalService.GetEncountersAsync(User.GetUserId(), cancellationToken);
+        return encounters is null ? NotFound(new { message = NotLinked }) : Ok(encounters);
     }
 
     [HttpGet("prescriptions")]
     public async Task<IActionResult> GetPrescriptions(CancellationToken cancellationToken)
     {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-
-        var prescriptions = await portalService.GetPrescriptionsAsync(userId.Value, cancellationToken);
-        return Ok(prescriptions);
+        var prescriptions = await portalService.GetPrescriptionsAsync(User.GetUserId(), cancellationToken);
+        return prescriptions is null ? NotFound(new { message = NotLinked }) : Ok(prescriptions);
     }
 
     [HttpPost("session")]
@@ -95,15 +119,7 @@ public sealed class PortalController(IPortalService portalService) : ControllerB
         [FromBody] LogPortalSessionRequest request,
         CancellationToken cancellationToken)
     {
-        var userId = GetUserId() ?? Guid.Empty;
-        // Always resolve userId from the JWT, not the caller
-        await portalService.LogSessionAsync(request with { UserId = userId }, cancellationToken);
+        await portalService.LogSessionAsync(User.GetUserId(), request, cancellationToken);
         return NoContent();
-    }
-
-    private Guid? GetUserId()
-    {
-        var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        return Guid.TryParse(claim, out var id) ? id : null;
     }
 }

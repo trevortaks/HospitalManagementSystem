@@ -1,0 +1,44 @@
+@model HospitalMS.Business.Models.PatientSignUpRequest
+@using HospitalMS.Business
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Create a patient account";
+}
+
+<section class="hero auth-hero">
+    <partial name="_HeroMark" />
+    <div class="site-wrap site-wrap--single">
+    <div class="auth-card">
+        <span class="icon-tile icon-tile--gold"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+        <h1 class="auth-heading mb-3">@ViewData["Title"]</h1>
+        <p class="auth-subtitle">For patients. Next, you tell us who you are, and the hospital confirms it before you can see records or book.</p>
+        <form asp-action="SignUp" method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <div class="mb-3">
+                <label asp-for="Username" class="form-label">Username</label>
+                <input asp-for="Username" class="form-control" maxlength="@AccountRules.MaxUsernameLength" autocomplete="username" />
+                <span asp-validation-for="Username" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Email" class="form-label">Email</label>
+                <input asp-for="Email" type="email" class="form-control" maxlength="@AccountRules.MaxEmailLength" autocomplete="email" />
+                <span asp-validation-for="Email" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Password" class="form-label">Password</label>
+                <input asp-for="Password" type="password" class="form-control" minlength="@AccountRules.MinPasswordLength" autocomplete="new-password" />
+                <div class="form-text">At least @AccountRules.MinPasswordLength characters.</div>
+                <span asp-validation-for="Password" class="text-danger small"></span>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Create account</button>
+        </form>
+        <div class="auth-note">
+            <a asp-action="Login">Already have an account? Log in</a>
+        </div>
+    </div>
+    </div>
+</section>
+
+@section Scripts {
+    @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
+}

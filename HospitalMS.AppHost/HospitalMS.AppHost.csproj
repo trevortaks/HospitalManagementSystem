@@ -1,13 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <Sdk Name="Aspire.AppHost.Sdk" Version="9.5.2" />
+  <Sdk Name="Aspire.AppHost.Sdk" Version="13.6.5" />
 
   <ItemGroup>
-    <ProjectReference Include="..\HospitalMS.Common\HospitalMS.Common.csproj" />
-    <ProjectReference Include="..\HospitalMS.ServiceDefaults\HospitalMS.ServiceDefaults.csproj" />
     <ProjectReference Include="..\HospitalMS.API\HospitalMS.API.csproj" />
-    <ProjectReference Include="..\HospitalMS.Data\HospitalMS.Data.csproj" />
-    <ProjectReference Include="..\HospitalMS.Business\HospitalMS.Business.csproj" />
     <ProjectReference Include="..\HospitalMS.Web\HospitalMS.Web.csproj" />
   </ItemGroup>
 
@@ -20,8 +16,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Aspire.Hosting.AppHost" Version="9.5.2" />
-    <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="9.5.2" />
+    <PackageReference Include="Aspire.Hosting.AppHost" />
+    <PackageReference Include="Aspire.Hosting.PostgreSQL" />
   </ItemGroup>
 
 </Project>

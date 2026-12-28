@@ -56,6 +56,7 @@ public sealed class SignInRateLimitTests : IDisposable
         _web = new WebApplicationFactory<WebAuthController>().WithWebHostBuilder(host =>
         {
             host.UseEnvironment("Production");
+            host.UseSetting("JwtSettings:Secret", "test-only-secret-of-at-least-32-characters");
             host.UseSetting("RateLimiting:SignInsPerMinutePerAddress", PerAddress.ToString());
             host.UseSetting("ForwardedHeaders:TrustedProxy", Proxy);
             host.ConfigureTestServices(services =>

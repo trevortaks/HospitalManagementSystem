@@ -1,3 +1,4 @@
+using HospitalMS.API.Infrastructure;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
@@ -43,7 +44,8 @@ public sealed class PrescriptionsController(IPrescriptionService prescriptionSer
     {
         try
         {
-            var prescription = await prescriptionService.DispenseAsync(id, request, cancellationToken);
+            var prescription = await prescriptionService.DispenseAsync(
+                id, request with { DispensedByUserId = User.GetUserId() }, cancellationToken);
             return Ok(prescription);
         }
         catch (KeyNotFoundException)

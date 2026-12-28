@@ -51,6 +51,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMedicationService, MedicationService>();
         services.AddScoped<IPrescriptionService, PrescriptionService>();
         services.AddScoped<IPortalService, PortalService>();
+        services.AddScoped<IPatientLinkService, PatientLinkService>();
         services.AddScoped<ILabService, LabService>();
         services.AddScoped<IImagingService, ImagingService>();
         services.AddScoped<IBillingService, BillingService>();

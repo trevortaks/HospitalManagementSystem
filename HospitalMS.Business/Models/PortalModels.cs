@@ -35,8 +35,15 @@ public sealed record PortalAppointmentResponse(
     string Status,
     string Type,
     string? Reason,
-    string? Notes,
-    string DoctorName);
+    string DoctorName,
+    bool CanChange = false);
+
+/// <summary>What patients may know about a doctor when choosing one.</summary>
+public sealed record PortalDoctorResponse(Guid Id, string Name, string? Specialization);
+
+public sealed record ReschedulePortalAppointmentRequest(DateTime ScheduledAtUtc);
+
+public sealed record CancelPortalAppointmentRequest(string? Reason = null);
 
 public sealed record BookPortalAppointmentRequest(
     Guid DoctorUserId,
@@ -80,7 +87,5 @@ public sealed record PortalDashboardResponse(
     int TotalEncounters);
 
 public sealed record LogPortalSessionRequest(
-    Guid UserId,
-    Guid PatientId,
     string? IpAddress,
     string? UserAgent);

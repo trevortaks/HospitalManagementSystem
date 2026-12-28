@@ -1,4 +1,4 @@
-@model HospitalMS.Business.Models.PortalDashboardResponse?
+@model HospitalMS.Business.Models.PortalDashboardResponse
 @using HospitalMS.Data.Persistence.Entities
 @{
     ViewData["Title"] = "My Health Portal";
@@ -25,27 +25,9 @@
     <div>
         <div class="section-label">My health</div>
         <h1>My Health Portal</h1>
-        @if (Model is not null)
-        {
-            <div>Welcome, <strong>@Model.Profile.FirstName @Model.Profile.LastName</strong></div>
-        }
+        <div>Welcome, <strong>@Model.Profile.FirstName @Model.Profile.LastName</strong></div>
     </div>
 </div>
-
-@if (ViewBag.NoLinkedPatient == true || Model is null)
-{
-    <div class="dash-card" style="text-align:center;padding:3rem 2rem">
-        <div class="patients-empty-icon" style="margin:0 auto 1rem">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                <circle cx="12" cy="7" r="4"/>
-            </svg>
-        </div>
-        <h3 class="patients-empty-title">No patient record linked</h3>
-        <p class="patients-empty-text">Your account is not yet linked to a patient record. Contact your care team to set this up.</p>
-    </div>
-    return;
-}
 
 <!-- Stats row -->
 <div class="row g-3 mb-4">
@@ -113,8 +95,8 @@
                             {
                                 <tr>
                                     <td>
-                                        <div class="pt-fullname">@a.ScheduledAtUtc.ToString("MMM d, yyyy")</div>
-                                        <div class="pt-mrn-sub">@a.ScheduledAtUtc.ToString("HH:mm") — @a.DoctorName</div>
+                                        <div class="pt-fullname"><partial name="_LocalTime" model="a.ScheduledAtUtc" /></div>
+                                        <div class="pt-mrn-sub">@a.DoctorName</div>
                                     </td>
                                     <td><span class="pt-mrn-badge">@a.Type</span></td>
                                     <td><span class="appt-status-badge @StatusClass(a.Status)">@a.Status</span></td>

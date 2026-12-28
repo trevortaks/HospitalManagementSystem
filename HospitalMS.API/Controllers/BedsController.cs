@@ -1,3 +1,4 @@
+using HospitalMS.API.Infrastructure;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
@@ -61,7 +62,8 @@ public sealed class BedsController(IBedManagementService bedService) : Controlle
     [RoleBasedAuth(UserRoles.Admin, UserRoles.Nurse, UserRoles.Doctor)]
     public async Task<IActionResult> Discharge([FromBody] DischargePatientRequest request, CancellationToken cancellationToken)
     {
-        try { return Ok(await bedService.DischargePatientAsync(request, cancellationToken)); }
+        try { return Ok(await bedService.DischargePatientAsync(
+            request with { DischargedByUserId = User.GetUserId() }, cancellationToken)); }
         catch (KeyNotFoundException e) { return NotFound(e.Message); }
         catch (InvalidOperationException e) { return Conflict(e.Message); }
     }

@@ -55,15 +55,10 @@ public static class SecurityHeadersExtensions
                 SecurityHeadersMiddleware.CorsPolicyName,
                 policy =>
                 {
+                    // Without configured origins no other site may call; the web app itself does not need CORS.
                     if (allowedOrigins.Length > 0)
                     {
                         policy.WithOrigins(allowedOrigins)
-                            .AllowAnyHeader()
-                            .AllowAnyMethod();
-                    }
-                    else
-                    {
-                        policy.AllowAnyOrigin()
                             .AllowAnyHeader()
                             .AllowAnyMethod();
                     }

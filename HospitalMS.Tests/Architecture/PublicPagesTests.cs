@@ -13,6 +13,7 @@ public sealed class PublicPagesTests
         "AuthController.Login",
         "AuthController.Logout",
         "AuthController.Register", // the API allows it without an account only until the first Admin exists
+        "AuthController.SignUp", // creates a Patient account that sees nothing until staff link it
         "CalendarFeedController.Feed", // the secret in the address is the key
         "HomeController.Error",
         "HomeController.Index",

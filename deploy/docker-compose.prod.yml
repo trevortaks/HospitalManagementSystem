@@ -41,6 +41,8 @@ services:
     environment:
       <<: *app-env
       ASPNETCORE_URLS: http://+:5002
+      # Needed to create the first Admin; empty (a start by hand) means that is refused.
+      Setup__AdminToken: ${SETUP_TOKEN:-}
       FileStorage__BasePath: /data/files
     volumes:
       - uploads:/data/files

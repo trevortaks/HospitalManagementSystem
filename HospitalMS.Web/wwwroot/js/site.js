@@ -38,6 +38,32 @@ document.querySelectorAll('[data-copy]').forEach(btn => btn.addEventListener('cl
     }
 }));
 
+// <time datetime="…Z" data-local> — shows a stored UTC time in the reader's own time zone.
+document.querySelectorAll('time[data-local]').forEach(el => {
+    el.textContent = new Date(el.dateTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+});
+
+// <div data-utc-input> — a datetime-local input in the reader's time and the hidden UTC value that is submitted.
+document.querySelectorAll('[data-utc-input]').forEach(el => {
+    const local = el.querySelector('input[type="datetime-local"]');
+    const utc = el.querySelector('input[type="hidden"]');
+    const toLocal = date => new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    local.min = toLocal(new Date());
+    if (utc.value) local.value = toLocal(new Date(utc.value));
+    local.addEventListener('input', () => { utc.value = local.value && new Date(local.value).toISOString(); });
+});
+
+// <form data-busy="Saving…"> — shows that text on the button while sending, and does not send twice.
+// Listens on the document, so that a form's own checks can stop the submit first.
+document.addEventListener('submit', e => {
+    if (e.defaultPrevented || !e.target.dataset.busy) return;
+    const button = e.target.querySelector('[type="submit"]');
+    button.disabled = true;
+    button.textContent = e.target.dataset.busy;
+});
+// A page brought back by the Back button would still have its button disabled.
+window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+
 // Sidebar (Shared/_Layout): slides over on mobile, collapses on desktop and remembers it.
 const dashBody = document.getElementById('dashBody');
 if (dashBody) {

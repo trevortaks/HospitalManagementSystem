@@ -27,6 +27,15 @@ public abstract class AppController(IHttpClientFactory httpClientFactory) : Cont
         return await response.Content.ReadFromJsonAsync<T>(cancellationToken);
     }
 
+    /// <summary>Reads the signed-in patient's own data: null when the account has no patient record yet.</summary>
+    protected static async Task<T?> GetLinkedAsync<T>(HttpClient client, string url, CancellationToken cancellationToken) where T : class
+    {
+        using var response = await client.GetAsync(url, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<T>(cancellationToken);
+    }
+
     /// <summary>Active staff for pick lists, optionally limited to some roles.</summary>
     protected static async Task<IReadOnlyList<StaffMember>> GetStaffAsync(HttpClient client, CancellationToken cancellationToken, params string[] roles)
     {

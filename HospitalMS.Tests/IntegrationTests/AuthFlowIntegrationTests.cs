@@ -70,9 +70,9 @@ public sealed class AuthFlowIntegrationTests : IntegrationTestBase
         var service = new UserService(userRepo, ctx, hasher, jwtProvider, JwtOptions);
 
         await service.RegisterAsync(
-            new RegisterRequest("duplicate.user", "d@test.com", "Pass1!", UserRoles.Admin));
+            new RegisterRequest("duplicate.user", "d@test.com", "Pass1!Pass1!", UserRoles.Admin));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.RegisterAsync(new RegisterRequest("duplicate.user", "d2@test.com", "Pass2!", UserRoles.Admin)));
+            service.RegisterAsync(new RegisterRequest("duplicate.user", "d2@test.com", "Pass2!Pass2!", UserRoles.Admin)));
     }
 }

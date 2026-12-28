@@ -1,0 +1,77 @@
+@model PortalLinkViewModel
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = "Connect your record";
+    ViewData["ActivePage"] = "Portal";
+    var request = Model.Request;
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-header-title">Connect your patient record</h1>
+        <div class="page-header-subtitle">To keep records private, the hospital confirms who you are before you can see yours or book.</div>
+    </div>
+</div>
+
+@if (request?.Status == PatientLinkStatus.Pending)
+{
+    <div class="dash-card">
+        <div class="pf-body">
+            <h2 class="dash-card-title mb-3">We are checking your details</h2>
+            <p>Sent <partial name="_LocalTime" model="request.RequestedAtUtc" /> for <strong>@request.FirstName @request.LastName</strong>, born @request.DateOfBirth.ToString("d MMMM yyyy").</p>
+            <p>Please visit the front desk with an identity document. Once they have checked it, your appointments and prescriptions appear here.</p>
+            <form asp-action="WithdrawLink" method="post">
+                <button type="submit" class="pf-back-btn" data-confirm="Withdraw this request?">Withdraw and correct my details</button>
+            </form>
+        </div>
+    </div>
+    return;
+}
+
+@if (request?.Status is PatientLinkStatus.Rejected or PatientLinkStatus.Revoked)
+{
+    <div class="alert alert-warning" role="status">
+        <strong>@(request.Status == PatientLinkStatus.Rejected ? "Your last request was declined." : "The hospital disconnected your record.")</strong>
+        <div>Reason: @request.ReviewNotes</div>
+        <div>You can send a new request below.</div>
+    </div>
+}
+
+<form asp-action="Link" method="post" data-busy="Sending…">
+    <div class="dash-card">
+        <div class="pf-body">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small mb-4" role="alert"></div>
+            <div class="pf-grid-2 mb-4">
+                <div class="pf-field">
+                    <label asp-for="Form.FirstName" class="pf-label">First Name <span class="pf-required">*</span></label>
+                    <input asp-for="Form.FirstName" class="pf-input" maxlength="100" required autocomplete="given-name" />
+                    <span asp-validation-for="Form.FirstName" class="pf-error"></span>
+                </div>
+                <div class="pf-field">
+                    <label asp-for="Form.LastName" class="pf-label">Last Name <span class="pf-required">*</span></label>
+                    <input asp-for="Form.LastName" class="pf-input" maxlength="100" required autocomplete="family-name" />
+                    <span asp-validation-for="Form.LastName" class="pf-error"></span>
+                </div>
+            </div>
+            <div class="pf-grid-2 mb-4">
+                <div class="pf-field">
+                    <label asp-for="Form.DateOfBirth" class="pf-label">Date of Birth <span class="pf-required">*</span></label>
+                    <input asp-for="Form.DateOfBirth" type="date" class="pf-input" required autocomplete="bday"
+                           value="@(Model.Form.DateOfBirth == default ? "" : Model.Form.DateOfBirth.ToString("yyyy-MM-dd"))" />
+                    <span asp-validation-for="Form.DateOfBirth" class="pf-error"></span>
+                </div>
+                <div class="pf-field">
+                    <label asp-for="Form.PhoneNumber" class="pf-label">Phone <span class="pf-required">*</span></label>
+                    <input asp-for="Form.PhoneNumber" type="tel" class="pf-input" maxlength="20" required autocomplete="tel" />
+                    <span asp-validation-for="Form.PhoneNumber" class="pf-error"></span>
+                </div>
+            </div>
+            <div class="pf-field mb-4">
+                <label asp-for="Form.MedicalRecordNumber" class="pf-label">Medical Record Number</label>
+                <input asp-for="Form.MedicalRecordNumber" class="pf-input" maxlength="32" autocomplete="off" />
+                <span class="pf-hint">It is on your hospital papers. Leave it empty if you are new or do not know it.</span>
+            </div>
+            <button type="submit" class="btn-primary-dash">Send request</button>
+        </div>
+    </div>
+</form>

@@ -17,6 +17,11 @@ public sealed class SignInRateLimiter(int attemptsPerMinute) : IDisposable
     public const string PerAddressSetting = "RateLimiting:SignInsPerMinutePerAddress";
     public const int DefaultPerAddress = 100;
 
+    /// <summary>Key of the separate limiter that counts new patient accounts per client address.</summary>
+    public const string SignUpKey = "sign-up";
+    public const string SignUpsPerAddressSetting = "RateLimiting:SignUpsPerMinutePerAddress";
+    public const int DefaultSignUpsPerAddress = 5;
+
     // Longer than any stored username; stops huge submitted names from being kept in memory.
     private const int MaxUsernameKeyLength = 128;
 
