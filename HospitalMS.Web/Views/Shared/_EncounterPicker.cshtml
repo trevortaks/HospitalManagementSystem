@@ -1,0 +1,42 @@
+@model EncounterPicker
+@* Posts EncounterId only: the controller takes the patient from the encounter. *@
+@if (Model.Selected is { } selected)
+{
+    <div class="pf-field mb-4">
+        <span class="pf-label">Patient</span>
+        <div>
+            <strong>@selected.PatientName</strong> (@selected.PatientMrn)
+            <span class="pf-hint d-block">
+                @selected.EncounterType encounter of @selected.StartedAtUtc.ToString("MMM d, yyyy h:mm tt") with @selected.AttendingDoctorName
+            </span>
+        </div>
+        <input type="hidden" name="EncounterId" value="@selected.Id" />
+    </div>
+}
+else
+{
+    <div class="pf-field mb-4">
+        <label for="EncounterId" class="pf-label">Patient and open encounter <span class="pf-required">*</span></label>
+        @if (Model.Notice is not null)
+        {
+            <div class="alert alert-warning py-2 small mb-2" role="alert">@Model.Notice</div>
+        }
+        <select id="EncounterId" name="EncounterId" class="pf-input" data-val="true" data-val-required="Select an encounter.">
+            <option value="">— Select patient and encounter —</option>
+            @foreach (var patient in Model.OpenEncounters.GroupBy(e => e.PatientId).OrderBy(g => g.First().PatientName))
+            {
+                <optgroup label="@patient.First().PatientName (@patient.First().PatientMrn)">
+                    @foreach (var e in patient)
+                    {
+                        <option value="@e.Id">@e.PatientName — @e.EncounterType, @e.StartedAtUtc.ToString("MMM d, yyyy h:mm tt"), @e.AttendingDoctorName</option>
+                    }
+                </optgroup>
+            }
+        </select>
+        @Html.ValidationMessage("EncounterId", new { @class = "pf-error" })
+        <span class="pf-hint">
+            Only patients with an open encounter are listed.
+            <a asp-controller="Encounters" asp-action="Create">Start an encounter</a>
+        </span>
+    </div>
+}

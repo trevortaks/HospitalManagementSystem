@@ -1,6 +1,9 @@
 @{
     ViewData["Title"] = "New Invoice";
     ViewData["ActivePage"] = "Billing";
+    var patients   = ViewBag.Patients   as IReadOnlyList<HospitalMS.Business.Models.PatientResponse>;
+    var encounters = ViewBag.Encounters as IReadOnlyList<HospitalMS.Business.Models.EncounterResponse>;
+    var currentUserId = ViewBag.CurrentUserId as Guid?;
     var staff = ViewBag.Staff as IReadOnlyList<HospitalMS.Business.Models.UserSummary> ?? [];
     var prePatientId   = ViewBag.PreselectedPatientId   as Guid?;
     var preEncounterId = ViewBag.PreselectedEncounterId as Guid?;
@@ -32,13 +35,40 @@
         <div class="pf-body">
             <div class="pf-grid-2 mb-4">
                 <div class="pf-field">
-                    <label for="PatientId" class="pf-label">Patient ID <span class="pf-required">*</span></label>
-                    <input id="PatientId" name="PatientId" class="pf-input" value="@(prePatientId?.ToString() ?? "")" placeholder="Patient UUID" required />
+                    <label for="PatientId" class="pf-label">Patient <span class="pf-required">*</span></label>
+                    @if (patients is not null)
+                    {
+                        <select id="PatientId" name="PatientId" class="pf-input" required>
+                            <option value="">— Select patient —</option>
+                            @foreach (var p in patients)
+                            {
+                                <option value="@p.Id" selected="@(p.Id == prePatientId)">@p.FirstName @p.LastName (@p.MedicalRecordNumber)</option>
+                            }
+                        </select>
+                    }
+                    else
+                    {
+                        @* This role may not list patients, so there is nothing to pick from. *@
+                        <input id="PatientId" name="PatientId" class="pf-input" value="@prePatientId" placeholder="Patient record ID" required />
+                    }
                 </div>
-                <div class="pf-field">
-                    <label for="EncounterId" class="pf-label">Encounter ID <span style="color:#94a3b8">(optional)</span></label>
-                    <input id="EncounterId" name="EncounterId" class="pf-input" value="@(preEncounterId?.ToString() ?? "")" placeholder="Encounter UUID" />
-                </div>
+                @if (patients is not null && encounters is not null)
+                {
+                    <div class="pf-field">
+                        <label for="EncounterId" class="pf-label">Encounter <span style="color:#94a3b8">(optional)</span></label>
+                        <select id="EncounterId" name="EncounterId" class="pf-input" data-options-for="PatientId">
+                            <option value="">— None —</option>
+                            @foreach (var e in encounters)
+                            {
+                                <option value="@e.Id" data-patient-id="@e.PatientId" selected="@(e.Id == preEncounterId)">@e.PatientName — @e.EncounterType, @e.StartedAtUtc.ToString("MMM d, yyyy h:mm tt")</option>
+                            }
+                        </select>
+                    </div>
+                }
+                else if (preEncounterId is not null)
+                {
+                    <input type="hidden" name="EncounterId" value="@preEncounterId" />
+                }
             </div>
             <div class="pf-grid-2 mb-4">
                 <div class="pf-field">
@@ -47,7 +77,7 @@
                         <option value="">— Select staff member —</option>
                         @foreach (var u in staff)
                         {
-                            <option value="@u.Id">@u.Username (@u.Role)</option>
+                            <option value="@u.Id" selected="@(u.Id == currentUserId)">@u.Username (@u.Role)</option>
                         }
                     </select>
                 </div>
@@ -70,3 +100,8 @@
         </div>
     </div>
 </form>
+
+
+@section Scripts {
+    <script src="~/js/pages/patient-options.js" asp-append-version="true"></script>
+}

@@ -82,15 +82,11 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
     public async Task<IActionResult> CreateInvoice([FromQuery] Guid? patientId, [FromQuery] Guid? encounterId, CancellationToken cancellationToken)
     {
         var client = Api();
-        var usersResponse = await client.GetAsync("/api/users", cancellationToken);
-        IReadOnlyList<UserSummary> staff = [];
-        if (usersResponse.IsSuccessStatusCode)
-        {
-            var all = await usersResponse.Content.ReadFromJsonAsync<IReadOnlyList<UserSummary>>(cancellationToken) ?? [];
-            staff = [.. all.Where(u => u.Role is "AccountsManager" or "Admin" or "Receptionist")];
-        }
-
-        ViewBag.Staff = staff;
+        ViewBag.Staff = await GetUsersOrSelfAsync(client, cancellationToken, "AccountsManager", "Admin", "Receptionist");
+        ViewBag.CurrentUserId = CurrentUserId();
+        // Null when the API does not let this role read them.
+        ViewBag.Patients = await GetOrDefaultAsync<List<PatientResponse>>(client, "/api/patients", cancellationToken);
+        ViewBag.Encounters = await GetOrDefaultAsync<List<EncounterResponse>>(client, "/api/encounters", cancellationToken);
         ViewBag.PreselectedPatientId = patientId;
         ViewBag.PreselectedEncounterId = encounterId;
         ViewData["Title"] = "New Invoice";
@@ -102,6 +98,16 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
     public async Task<IActionResult> CreateInvoice(CreateInvoiceRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
+        if (request.EncounterId is { } encounterId)
+        {
+            var encounter = await GetOrDefaultAsync<EncounterResponse>(client, $"/api/encounters/{encounterId}", cancellationToken);
+            if (encounter is not null && encounter.PatientId != request.PatientId)
+            {
+                TempData["Error"] = "That encounter belongs to another patient.";
+                return RedirectToAction(nameof(CreateInvoice), new { patientId = request.PatientId });
+            }
+        }
+
         var response = await client.PostAsJsonAsync("/api/invoices", request, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {

@@ -36,6 +36,8 @@ public sealed class QualityController(IHttpClientFactory f) : AppController(f)
                        ?? [];
         var summary  = await client.GetFromJsonAsync<QualitySummary>("/api/quality/summary", ct);
 
+        ViewData["Patients"] = await client.GetFromJsonAsync<List<PatientResponse>>("/api/patients", ct) ?? [];
+
         ViewData["Title"]      = "Patient Feedback";
         ViewData["ActivePage"] = "Quality";
         ViewData["Summary"]    = summary;

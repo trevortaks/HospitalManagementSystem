@@ -1,5 +1,6 @@
 using HospitalMS.Business.Models;
 using HospitalMS.Web.Filters;
+using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers;
@@ -35,31 +36,39 @@ public sealed class ImagingController(IHttpClientFactory f) : AppController(f)
         CancellationToken cancellationToken)
     {
         var client = Api();
-        var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
-        ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
-        ViewBag.PreselectedEncounterId = encounterId;
-        ViewBag.PreselectedPatientId = patientId;
-
-        return View(new CreateImagingRequestRequest(
-            encounterId ?? Guid.Empty,
-            patientId ?? Guid.Empty,
-            Guid.Empty,
-            string.Empty));
+        return await CreateFormAsync(client,
+            new CreateImagingRequestRequest(encounterId ?? Guid.Empty, patientId ?? Guid.Empty, CurrentUserId(), string.Empty),
+            await GetEncounterPickerAsync(client, encounterId, patientId, cancellationToken),
+            cancellationToken);
     }
 
     [HttpPost("create")]
     public async Task<IActionResult> Create(CreateImagingRequestRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
+        var picker = await GetEncounterPickerAsync(client, request.EncounterId, null, cancellationToken);
+        if (picker.Selected is not { } encounter)
+        {
+            AddEncounterError();
+            return await CreateFormAsync(client, request, picker, cancellationToken);
+        }
+
+        request = request with { PatientId = encounter.PatientId };
         var response = await client.PostAsJsonAsync("/api/imaging-requests", request, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
             ModelState.AddModelError(string.Empty, "Failed to create imaging request.");
-            var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
-            ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
-            return View(request);
+            return await CreateFormAsync(client, request, picker, cancellationToken);
         }
         return RedirectToAction(nameof(Index), new { patientId = request.PatientId });
+    }
+
+    private async Task<IActionResult> CreateFormAsync(
+        HttpClient client, CreateImagingRequestRequest request, EncounterPicker picker, CancellationToken cancellationToken)
+    {
+        ViewBag.Doctors = await GetUsersOrSelfAsync(client, cancellationToken, "Doctor");
+        ViewBag.EncounterPicker = picker;
+        return View(nameof(Create), request);
     }
 
     [HttpGet("{id:guid}")]

@@ -114,9 +114,14 @@
                 <div class="modal-body">
                     <div class="row g-3">
                         <div class="col-12">
-                            <label class="form-label small fw-semibold">Patient ID *</label>
-                            <input name="PatientId" class="form-control" required
-                                   placeholder="Patient UUID" />
+                            <label class="form-label small fw-semibold" for="feedbackPatient">Patient *</label>
+                            <select id="feedbackPatient" name="PatientId" class="form-select" required>
+                                <option value="">Select patient...</option>
+                                @foreach (var p in ViewData["Patients"] as List<HospitalMS.Business.Models.PatientResponse> ?? [])
+                                {
+                                    <option value="@p.Id">@p.FirstName @p.LastName (@p.MedicalRecordNumber)</option>
+                                }
+                            </select>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label small fw-semibold">Overall Rating (1–5) *</label>

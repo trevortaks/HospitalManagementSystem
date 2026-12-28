@@ -22,6 +22,14 @@ public sealed class HRController(IHttpClientFactory f) : AppController(f)
         var employees = await client.GetFromJsonAsync<List<EmployeeRecordResponse>>(url, ct) ?? [];
         var depts     = await client.GetFromJsonAsync<List<DepartmentResponse>>("/api/hr/departments", ct) ?? [];
 
+        // Users without an employee record yet; null when the API does not let this role list users.
+        var records = qs.Count == 0 ? employees
+            : await client.GetFromJsonAsync<List<EmployeeRecordResponse>>("/api/hr/employees", ct) ?? [];
+        var users = await GetOrDefaultAsync<List<UserSummary>>(client, "/api/users", ct);
+        ViewData["Users"] = users?
+            .Where(u => u.IsActive && u.Role != "Patient" && records.All(r => r.UserId != u.Id))
+            .ToList();
+
         ViewData["Title"]             = "Employees";
         ViewData["ActivePage"]        = "HR";
         ViewData["CurrentStatus"]     = status;
@@ -47,6 +55,8 @@ public sealed class HRController(IHttpClientFactory f) : AppController(f)
         var client = Api();
         var qs     = string.IsNullOrEmpty(status) ? "" : $"?status={Uri.EscapeDataString(status)}";
         var leaves = await client.GetFromJsonAsync<List<LeaveRequestResponse>>($"/api/hr/leave-requests{qs}", ct) ?? [];
+
+        ViewData["Employees"] = await client.GetFromJsonAsync<List<EmployeeRecordResponse>>("/api/hr/employees", ct) ?? [];
 
         ViewData["Title"]         = "Leave Requests";
         ViewData["ActivePage"]    = "HR";

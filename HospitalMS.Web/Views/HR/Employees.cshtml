@@ -96,8 +96,22 @@
                 <div class="modal-body">
                     <div class="row g-3">
                         <div class="col-12">
-                            <label class="form-label small fw-semibold">User ID *</label>
-                            <input name="UserId" class="form-control" required placeholder="User UUID" />
+                            <label class="form-label small fw-semibold" for="employeeUser">User *</label>
+                            @if (ViewData["Users"] is List<HospitalMS.Business.Models.UserSummary> users)
+                            {
+                                <select id="employeeUser" name="UserId" class="form-select" required>
+                                    <option value="">Select user...</option>
+                                    @foreach (var u in users)
+                                    {
+                                        <option value="@u.Id">@u.Username (@u.Role)</option>
+                                    }
+                                </select>
+                            }
+                            else
+                            {
+                                @* This role may not list users, so there is nothing to pick from. *@
+                                <input id="employeeUser" name="UserId" class="form-control" required placeholder="User account ID" />
+                            }
                         </div>
                         <div class="col-md-6">
                             <label class="form-label small fw-semibold">Job Title *</label>

@@ -5,8 +5,6 @@
     ViewData["ActivePage"] = "Lab";
     var panels  = ViewBag.Panels  as IReadOnlyList<HospitalMS.Business.Models.LabOrderPanelResponse> ?? [];
     var doctors = ViewBag.Doctors as IReadOnlyList<HospitalMS.Business.Models.UserSummary>           ?? [];
-    var preEncounterId = ViewBag.PreselectedEncounterId as Guid?;
-    var prePatientId   = ViewBag.PreselectedPatientId   as Guid?;
 }
 
 <div class="page-header">
@@ -38,18 +36,7 @@
                 </div>
                 <div class="pf-body">
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small mb-4"></div>
-                    <div class="pf-grid-2 mb-4">
-                        <div class="pf-field">
-                            <label asp-for="EncounterId" class="pf-label">Encounter ID <span class="pf-required">*</span></label>
-                            <input asp-for="EncounterId" class="pf-input" value="@(preEncounterId?.ToString() ?? "")" placeholder="Encounter UUID" />
-                            <span asp-validation-for="EncounterId" class="pf-error"></span>
-                        </div>
-                        <div class="pf-field">
-                            <label asp-for="PatientId" class="pf-label">Patient ID <span class="pf-required">*</span></label>
-                            <input asp-for="PatientId" class="pf-input" value="@(prePatientId?.ToString() ?? "")" placeholder="Patient UUID" />
-                            <span asp-validation-for="PatientId" class="pf-error"></span>
-                        </div>
-                    </div>
+                    <partial name="_EncounterPicker" model="(EncounterPicker)ViewBag.EncounterPicker" />
                     <div class="pf-grid-2 mb-4">
                         <div class="pf-field">
                             <label asp-for="OrderedByUserId" class="pf-label">Ordered By <span class="pf-required">*</span></label>

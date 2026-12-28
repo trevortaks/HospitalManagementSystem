@@ -1,5 +1,6 @@
 using HospitalMS.Business.Models;
 using HospitalMS.Web.Filters;
+using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers;
@@ -73,37 +74,41 @@ public sealed class LabController(IHttpClientFactory f) : AppController(f)
         CancellationToken cancellationToken)
     {
         var client = Api();
-        var panels = await client.GetFromJsonAsync<IReadOnlyList<LabOrderPanelResponse>>(
-            "/api/lab-panels?activeOnly=true", cancellationToken) ?? [];
-        var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>(
-            "/api/users", cancellationToken) ?? [];
-
-        ViewBag.Panels = panels;
-        ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
-        ViewBag.PreselectedEncounterId = encounterId;
-        ViewBag.PreselectedPatientId = patientId;
-
-        return View(new CreateLabOrderRequest(
-            encounterId ?? Guid.Empty,
-            patientId ?? Guid.Empty,
-            Guid.Empty, Guid.Empty));
+        return await CreateOrderFormAsync(client,
+            new CreateLabOrderRequest(encounterId ?? Guid.Empty, patientId ?? Guid.Empty, CurrentUserId(), Guid.Empty),
+            await GetEncounterPickerAsync(client, encounterId, patientId, cancellationToken),
+            cancellationToken);
     }
 
     [HttpPost("orders/create")]
     public async Task<IActionResult> CreateOrder(CreateLabOrderRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
+        var picker = await GetEncounterPickerAsync(client, request.EncounterId, null, cancellationToken);
+        if (picker.Selected is not { } encounter)
+        {
+            AddEncounterError();
+            return await CreateOrderFormAsync(client, request, picker, cancellationToken);
+        }
+
+        request = request with { PatientId = encounter.PatientId };
         var response = await client.PostAsJsonAsync("/api/lab-orders", request, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
             ModelState.AddModelError(string.Empty, "Failed to create lab order.");
-            var panels = await client.GetFromJsonAsync<IReadOnlyList<LabOrderPanelResponse>>("/api/lab-panels?activeOnly=true", cancellationToken) ?? [];
-            var users  = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
-            ViewBag.Panels  = panels;
-            ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
-            return View(request);
+            return await CreateOrderFormAsync(client, request, picker, cancellationToken);
         }
         return RedirectToAction(nameof(Orders), new { patientId = request.PatientId });
+    }
+
+    private async Task<IActionResult> CreateOrderFormAsync(
+        HttpClient client, CreateLabOrderRequest request, EncounterPicker picker, CancellationToken cancellationToken)
+    {
+        ViewBag.Panels = await client.GetFromJsonAsync<IReadOnlyList<LabOrderPanelResponse>>(
+            "/api/lab-panels?activeOnly=true", cancellationToken) ?? [];
+        ViewBag.Doctors = await GetUsersOrSelfAsync(client, cancellationToken, "Doctor");
+        ViewBag.EncounterPicker = picker;
+        return View(nameof(CreateOrder), request);
     }
 
     [HttpGet("orders/{id:guid}")]

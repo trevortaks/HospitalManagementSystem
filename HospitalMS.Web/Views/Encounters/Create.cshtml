@@ -6,8 +6,7 @@
 
     var patients = ViewBag.Patients as IReadOnlyList<HospitalMS.Business.Models.PatientResponse> ?? [];
     var doctors  = ViewBag.Doctors  as IReadOnlyList<HospitalMS.Business.Models.UserSummary>    ?? [];
-    var prePatientId    = ViewBag.PreselectedPatientId as Guid?;
-    var preAppointmentId = ViewBag.PreselectedAppointmentId as Guid?;
+    var appointments = ViewBag.Appointments as IReadOnlyList<HospitalMS.Business.Models.AppointmentResponse> ?? [];
 }
 
 <div class="page-header">
@@ -55,14 +54,7 @@
                                 <option value="">— Select patient —</option>
                                 @foreach (var p in patients)
                                 {
-                                    if (prePatientId.HasValue && prePatientId.Value == p.Id)
-                                    {
-                                        <option value="@p.Id" selected>@p.FirstName @p.LastName (@p.MedicalRecordNumber)</option>
-                                    }
-                                    else
-                                    {
-                                        <option value="@p.Id">@p.FirstName @p.LastName (@p.MedicalRecordNumber)</option>
-                                    }
+                                    <option value="@p.Id">@p.FirstName @p.LastName (@p.MedicalRecordNumber)</option>
                                 }
                             </select>
                             <span asp-validation-for="PatientId" class="pf-error"></span>
@@ -92,9 +84,13 @@
                         </div>
                         <div class="pf-field">
                             <label asp-for="AppointmentId" class="pf-label">Linked Appointment (optional)</label>
-                            <input asp-for="AppointmentId" class="pf-input"
-                                   placeholder="Appointment UUID (optional)"
-                                   value="@(preAppointmentId?.ToString() ?? "")" />
+                            <select asp-for="AppointmentId" class="pf-input" data-options-for="PatientId">
+                                <option value="">— None —</option>
+                                @foreach (var a in appointments)
+                                {
+                                    <option value="@a.Id" data-patient-id="@a.PatientId">@a.PatientName — @a.ScheduledAtUtc.ToString("MMM d, yyyy h:mm tt"), @a.DoctorName (@a.Status)</option>
+                                }
+                            </select>
                         </div>
                     </div>
 
@@ -162,4 +158,5 @@
 
 @section Scripts {
     @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
+    <script src="~/js/pages/patient-options.js" asp-append-version="true"></script>
 }
