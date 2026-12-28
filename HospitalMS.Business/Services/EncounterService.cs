@@ -128,6 +128,15 @@ public sealed class EncounterService(HospitalDbContext dbContext) : IEncounterSe
         encounter.EndedAtUtc = DateTime.UtcNow;
         encounter.UpdatedAtUtc = DateTime.UtcNow;
 
+        // The visit is over once its encounter is closed. A cancelled or missed appointment stays as it is.
+        if (encounter.AppointmentId is { } appointmentId
+            && await dbContext.Appointments.FindAsync([appointmentId], cancellationToken) is { } appointment
+            && appointment.Status is AppointmentStatus.Scheduled or AppointmentStatus.Confirmed or AppointmentStatus.InProgress)
+        {
+            appointment.Status = AppointmentStatus.Completed;
+            appointment.UpdatedAtUtc = DateTime.UtcNow;
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return await GetByIdAsync(id, cancellationToken)

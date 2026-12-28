@@ -40,6 +40,10 @@ if (dashBody) {
     }
 }
 
+// Row menus sit in tables that clip whatever overflows them, so position them against the window.
+document.querySelectorAll('.pt-actions-btn[data-bs-toggle="dropdown"]').forEach(el =>
+    new bootstrap.Dropdown(el, { popperConfig: config => ({ ...config, strategy: 'fixed' }) }));
+
 // Success / error toasts rendered by Shared/_Layout from TempData.
 document.querySelectorAll('.toast').forEach(el => bootstrap.Toast.getOrCreateInstance(el).show());
 
