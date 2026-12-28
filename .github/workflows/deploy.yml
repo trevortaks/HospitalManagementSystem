@@ -1,0 +1,120 @@
+name: Deploy
+
+# Tests, builds and deploys every push to main. Setup: see DEPLOYMENT.md.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build HospitalManagementSystem.sln -c Release
+      - run: dotnet test HospitalMS.Tests/HospitalMS.Tests.csproj -c Release --no-build
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SERVER_HOST: ${{ vars.SERVER_HOST || '139.84.232.29' }}
+      SERVER_USER: ${{ vars.SERVER_USER || 'root' }}
+      SITE_ADDRESS: ${{ vars.SITE_ADDRESS || '139-84-232-29.sslip.io' }}
+      SITE_USER: ${{ vars.SITE_USER || 'hospital' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Connect to the server
+        env:
+          SSHPASS: ${{ secrets.SERVER_PASSWORD }}
+          SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+          KNOWN_HOSTS: ${{ vars.SERVER_KNOWN_HOSTS }}
+        run: |
+          [ -n "$SITE_PASSWORD" ] || { echo "::error::Add the SITE_PASSWORD repository secret."; exit 1; }
+          [ -n "$SSHPASS$SSH_KEY" ] || { echo "::error::Add the SERVER_PASSWORD (or SERVER_SSH_KEY) repository secret."; exit 1; }
+          install -d -m 700 ~/.ssh
+          if [ -n "$KNOWN_HOSTS" ]; then
+            printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            ssh-keyscan -T 15 -t ed25519 "$SERVER_HOST" > ~/.ssh/known_hosts
+            [ -s ~/.ssh/known_hosts ] || { echo "::error::No SSH answer from $SERVER_HOST."; exit 1; }
+            echo "::warning::Server identity is not pinned. Save this as the SERVER_KNOWN_HOSTS repository variable: $(grep -v '^#' ~/.ssh/known_hosts)"
+          fi
+          {
+            echo "Host server"
+            echo "  HostName $SERVER_HOST"
+            echo "  HostKeyAlias $SERVER_HOST"
+            echo "  User $SERVER_USER"
+            echo "  StrictHostKeyChecking yes"
+            echo "  ServerAliveInterval 30"
+            echo "  ControlPath ~/.ssh/server.sock"
+          } > ~/.ssh/config
+          # One authenticated connection, reused by every later ssh/scp.
+          if [ -n "$SSH_KEY" ]; then
+            install -m 600 /dev/null ~/.ssh/id_deploy
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+            ssh -M -f -N -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/id_deploy server
+          else
+            command -v sshpass >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq sshpass; }
+            sshpass -e ssh -M -f -N -o PubkeyAuthentication=no server
+          fi
+
+      - name: Prepare the server
+        run: |
+          ssh server 'mkdir -p /opt/hospitalms && chmod 700 /opt/hospitalms'
+          scp -r deploy/. server:/opt/hospitalms/
+          ssh server 'bash /opt/hospitalms/deploy.sh prepare'
+
+      - name: Build images
+        run: |
+          docker build -t "hospitalms-web:$GITHUB_SHA" .
+          docker build -t "hospitalms-api:$GITHUB_SHA" \
+            --build-arg APP_PROJECT=HospitalMS.API/HospitalMS.API.csproj \
+            --build-arg APP_DLL=HospitalMS.API.dll .
+
+      - name: Send images to the server
+        run: |
+          set -o pipefail
+          docker save "hospitalms-web:$GITHUB_SHA" "hospitalms-api:$GITHUB_SHA" | gzip | ssh server 'docker load'
+
+      - name: Release
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+        run: |
+          printf '%s\n' "$SITE_PASSWORD" |
+            ssh server "bash /opt/hospitalms/deploy.sh release '$GITHUB_SHA' '$SITE_ADDRESS' '$SITE_USER'"
+
+      - name: Check the live site
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+        run: |
+          url="https://$SITE_ADDRESS/auth/login"
+          # The first run also has to wait for the HTTPS certificate.
+          for _ in $(seq 24); do
+            code=$(printf 'user = "%s:%s"\n' "$SITE_USER" "$SITE_PASSWORD" |
+              curl -s -m 10 -o /dev/null -w '%{http_code}' -K - "$url" || true)
+            [ "$code" = 200 ] && break
+            sleep 5
+          done
+          [ "$code" = 200 ] || { echo "::error::$url answered $code"; exit 1; }
+          open=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$url")
+          [ "$open" = 401 ] || { echo "::error::Password gate is not active (got $open)"; exit 1; }
+          echo "Live at https://$SITE_ADDRESS" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Disconnect
+        if: always()
+        run: ssh -O exit server || true; rm -f ~/.ssh/id_deploy
