@@ -1,6 +1,7 @@
 using HospitalMS.Business.Models;
 using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
+using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers;
@@ -85,10 +86,8 @@ public sealed class InventoryController(IHttpClientFactory f) : AppController(f)
         var txs = await client.GetFromJsonAsync<IReadOnlyList<StockTransactionResponse>>(
             $"/api/inventory/items/{id}/transactions", cancellationToken) ?? [];
 
-        var staff = await GetStaffAsync(client, cancellationToken);
-
         ViewBag.Transactions = txs;
-        ViewBag.Staff = staff;
+        ViewBag.Stock = await client.GetFromJsonAsync<StockLevel>($"/api/inventory/items/{id}/stock", cancellationToken);
         ViewData["Title"] = item.Name;
         ViewData["ActivePage"] = "Inventory";
         return View(item);
@@ -129,28 +128,55 @@ public sealed class InventoryController(IHttpClientFactory f) : AppController(f)
         return View(request);
     }
 
+    // Stock movements are signed by the signed-in user.
+
     [HttpPost("items/{id:guid}/stock-in")]
-    public async Task<IActionResult> StockIn(Guid id, StockInRequest request, CancellationToken cancellationToken)
-    {
-        var client = Api();
-        await client.PostAsJsonAsync("/api/inventory/items/stock-in", request with { ItemId = id }, cancellationToken);
-        return RedirectToAction(nameof(ItemDetail), new { id });
-    }
+    [RequireSession(UserRoles.Admin, UserRoles.Pharmacist)]
+    public Task<IActionResult> StockIn(Guid id, int quantity, string? batchNumber, DateOnly? expiryDate, string? notes, CancellationToken cancellationToken) =>
+        MoveStockAsync(id, "stock-in", new StockInRequest(id, quantity, UserId!.Value, notes, BatchNumber: batchNumber, ExpiryDate: expiryDate), "Stock received.", cancellationToken);
 
     [HttpPost("items/{id:guid}/stock-out")]
-    public async Task<IActionResult> StockOut(Guid id, StockOutRequest request, CancellationToken cancellationToken)
+    [RequireSession(UserRoles.Admin, UserRoles.Pharmacist, UserRoles.Nurse)]
+    public Task<IActionResult> StockOut(Guid id, int quantity, Guid? batchId, string? notes, CancellationToken cancellationToken) =>
+        MoveStockAsync(id, "stock-out", new StockOutRequest(id, quantity, UserId!.Value, notes, BatchId: batchId), "Stock issued.", cancellationToken);
+
+    [HttpPost("items/{id:guid}/adjust")]
+    [RequireSession(UserRoles.Admin, UserRoles.Pharmacist)]
+    public Task<IActionResult> AdjustStock(Guid id, int newQuantity, Guid? batchId, string? notes, CancellationToken cancellationToken) =>
+        MoveStockAsync(id, "adjust", new AdjustStockRequest(id, newQuantity, UserId!.Value, notes, batchId), "Stock corrected.", cancellationToken);
+
+    private async Task<IActionResult> MoveStockAsync<T>(Guid id, string action, T request, string done, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.PostAsJsonAsync("/api/inventory/items/stock-out", request with { ItemId = id }, cancellationToken);
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Check the quantity and the date.";
+            return RedirectToAction(nameof(ItemDetail), new { id });
+        }
+        using var response = await Api().PostAsJsonAsync($"/api/inventory/items/{action}", request, cancellationToken);
+        if (response.IsSuccessStatusCode) TempData["SuccessMessage"] = done;
+        else TempData["Error"] = await ApiErrorAsync(response, "The stock could not be changed.", cancellationToken);
         return RedirectToAction(nameof(ItemDetail), new { id });
     }
 
-    [HttpPost("items/{id:guid}/adjust")]
-    public async Task<IActionResult> AdjustStock(Guid id, AdjustStockRequest request, CancellationToken cancellationToken)
+    /// <summary>Shortages that need a correction, and batches that expire.</summary>
+    [HttpGet("checks")]
+    [RequireSession(UserRoles.Admin, UserRoles.Pharmacist)]
+    public async Task<IActionResult> Checks([FromQuery] int days = 90, [FromQuery] bool resolved = false, CancellationToken cancellationToken = default)
     {
         var client = Api();
-        await client.PostAsJsonAsync("/api/inventory/items/adjust", request with { ItemId = id }, cancellationToken);
-        return RedirectToAction(nameof(ItemDetail), new { id });
+        var shortages = client.GetFromJsonAsync<IReadOnlyList<StockShortageResponse>>($"/api/inventory/shortages?resolved={resolved}", cancellationToken);
+        var expiring = client.GetFromJsonAsync<IReadOnlyList<StockBatchResponse>>($"/api/inventory/expiring?days={days}", cancellationToken);
+        return View(new StockChecksPage(await shortages ?? [], await expiring ?? [], days, resolved));
+    }
+
+    [HttpPost("shortages/{id:guid}/resolve")]
+    [RequireSession(UserRoles.Admin, UserRoles.Pharmacist)]
+    public async Task<IActionResult> ResolveShortage(Guid id, string? resolution, int? countedStock, CancellationToken cancellationToken)
+    {
+        using var response = await Api().PostAsJsonAsync($"/api/inventory/shortages/{id}/resolve", new ResolveShortageRequest(resolution, countedStock), cancellationToken);
+        if (response.IsSuccessStatusCode) TempData["SuccessMessage"] = countedStock is null ? "Shortage settled." : "Stock corrected and shortage settled.";
+        else TempData["Error"] = await ApiErrorAsync(response, "The shortage could not be settled.", cancellationToken);
+        return RedirectToAction(nameof(Checks));
     }
 
     [HttpPost("items/{id:guid}/toggle")]

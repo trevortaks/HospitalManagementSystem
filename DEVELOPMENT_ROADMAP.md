@@ -103,14 +103,13 @@ Baseline when this work began: 386 tests, 374 passing and 12 skipped without Pos
 - Without a locale on the server, amounts show the sign `¤`. That was so before; a currency setting belongs to Phase 6.
 
 ### Resume here
-Phase 6, first task: link `Medication` to `InventoryItem`, so that dispensing can deduct stock in the same transaction.
-- Files: `PrescriptionService.cs`, `MedicationService.cs`, `InventoryService.cs`, `HospitalDbContext.cs`, the schema list in `DataAccessExtensions.cs`, `Views/Prescriptions`
-- To decide first with the hospital: which item a medication uses, units per dispensed quantity, and what happens when stock runs out
-- Done when: dispensing deducts stock once even with two simultaneous clicks, too little stock gives 409 and changes nothing, medications without a link work as today, and tests on PostgreSQL cover this
+Phase 6, next task: automatic charges into one draft invoice per visit.
+- Decided: accounts check and issue the draft; laboratory and imaging are charged when ordered and removed when cancelled, consultations when the visit is completed, medications when dispensed
+- Done when: nothing is charged twice even with simultaneous requests, nothing is charged without a price an Admin set, and tests on PostgreSQL cover this
 
 ### Phase 6: pharmacy, inventory and billing
-- [ ] Dispensing does not touch stock: `Medication` and `InventoryItem` are not linked
-- [ ] Batch and expiry tracking
+- [x] Dispensing takes from stock, once, in the same transaction (`StockLedger`). The pharmacy links a medication to a stock item on its Stock item page; without a link, dispensing works as before. When the records have too little, a reason is required and the shortage is listed under Stock to Check. Recorded stock goes below zero until it is corrected, so a delivery entered late makes it right by itself
+- [x] Batches with expiry date: entered with a delivery or stock-in, used first to expire first or as chosen, never after they expire. Stock from before has no batch number and stays usable
 - [ ] Automatic consultation, lab, imaging and medication charges, with protection against duplicates
 - [ ] Payment receipts (partial payments and concurrent payments already work)
 

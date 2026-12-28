@@ -1,6 +1,8 @@
+using System.Net;
 using HospitalMS.Business.Models;
 using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
+using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers;
@@ -87,19 +89,38 @@ public sealed class PrescriptionsController(IHttpClientFactory f) : AppControlle
         return RedirectToAction(nameof(Index), new { patientId = request.PatientId });
     }
 
+    [HttpGet("{id:guid}/dispense")]
+    [RequireSession(UserRoles.Admin, UserRoles.Pharmacist)]
+    public async Task<IActionResult> Dispense(Guid id, CancellationToken cancellationToken) =>
+        await GetDispensingAsync(id, cancellationToken) is { } info ? View(new DispensePage(info)) : NotFound();
+
     /// <summary>Dispenses as the signed-in user.</summary>
     [HttpPost("{id:guid}/dispense")]
     [RequireSession(UserRoles.Admin, UserRoles.Pharmacist)]
-    public async Task<IActionResult> Dispense(Guid id, [FromForm] int QuantityDispensed, CancellationToken cancellationToken)
+    public async Task<IActionResult> Dispense(
+        Guid id, [FromForm] int quantityDispensed, [FromForm] Guid? batchId, [FromForm] string? shortageReason, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var request = new DispensePrescriptionRequest(QuantityDispensed, Guid.Parse(HttpContext.Session.GetString("userId")!));
-        var response = await client.PatchAsJsonAsync($"/api/prescriptions/{id}/dispense", request, cancellationToken);
+        var request = new DispensePrescriptionRequest(quantityDispensed, UserId!.Value, batchId, shortageReason);
+        using var response = await Api().PatchAsJsonAsync($"/api/prescriptions/{id}/dispense", request, cancellationToken);
         if (response.IsSuccessStatusCode)
+        {
             TempData["SuccessMessage"] = "Prescription dispensed.";
-        else
-            TempData["Error"] = await ApiErrorAsync(response, "The prescription could not be dispensed.", cancellationToken);
-        return RedirectToAction(nameof(Queue));
+            return RedirectToAction(nameof(Queue));
+        }
+
+        // Shown on the form with the stock as it is now, so a short stock can be explained without starting again.
+        var error = await ApiErrorAsync(response, "The prescription could not be dispensed.", cancellationToken);
+        return await GetDispensingAsync(id, cancellationToken) is { } info
+            ? View(new DispensePage(info, quantityDispensed, batchId, shortageReason, error))
+            : NotFound();
+    }
+
+    private async Task<DispensingInfo?> GetDispensingAsync(Guid id, CancellationToken cancellationToken)
+    {
+        using var response = await Api().GetAsync($"/api/prescriptions/{id}/dispensing", cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<DispensingInfo>(cancellationToken);
     }
 
     [HttpPost("{id:guid}/cancel")]

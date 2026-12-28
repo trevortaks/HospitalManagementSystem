@@ -5,7 +5,6 @@
     ViewData["ActivePage"] = "SupplyChain";
     var suppliers = (IReadOnlyList<SupplierResponse>)ViewBag.Suppliers;
     var items = (IReadOnlyList<InventoryItemResponse>)ViewBag.Items;
-    var staff = (IReadOnlyList<StaffMember>)ViewBag.Staff;
 }
 
 <div class="page-header page-header--stack">
@@ -32,16 +31,6 @@
                             @foreach (var s in suppliers)
                             {
                                 <option value="@s.Id">@s.Name</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Ordered By</label>
-                        <select name="OrderedByUserId" class="form-select" required>
-                            <option value="">Select staff member...</option>
-                            @foreach (var u in staff)
-                            {
-                                <option value="@u.Id">@u.Name (@u.Role)</option>
                             }
                         </select>
                     </div>

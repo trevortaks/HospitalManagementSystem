@@ -10,9 +10,16 @@ public sealed record CreatePrescriptionRequest(
     int? DurationDays = null,
     string? Instructions = null);
 
+/// <param name="BatchId">Null for what expires first; an empty id for the stock without a batch number.</param>
+/// <param name="ShortageReason">Required when more is dispensed than the records have.</param>
 public sealed record DispensePrescriptionRequest(
     int QuantityDispensed,
-    Guid DispensedByUserId);
+    Guid DispensedByUserId,
+    Guid? BatchId = null,
+    string? ShortageReason = null);
+
+/// <param name="Stock">Null when the medication is not linked to a stock item.</param>
+public sealed record DispensingInfo(PrescriptionResponse Prescription, StockLevel? Stock);
 
 public sealed record PrescriptionResponse(
     Guid Id,

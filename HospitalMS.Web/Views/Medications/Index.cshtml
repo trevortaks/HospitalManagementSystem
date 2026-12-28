@@ -65,6 +65,7 @@
                         <th>Strength</th>
                         <th>Route</th>
                         <th>Controlled</th>
+                        <th>Stock item</th>
                         <th>Status</th>
                         <th class="col-actions"></th>
                     </tr>
@@ -93,6 +94,7 @@
                                     <span style="color:var(--text-muted);font-size:.8rem">No</span>
                                 }
                             </td>
+                            <td>@(m.InventoryItemName ?? "—")</td>
                             <td>
                                 @if (m.IsActive)
                                 {
@@ -119,6 +121,9 @@
                                                 </svg>
                                                 Edit
                                             </a>
+                                        </li>
+                                        <li asp-roles="Admin,Pharmacist">
+                                            <a class="dropdown-item pt-dropdown-item" asp-action="Stock" asp-route-id="@m.Id">Stock item</a>
                                         </li>
                                         <li asp-roles="Admin">
                                             <form asp-action="ToggleActive" asp-route-id="@m.Id" method="post" class="d-inline">

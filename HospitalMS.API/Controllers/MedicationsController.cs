@@ -1,3 +1,4 @@
+using HospitalMS.API.Infrastructure;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
@@ -9,6 +10,7 @@ namespace HospitalMS.API.Controllers;
 [ApiController]
 [Route("api/medications")]
 [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.Pharmacist)]
+[RuleErrors]
 public sealed class MedicationsController(IMedicationService medicationService) : ControllerBase
 {
     [HttpGet]
@@ -47,6 +49,11 @@ public sealed class MedicationsController(IMedicationService medicationService) 
             return NotFound();
         }
     }
+
+    [HttpPut("{id:guid}/stock-item")]
+    [RoleBasedAuth(UserRoles.Admin, UserRoles.Pharmacist)]
+    public async Task<IActionResult> LinkStockItem(Guid id, [FromBody] LinkStockItemRequest request, CancellationToken cancellationToken) =>
+        Ok(await medicationService.LinkStockItemAsync(id, request, cancellationToken));
 
     [HttpPatch("{id:guid}/toggle-active")]
     [RoleBasedAuth(UserRoles.Admin)]

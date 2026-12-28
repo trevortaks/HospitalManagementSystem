@@ -148,8 +148,11 @@ public sealed class SupplyChainService(HospitalDbContext dbContext) : ISupplyCha
     {
         // Two receipts against the same order (or stock movements on the same item) at once: the
         // order's and items' concurrency tokens make the stale save fail, and the retry re-reads.
+        var itemIds = await dbContext.PurchaseOrderLines.Where(l => l.PurchaseOrderId == request.PurchaseOrderId)
+            .Select(l => l.InventoryItemId).Distinct().ToListAsync(cancellationToken);
         var receiptId = await dbContext.SaveWithRetryAsync(async ct =>
         {
+            await using var transaction = await dbContext.BeginLockedAsync(itemIds.Select(StockLedger.Key), ct);
             var po = await dbContext.PurchaseOrders
                 .Include(p => p.Lines).ThenInclude(l => l.InventoryItem)
                 .FirstOrDefaultAsync(p => p.Id == request.PurchaseOrderId, ct)
@@ -193,19 +196,16 @@ public sealed class SupplyChainService(HospitalDbContext dbContext) : ISupplyCha
                 // Stock in the received quantity
                 var item = await dbContext.InventoryItems.FindAsync([poLine.InventoryItemId], ct)
                     ?? throw new KeyNotFoundException($"Inventory item '{poLine.InventoryItemId}' not found.");
-                item.CurrentStock += toReceive;
-
-                dbContext.StockTransactions.Add(new StockTransaction
+                await dbContext.AddStockAsync(item, new StockTransaction
                 {
                     ItemId = poLine.InventoryItemId,
                     Type = StockTransactionType.In,
                     Quantity = toReceive,
-                    StockAfter = item.CurrentStock,
                     ReferenceType = "PurchaseOrder",
                     ReferenceId = po.Id,
                     Notes = $"Received via {po.OrderNumber}",
                     PerformedByUserId = request.ReceivedByUserId
-                });
+                }, lineReq.BatchNumber, lineReq.ExpiryDate, ct);
             }
 
             // Update PO status
@@ -214,6 +214,7 @@ public sealed class SupplyChainService(HospitalDbContext dbContext) : ISupplyCha
             po.UpdatedAtUtc = DateTime.UtcNow;
 
             await dbContext.SaveChangesAsync(ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
             return receipt.Id;
         }, cancellationToken);
         return ToGoodsReceiptResponse(await LoadReceiptAsync(receiptId, cancellationToken)!);

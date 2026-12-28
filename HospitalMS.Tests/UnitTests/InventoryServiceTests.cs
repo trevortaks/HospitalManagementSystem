@@ -1,5 +1,6 @@
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
+using HospitalMS.Common.Time;
 
 namespace HospitalMS.Tests.UnitTests;
 
@@ -29,7 +30,7 @@ public sealed class InventoryServiceTests : IntegrationTestBase
     public override async Task InitializeAsync()
     {
         await base.InitializeAsync();
-        _service = new InventoryService(Context);
+        _service = new InventoryService(Context, new HospitalClock());
     }
 
     [Fact]
@@ -120,7 +121,7 @@ public sealed class InventoryServiceTests : IntegrationTestBase
     public async Task GetAllItemsAsync_FiltersLowStock()
     {
         using var ctx = CreateContext();
-        var svc = new InventoryService(ctx);
+        var svc = new InventoryService(ctx, new HospitalClock());
 
         var lowItem = TestFixtures.CreateInventoryItem(
             categoryId: _categoryId, code: "LOW-001", name: "Low Stock Item",

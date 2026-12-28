@@ -14,6 +14,8 @@ public sealed class StockTransaction
     public DateTime TransactedAtUtc { get; set; } = DateTime.UtcNow;
 
     public InventoryItem Item { get; set; } = null!;
+    public Guid? BatchId { get; set; }
+    public StockBatch? Batch { get; set; }
     public User PerformedByUser { get; set; } = null!;
 }
 

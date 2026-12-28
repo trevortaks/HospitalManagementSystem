@@ -60,6 +60,8 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
     public DbSet<InventoryCategory> InventoryCategories => Set<InventoryCategory>();
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
     public DbSet<StockTransaction> StockTransactions => Set<StockTransaction>();
+    public DbSet<StockBatch> StockBatches => Set<StockBatch>();
+    public DbSet<StockShortage> StockShortages => Set<StockShortage>();
     public DbSet<Ward> Wards => Set<Ward>();
     public DbSet<Bed> Beds => Set<Bed>();
     public DbSet<BedAllocation> BedAllocations => Set<BedAllocation>();
@@ -333,11 +335,13 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.Property(m => m.Strength).HasMaxLength(50);
             entity.Property(m => m.RouteOfAdministration).HasMaxLength(50);
             entity.HasIndex(m => m.GenericName);
+            entity.HasOne(m => m.InventoryItem).WithMany().HasForeignKey(m => m.InventoryItemId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Prescription>(entity =>
         {
             entity.HasKey(p => p.Id);
+            entity.Property(p => p.Version).IsRowVersion();
             entity.Property(p => p.Dose).HasMaxLength(100).IsRequired();
             entity.Property(p => p.Frequency).HasMaxLength(100).IsRequired();
             entity.Property(p => p.Instructions).HasMaxLength(1000);
@@ -809,8 +813,32 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .HasForeignKey(t => t.PerformedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            entity.HasOne(t => t.Batch).WithMany().HasForeignKey(t => t.BatchId).OnDelete(DeleteBehavior.Restrict);
+
             entity.HasIndex(t => t.ItemId);
             entity.HasIndex(t => t.TransactedAtUtc);
+        });
+
+        modelBuilder.Entity<StockBatch>(entity =>
+        {
+            entity.HasKey(b => b.Id);
+            entity.Property(b => b.Version).IsRowVersion();
+            entity.Property(b => b.BatchNumber).HasMaxLength(64);
+            entity.HasOne(b => b.Item).WithMany().HasForeignKey(b => b.ItemId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(b => new { b.ItemId, b.BatchNumber }).IsUnique();
+        });
+
+        modelBuilder.Entity<StockShortage>(entity =>
+        {
+            entity.HasKey(s => s.Id);
+            entity.Property(s => s.Version).IsRowVersion();
+            entity.Property(s => s.Reason).HasMaxLength(500);
+            entity.Property(s => s.Resolution).HasMaxLength(500);
+            entity.HasOne(s => s.Item).WithMany().HasForeignKey(s => s.ItemId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(s => s.Prescription).WithMany().HasForeignKey(s => s.PrescriptionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(s => s.CreatedByUser).WithMany().HasForeignKey(s => s.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(s => s.ResolvedByUser).WithMany().HasForeignKey(s => s.ResolvedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(s => s.PrescriptionId).IsUnique();
         });
 
         modelBuilder.Entity<Ward>(entity =>

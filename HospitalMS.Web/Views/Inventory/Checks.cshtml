@@ -1,0 +1,103 @@
+@model StockChecksPage
+@{
+    ViewData["Title"] = "Stock to Check";
+    ViewData["ActivePage"] = "StockChecks";
+}
+
+<div class="page-header">
+    <div>
+        <div class="section-label">Inventory</div>
+        <h1 class="page-header-title">Stock to Check</h1>
+        <div class="page-header-subtitle">Where the records and the shelf differ, and what expires</div>
+    </div>
+</div>
+
+<div class="dash-card mb-4">
+    <div class="dash-card-header">
+        <h2 class="dash-card-title">@(Model.Resolved ? "Settled shortages" : "Shortages") (@Model.Shortages.Count)</h2>
+        <a asp-action="Checks" asp-route-resolved="@(Model.Resolved ? null : "true")" asp-route-days="@Model.Days" class="btn btn-sm btn-outline-primary">@(Model.Resolved ? "Show open" : "Show settled")</a>
+    </div>
+    @if (Model.Shortages.Count == 0)
+    {
+        <div class="dash-card-note">@(Model.Resolved ? "No shortage has been settled yet." : "No shortages. Everything dispensed was in the records.")</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="dash-table">
+                <thead><tr><th>Dispensed</th><th>Item</th><th>Too few</th><th>Reason given</th><th>@(Model.Resolved ? "Settled" : "Settle")</th></tr></thead>
+                <tbody>
+                    @foreach (var s in Model.Shortages)
+                    {
+                        <tr>
+                            <td>@Clock.ToLocal(s.CreatedAtUtc).ToString("d MMM yyyy, HH:mm")<div class="patient-mrn">@s.CreatedByName</div></td>
+                            <td><a asp-action="ItemDetail" asp-route-id="@s.ItemId">@s.ItemName</a><div class="patient-mrn">Recorded stock now: @s.CurrentStock @s.Unit</div></td>
+                            <td>@s.Quantity @s.Unit</td>
+                            <td>@s.Reason</td>
+                            <td>
+                                @if (s.ResolvedAtUtc is { } at)
+                                {
+                                    @s.Resolution
+                                    <div class="patient-mrn">@s.ResolvedByName, @Clock.ToLocal(at).ToString("d MMM yyyy, HH:mm")</div>
+                                }
+                                else
+                                {
+                                    <details>
+                                        <summary>Settle</summary>
+                                        <form asp-action="ResolveShortage" asp-route-id="@s.Id" method="post" class="mt-2">
+                                            <label class="form-label small mb-1" for="counted-@s.Id">Counted on the shelf now (@s.Unit)</label>
+                                            <input id="counted-@s.Id" name="countedStock" type="number" min="0" class="form-control form-control-sm mb-2" aria-describedby="hint-@s.Id" />
+                                            <div class="form-text mb-2" id="hint-@s.Id">Leave empty if the stock is right already, for example after a late delivery was entered.</div>
+                                            <label class="form-label small mb-1" for="resolution-@s.Id">What was wrong</label>
+                                            <input id="resolution-@s.Id" name="resolution" maxlength="500" required class="form-control form-control-sm mb-2" />
+                                            <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                                        </form>
+                                    </details>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="dash-card">
+    <div class="dash-card-header">
+        <h2 class="dash-card-title">Expired or expiring (@Model.Expiring.Count)</h2>
+        <form method="get" asp-action="Checks" class="d-flex gap-2 align-items-center">
+            <label for="days" class="small mb-0">Within</label>
+            <select id="days" name="days" class="form-select form-select-sm w-auto">
+                @foreach (var d in new[] { 30, 90, 180, 365 })
+                {
+                    <option value="@d" selected="@(d == Model.Days)">@d days</option>
+                }
+            </select>
+            <button class="btn btn-sm btn-outline-primary">Show</button>
+        </form>
+    </div>
+    @if (Model.Expiring.Count == 0)
+    {
+        <div class="dash-card-note">No batch with stock left expires within @Model.Days days.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="dash-table">
+                <thead><tr><th>Expires</th><th>Item</th><th>Batch</th><th>Left</th></tr></thead>
+                <tbody>
+                    @foreach (var b in Model.Expiring)
+                    {
+                        <tr>
+                            <td>@b.ExpiryDate?.ToString("d MMM yyyy") @if (b.IsExpired) { <span class="appt-status-badge appt-badge--cancelled">Expired</span> }</td>
+                            <td><a asp-action="ItemDetail" asp-route-id="@b.ItemId">@b.ItemName</a><div class="patient-mrn">@b.ItemCode</div></td>
+                            <td>@b.BatchNumber</td>
+                            <td>@b.Quantity @b.Unit</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

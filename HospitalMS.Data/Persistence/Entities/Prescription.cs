@@ -3,6 +3,7 @@ namespace HospitalMS.Data.Persistence.Entities;
 public sealed class Prescription
 {
     public Guid Id { get; set; } = Guid.NewGuid();
+    public uint Version { get; set; }
     public Guid EncounterId { get; set; }
     public Guid PatientId { get; set; }
     public Guid PrescribedByUserId { get; set; }

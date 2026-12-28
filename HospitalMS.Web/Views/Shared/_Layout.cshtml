@@ -21,6 +21,7 @@
     var canInsurance     = Can("Admin", "AccountsManager");
     var canBeds          = Can("Admin", "Nurse", "Doctor", "Receptionist");
     var canInventory     = Can("Admin", "Pharmacist", "Nurse");
+    var canStockChecks   = Can("Admin", "Pharmacist");
     var canSupplyChain   = Can("Admin", "Pharmacist", "AccountsManager");
     var canFacilities    = Can("Admin", "Nurse", "Doctor");
     var canQuality       = Can("Admin", "Doctor", "Nurse");
@@ -466,6 +467,17 @@
                         <line x1="3" y1="18" x2="3.01" y2="18"/>
                     </svg>
                     <span class="sidebar-link-text">Inventory</span>
+                </a>
+                }
+
+                @if (canStockChecks)
+                {
+                <a asp-controller="Inventory" asp-action="Checks"
+                   class="sidebar-link @(activePage == "StockChecks" ? "active" : "")">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+                    </svg>
+                    <span class="sidebar-link-text">Stock to Check</span>
                 </a>
                 }
 

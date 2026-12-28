@@ -1,5 +1,6 @@
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
+using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence.Entities;
 
 namespace HospitalMS.Tests.UnitTests;
@@ -34,7 +35,7 @@ public sealed class PrescriptionServiceTests : IntegrationTestBase
     public override async Task InitializeAsync()
     {
         await base.InitializeAsync();
-        _service = new PrescriptionService(Context);
+        _service = new PrescriptionService(Context, new HospitalClock());
     }
 
     [Fact]
@@ -73,7 +74,7 @@ public sealed class PrescriptionServiceTests : IntegrationTestBase
         await ctx.Prescriptions.AddRangeAsync(rx1, rx2);
         await ctx.SaveChangesAsync();
 
-        var svc = new PrescriptionService(ctx);
+        var svc = new PrescriptionService(ctx, new HospitalClock());
         var result = await svc.GetAllAsync(patientId: _patientId);
 
         Assert.All(result, r => Assert.Equal(_patientId, r.PatientId));
@@ -94,7 +95,7 @@ public sealed class PrescriptionServiceTests : IntegrationTestBase
         await ctx.Prescriptions.AddRangeAsync(active, cancelled);
         await ctx.SaveChangesAsync();
 
-        var svc = new PrescriptionService(ctx);
+        var svc = new PrescriptionService(ctx, new HospitalClock());
         var result = await svc.GetAllAsync(status: PrescriptionStatus.Active);
 
         Assert.All(result, r => Assert.Equal(PrescriptionStatus.Active, r.Status));
@@ -112,7 +113,7 @@ public sealed class PrescriptionServiceTests : IntegrationTestBase
         await ctx.Prescriptions.AddAsync(rx);
         await ctx.SaveChangesAsync();
 
-        var svc = new PrescriptionService(ctx);
+        var svc = new PrescriptionService(ctx, new HospitalClock());
         var result = await svc.DispenseAsync(rx.Id, new DispensePrescriptionRequest(30, pharmacist.Id));
 
         Assert.Equal(PrescriptionStatus.Dispensed, result.Status);
@@ -131,7 +132,7 @@ public sealed class PrescriptionServiceTests : IntegrationTestBase
         await ctx.Prescriptions.AddAsync(rx);
         await ctx.SaveChangesAsync();
 
-        var svc = new PrescriptionService(ctx);
+        var svc = new PrescriptionService(ctx, new HospitalClock());
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             svc.DispenseAsync(rx.Id, new DispensePrescriptionRequest(10, _doctorId)));
     }
@@ -146,7 +147,7 @@ public sealed class PrescriptionServiceTests : IntegrationTestBase
         await ctx.Prescriptions.AddAsync(rx);
         await ctx.SaveChangesAsync();
 
-        var svc = new PrescriptionService(ctx);
+        var svc = new PrescriptionService(ctx, new HospitalClock());
         var result = await svc.CancelAsync(rx.Id);
 
         Assert.Equal(PrescriptionStatus.Cancelled, result.Status);
@@ -163,7 +164,7 @@ public sealed class PrescriptionServiceTests : IntegrationTestBase
         await ctx.Prescriptions.AddAsync(rx);
         await ctx.SaveChangesAsync();
 
-        var svc = new PrescriptionService(ctx);
+        var svc = new PrescriptionService(ctx, new HospitalClock());
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             svc.CancelAsync(rx.Id));
     }

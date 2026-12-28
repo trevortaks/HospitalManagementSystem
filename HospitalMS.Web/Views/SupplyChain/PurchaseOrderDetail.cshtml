@@ -4,7 +4,6 @@
     Layout = "_Layout";
     ViewData["ActivePage"] = "SupplyChain";
     var receipts = (IReadOnlyList<GoodsReceiptResponse>)ViewBag.Receipts;
-    var staff = (IReadOnlyList<StaffMember>)ViewBag.Staff;
     var canReceive = Model.Status is "Approved" or "PartiallyReceived";
     var canSubmit = Model.Status == "Draft";
     var canApprove = Model.Status == "Submitted";
@@ -133,16 +132,6 @@
         <div class="card-body">
             <form asp-controller="SupplyChain" asp-action="ReceiveGoods" asp-route-id="@Model.Id" method="post">
                 <div class="row g-3 mb-3">
-                    <div class="col-md-4">
-                        <label class="form-label fw-semibold">Received By</label>
-                        <select name="ReceivedByUserId" class="form-select" required>
-                            <option value="">Select staff member...</option>
-                            @foreach (var u in staff)
-                            {
-                                <option value="@u.Id">@u.Name</option>
-                            }
-                        </select>
-                    </div>
                     <div class="col-md-8">
                         <label class="form-label fw-semibold">Notes</label>
                         <input name="Notes" class="form-control" placeholder="Optional delivery notes" />
@@ -150,7 +139,7 @@
                 </div>
                 <table class="table table-sm mb-3">
                     <thead class="table-light">
-                        <tr><th>Item</th><th>Ordered</th><th>Previously Received</th><th>Receiving Now</th></tr>
+                        <tr><th>Item</th><th>Ordered</th><th>Previously Received</th><th>Receiving Now</th><th>Batch number</th><th>Expiry date</th></tr>
                     </thead>
                     <tbody>
                         @foreach (var line in Model.Lines.Where(l => l.QuantityReceived < l.QuantityOrdered))
@@ -164,12 +153,15 @@
                                     <input name="LineQuantities" type="number" min="0"
                                            max="@(line.QuantityOrdered - line.QuantityReceived)"
                                            class="form-control form-control-sm" style="width:90px;"
-                                           value="@(line.QuantityOrdered - line.QuantityReceived)" />
+                                           value="@(line.QuantityOrdered - line.QuantityReceived)" aria-label="Receiving now: @line.ItemName" />
                                 </td>
+                                <td><input name="BatchNumbers" maxlength="64" class="form-control form-control-sm" aria-label="Batch number of @line.ItemName" /></td>
+                                <td><input name="ExpiryDates" type="date" class="form-control form-control-sm" aria-label="Expiry date of @line.ItemName" /></td>
                             </tr>
                         }
                     </tbody>
                 </table>
+                <p class="small text-muted">Two batches of one item? Receive the first with its quantity, then the rest. Recorded under your name.</p>
                 <button type="submit" class="btn btn-success">Confirm Receipt</button>
             </form>
         </div>

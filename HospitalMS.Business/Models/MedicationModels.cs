@@ -27,4 +27,10 @@ public sealed record MedicationResponse(
     string? RouteOfAdministration,
     bool IsControlled,
     bool IsActive,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    Guid? InventoryItemId = null,
+    string? InventoryItemName = null,
+    string? InventoryItemUnit = null);
+
+/// <param name="InventoryItemId">Null when dispensing should not touch stock.</param>
+public sealed record LinkStockItemRequest(Guid? InventoryItemId);

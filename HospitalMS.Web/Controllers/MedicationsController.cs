@@ -1,6 +1,7 @@
 using HospitalMS.Business.Models;
 using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
+using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalMS.Web.Controllers;
@@ -68,6 +69,35 @@ public sealed class MedicationsController(IHttpClientFactory f) : AppController(
             return View(request);
         }
 
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Which stock item dispensing takes from. The pharmacy decides this; doctors keep the catalogue.</summary>
+    [HttpGet("{id:guid}/stock")]
+    [RequireSession(UserRoles.Admin, UserRoles.Pharmacist)]
+    public async Task<IActionResult> Stock(Guid id, CancellationToken cancellationToken)
+    {
+        var client = Api();
+        using var response = await client.GetAsync($"/api/medications/{id}", cancellationToken);
+        if (!response.IsSuccessStatusCode) return NotFound();
+        var medication = (await response.Content.ReadFromJsonAsync<MedicationResponse>(cancellationToken))!;
+        var items = await client.GetFromJsonAsync<IReadOnlyList<InventoryItemResponse>>("/api/inventory/items", cancellationToken) ?? [];
+        return View(new MedicationStockPage(medication, [.. items.Where(i => i.IsActive || i.Id == medication.InventoryItemId)]));
+    }
+
+    [HttpPost("{id:guid}/stock")]
+    [RequireSession(UserRoles.Admin, UserRoles.Pharmacist)]
+    public async Task<IActionResult> Stock(Guid id, [FromForm] Guid? inventoryItemId, CancellationToken cancellationToken)
+    {
+        using var response = await Api().PutAsJsonAsync($"/api/medications/{id}/stock-item", new LinkStockItemRequest(inventoryItemId), cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            TempData["Error"] = await ApiErrorAsync(response, "The stock item could not be saved.", cancellationToken);
+            return RedirectToAction(nameof(Stock), new { id });
+        }
+        TempData["SuccessMessage"] = inventoryItemId is null
+            ? "Dispensing this medication no longer changes stock."
+            : "Dispensing this medication now takes from stock.";
         return RedirectToAction(nameof(Index));
     }
 
