@@ -12,6 +12,30 @@ public sealed class PatientService(IRepository<Patient> repository) : IPatientSe
         return patients.Select(ToResponse).ToArray();
     }
 
+    private const int MaxSearchResults = 20;
+
+    public async Task<IReadOnlyList<PatientSearchResult>> SearchAsync(string? term, CancellationToken cancellationToken = default)
+    {
+        var words = (term ?? string.Empty).ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) return [];
+
+        var patients = await repository.ListAsync(query =>
+        {
+            foreach (var word in words)
+                query = query.Where(p =>
+                    p.FirstName.ToLower().Contains(word) ||
+                    p.LastName.ToLower().Contains(word) ||
+                    p.MedicalRecordNumber.ToLower().Contains(word) ||
+                    (p.PhoneNumber != null && p.PhoneNumber.Contains(word)));
+
+            return query.OrderBy(p => p.LastName).ThenBy(p => p.FirstName).ThenBy(p => p.Id).Take(MaxSearchResults);
+        }, cancellationToken);
+
+        return patients
+            .Select(p => new PatientSearchResult(p.Id, $"{p.FirstName} {p.LastName}", p.MedicalRecordNumber, p.DateOfBirth))
+            .ToArray();
+    }
+
     public async Task<PatientResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var patient = await repository.GetByIdAsync(id, cancellationToken);

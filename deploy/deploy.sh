@@ -86,6 +86,19 @@ server {
         proxy_set_header X-Forwarded-Proto \$scheme;
         proxy_set_header Authorization "";
     }
+
+    # Doctors' calendar feeds. Outlook and Google cannot answer the password prompt;
+    # the secret in the address is the key, so it is kept out of the access log.
+    location ~ "^/calendar-feeds/[A-Za-z0-9_-]{43}\.ics\$" {
+        auth_basic off;
+        access_log off;
+        proxy_pass http://127.0.0.1:15001;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-For \$remote_addr;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header Authorization "";
+    }
 }
 EOF
 }

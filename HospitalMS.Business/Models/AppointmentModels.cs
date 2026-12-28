@@ -64,4 +64,7 @@ public sealed record AppointmentResponse(
     DateTime CreatedAtUtc,
     DateTime? UpdatedAtUtc,
     AppointmentVitalsResponse? PreConsultVitals = null,
-    DateTime? PatientDateOfBirth = null);
+    DateTime? PatientDateOfBirth = null)
+{
+    public DateTime EndsAtUtc => ScheduledAtUtc.AddMinutes(DurationMinutes);
+}

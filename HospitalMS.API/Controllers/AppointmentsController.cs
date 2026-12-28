@@ -20,7 +20,7 @@ public sealed class AppointmentsController(IAppointmentService appointmentServic
         [FromQuery] string? status,
         CancellationToken cancellationToken)
     {
-        var appointments = await appointmentService.GetAllAsync(patientId, doctorUserId, status, cancellationToken);
+        var appointments = await appointmentService.GetAllAsync(patientId, doctorUserId, status, cancellationToken: cancellationToken);
         return Ok(appointments);
     }
 

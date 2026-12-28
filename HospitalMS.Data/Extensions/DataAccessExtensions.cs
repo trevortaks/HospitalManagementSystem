@@ -973,6 +973,15 @@ public static class DataAccessExtensions
         INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
         VALUES ('20260611100000_AddAppointmentVitals', '10.0.8')
         ON CONFLICT ("MigrationId") DO NOTHING
+        """,
+
+        """ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "CalendarFeedTokenHash" character varying(64)""",
+        """CREATE UNIQUE INDEX IF NOT EXISTS "IX_Users_CalendarFeedTokenHash" ON "Users" ("CalendarFeedTokenHash")""",
+
+        """
+        INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+        VALUES ('20261228100000_AddCalendarFeedToken', '10.0.8')
+        ON CONFLICT ("MigrationId") DO NOTHING
         """
     ];
 }
