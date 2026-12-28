@@ -23,6 +23,7 @@
 
 <div class="page-header">
     <div>
+        <div class="section-label">Laboratory</div>
         <h1 class="page-header-title">Lab Orders</h1>
         <div class="page-header-subtitle">Total: <strong>@Model.Count</strong></div>
     </div>
@@ -83,7 +84,7 @@
                                 }
                                 else
                                 {
-                                    <span style="color:#94a3b8;font-size:.8rem">—</span>
+                                    <span style="color:var(--text-muted);font-size:.8rem">—</span>
                                 }
                             </td>
                             <td><span class="appt-status-badge @StatusClass(o.Status)">@o.Status</span></td>

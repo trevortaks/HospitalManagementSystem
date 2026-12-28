@@ -12,10 +12,12 @@
     };
 }
 
-<div class="page-header">
+<div class="hero dash-hero">
+    <partial name="_HeroMark" />
     <div>
-        <h1 class="page-header-title">Triage Dashboard</h1>
-        <div class="page-header-subtitle">@DateTime.UtcNow.ToString("dddd, MMMM d, yyyy") — Today's Queue</div>
+        <div class="section-label">Today's queue</div>
+        <h1>Triage Dashboard</h1>
+        <div>@DateTime.UtcNow.ToString("dddd, MMMM d, yyyy")</div>
     </div>
 </div>
 

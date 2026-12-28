@@ -6,6 +6,7 @@
 
 <div class="page-header">
     <div>
+        <div class="section-label">Pharmacy</div>
         <h1 class="page-header-title">Medications Catalogue</h1>
         <div class="page-header-subtitle">Total: <strong>@Model.Count</strong></div>
     </div>
@@ -85,11 +86,11 @@
                             <td>
                                 @if (m.IsControlled)
                                 {
-                                    <span class="appt-status-badge" style="background:#fef3c7;color:#b45309">Controlled</span>
+                                    <span class="appt-status-badge badge-controlled">Controlled</span>
                                 }
                                 else
                                 {
-                                    <span style="color:#94a3b8;font-size:.8rem">No</span>
+                                    <span style="color:var(--text-muted);font-size:.8rem">No</span>
                                 }
                             </td>
                             <td>

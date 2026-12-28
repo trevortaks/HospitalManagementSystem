@@ -2,12 +2,16 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Purchase Orders";
+    ViewData["ActivePage"] = "SupplyChain";
     var currentStatus = (string?)ViewBag.Status;
     var statuses = new[] { "Draft", "Submitted", "Approved", "PartiallyReceived", "Received", "Cancelled" };
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="fw-bold">Purchase Orders</h2>
+<div class="page-header">
+    <div>
+        <div class="section-label">Supply chain</div>
+        <h1 class="page-header-title">Purchase Orders</h1>
+    </div>
     <a asp-controller="SupplyChain" asp-action="CreatePurchaseOrder" class="btn btn-primary">+ New Order</a>
 </div>
 

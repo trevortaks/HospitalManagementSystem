@@ -2,12 +2,14 @@
 @using HospitalMS.Business.Models
 @{
     Layout = "_Layout";
+    ViewData["ActivePage"] = "Beds";
     var ward = (WardResponse)ViewBag.Ward;
 }
 
-<div class="mb-4">
-    <a asp-controller="BedManagement" asp-action="WardDetail" asp-route-wardId="@ward?.Id" class="text-decoration-none">&larr; Back to @(ward?.Name ?? "Ward")</a>
-    <h2 class="fw-bold mt-2">Add Bed</h2>
+<div class="page-header page-header--stack">
+    <a asp-controller="BedManagement" asp-action="WardDetail" asp-route-wardId="@ward?.Id" class="page-back">&larr; Back to @(ward?.Name ?? "Ward")</a>
+    <div class="section-label">Wards &amp; beds</div>
+    <h1 class="page-header-title">Add Bed</h1>
 </div>
 
 @if (ViewData["Error"] is string error)

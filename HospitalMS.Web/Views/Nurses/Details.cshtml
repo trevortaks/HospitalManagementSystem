@@ -62,7 +62,7 @@
             <!-- Identity card -->
             <div class="dash-card">
                 <div class="p-4 text-center border-bottom">
-                    <div style="width:72px;height:72px;border-radius:50%;background:@avatarColor;display:flex;align-items:center;justify-content:center;font-size:1.6rem;font-weight:700;color:#fff;margin:0 auto 1rem;">
+                    <div class="profile-avatar" style="background:@avatarColor">
                         @initials
                     </div>
                     <h5 class="fw-bold mb-1">@displayName</h5>
@@ -118,7 +118,7 @@
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted">
                             <path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
                         </svg>
-                        <span class="fw-semibold small text-uppercase text-muted" style="letter-spacing:.05em">Address</span>
+                        <span class="section-label">Address</span>
                     </div>
                     <div class="small lh-lg text-secondary">
                         @if (!string.IsNullOrWhiteSpace(s.AddressLine1)) { <div>@s.AddressLine1</div> }
@@ -141,7 +141,7 @@
                             <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/>
                             <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
                         </svg>
-                        <span class="fw-semibold small text-uppercase text-muted" style="letter-spacing:.05em">Employment</span>
+                        <span class="section-label">Employment</span>
                     </div>
                     <div class="d-flex flex-column gap-2">
                         <div class="d-flex justify-content-between">
@@ -195,7 +195,7 @@
                             <line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
                             <polyline points="10 9 9 9 8 9"/>
                         </svg>
-                        <span class="fw-semibold small text-uppercase text-muted" style="letter-spacing:.05em">Biography</span>
+                        <span class="section-label">Biography</span>
                     </div>
                     <p class="small text-secondary mb-0" style="white-space:pre-line">@s.Bio</p>
                 </div>

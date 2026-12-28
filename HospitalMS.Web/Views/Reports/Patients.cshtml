@@ -2,10 +2,14 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Patient Demographics";
+    ViewData["ActivePage"] = "Reports";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="fw-bold">Patient Demographics</h2>
+<div class="page-header">
+    <div>
+        <div class="section-label">Reports</div>
+        <h1 class="page-header-title">Patient Demographics</h1>
+    </div>
     <a asp-controller="Reports" asp-action="Dashboard" class="btn btn-outline-secondary btn-sm">&larr; Dashboard</a>
 </div>
 

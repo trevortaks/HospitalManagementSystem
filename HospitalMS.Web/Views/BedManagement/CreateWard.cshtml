@@ -2,11 +2,13 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Create Ward";
+    ViewData["ActivePage"] = "Beds";
 }
 
-<div class="mb-4">
-    <a asp-controller="BedManagement" asp-action="Wards" class="text-decoration-none">&larr; Back to Wards</a>
-    <h2 class="fw-bold mt-2">Create Ward</h2>
+<div class="page-header page-header--stack">
+    <a asp-controller="BedManagement" asp-action="Wards" class="page-back">&larr; Back to Wards</a>
+    <div class="section-label">Wards &amp; beds</div>
+    <h1 class="page-header-title">Create Ward</h1>
 </div>
 
 @if (ViewData["Error"] is string error)

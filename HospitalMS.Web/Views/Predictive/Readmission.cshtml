@@ -2,10 +2,14 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Readmission Risk";
+    ViewData["ActivePage"] = "Predictive";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="fw-bold">Readmission Risk Scores</h2>
+<div class="page-header">
+    <div>
+        <div class="section-label">Insights</div>
+        <h1 class="page-header-title">Readmission Risk Scores</h1>
+    </div>
     <a asp-action="Summary" class="btn btn-outline-secondary btn-sm">&larr; Insights</a>
 </div>
 

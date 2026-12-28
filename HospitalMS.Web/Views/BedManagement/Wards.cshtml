@@ -2,10 +2,14 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Wards";
+    ViewData["ActivePage"] = "Beds";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="fw-bold">Wards</h2>
+<div class="page-header">
+    <div>
+        <div class="section-label">Wards &amp; beds</div>
+        <h1 class="page-header-title">Wards</h1>
+    </div>
     <a asp-roles="Admin" asp-controller="BedManagement" asp-action="CreateWard" class="btn btn-primary">+ New Ward</a>
 </div>
 

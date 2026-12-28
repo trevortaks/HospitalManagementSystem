@@ -2,11 +2,13 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Add Supplier";
+    ViewData["ActivePage"] = "SupplyChain";
 }
 
-<div class="mb-4">
-    <a asp-controller="SupplyChain" asp-action="Suppliers" class="text-decoration-none">&larr; Back to Suppliers</a>
-    <h2 class="fw-bold mt-2">Add Supplier</h2>
+<div class="page-header page-header--stack">
+    <a asp-controller="SupplyChain" asp-action="Suppliers" class="page-back">&larr; Back to Suppliers</a>
+    <div class="section-label">Supply chain</div>
+    <h1 class="page-header-title">Add Supplier</h1>
 </div>
 
 @if (ViewData["Error"] is string error)

@@ -17,6 +17,10 @@
                 <span class="pf-breadcrumb-current">Encounters — @patient.FirstName @patient.LastName</span>
             </div>
         }
+        else
+        {
+            <div class="section-label">Clinic</div>
+        }
         <h1 class="page-header-title">Clinical Encounters</h1>
         <div class="page-header-subtitle">Total: <strong>@Model.Count</strong></div>
     </div>
@@ -94,7 +98,7 @@
                             </td>
                             <td class="col-actions">
                                 <a asp-action="Detail" asp-route-id="@e.Id"
-                                   class="btn btn-sm" style="border-radius:7px;font-size:.8rem;font-weight:600;color:#2e37a4;background:#eff1fc;border:none;padding:.3rem .75rem">
+                                   class="btn btn-sm btn-outline-primary">
                                     View
                                 </a>
                             </td>

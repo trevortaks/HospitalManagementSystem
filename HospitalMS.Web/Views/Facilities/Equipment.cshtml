@@ -3,13 +3,17 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Equipment";
+    ViewData["ActivePage"] = "Facilities";
     var currentStatus = (string?)ViewBag.Status;
     var rooms = (IReadOnlyList<RoomResponse>)ViewBag.Rooms;
     var statuses = new[] { "Active", "UnderMaintenance", "Decommissioned" };
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="fw-bold">Equipment</h2>
+<div class="page-header">
+    <div>
+        <div class="section-label">Facilities</div>
+        <h1 class="page-header-title">Equipment</h1>
+    </div>
     <div class="d-flex gap-2">
         <a asp-controller="Facilities" asp-action="Rooms" class="btn btn-outline-secondary">Rooms</a>
         <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createModal">+ Add Equipment</button>

@@ -3,13 +3,17 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Employees";
+    ViewData["ActivePage"] = "HR";
     var depts           = ViewData["Departments"] as List<HospitalMS.Business.Models.DepartmentResponse> ?? [];
     var currentStatus   = ViewData["CurrentStatus"] as string ?? "";
     var currentDeptId   = ViewData["CurrentDepartment"] as Guid?;
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="fw-bold">Employees</h2>
+<div class="page-header">
+    <div>
+        <div class="section-label">Human resources</div>
+        <h1 class="page-header-title">Employees</h1>
+    </div>
     <div class="d-flex gap-2">
         <a asp-action="Departments" class="btn btn-outline-secondary btn-sm">Departments</a>
         <a asp-action="Leave" class="btn btn-outline-info btn-sm">Leave</a>

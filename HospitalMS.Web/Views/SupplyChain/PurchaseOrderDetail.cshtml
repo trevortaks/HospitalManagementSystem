@@ -2,6 +2,7 @@
 @using HospitalMS.Business.Models
 @{
     Layout = "_Layout";
+    ViewData["ActivePage"] = "SupplyChain";
     var receipts = (IReadOnlyList<GoodsReceiptResponse>)ViewBag.Receipts;
     var staff = (IReadOnlyList<StaffMember>)ViewBag.Staff;
     var canReceive = Model.Status is "Approved" or "PartiallyReceived";
@@ -23,9 +24,10 @@
     <a asp-controller="SupplyChain" asp-action="PurchaseOrders" class="text-decoration-none">&larr; Back to Orders</a>
 </div>
 
-<div class="d-flex justify-content-between align-items-start mb-4">
+<div class="page-header">
     <div>
-        <h2 class="fw-bold mb-0">@Model.OrderNumber</h2>
+        <div class="section-label">Supply chain</div>
+        <h1 class="page-header-title">@Model.OrderNumber</h1>
         <p class="text-muted mb-1">@Model.SupplierName &bull; Ordered by @Model.OrderedByUsername</p>
         <span class="badge @statusClass fs-6">@Model.Status</span>
     </div>
@@ -53,34 +55,34 @@
 
 <div class="row g-3 mb-4">
     <div class="col-md-3">
-        <div class="card text-center">
+        <div class="card stat-tile text-center">
             <div class="card-body">
-                <div class="fs-4 fw-bold">@Model.Lines.Count</div>
-                <div class="text-muted small">Line Items</div>
+                <div class="stat-value">@Model.Lines.Count</div>
+                <div class="stat-label">Line Items</div>
             </div>
         </div>
     </div>
     <div class="col-md-3">
-        <div class="card text-center">
+        <div class="card stat-tile text-center">
             <div class="card-body">
-                <div class="fs-4 fw-bold">$@Model.TotalOrderValue.ToString("0.00")</div>
-                <div class="text-muted small">Total Value</div>
+                <div class="stat-value">$@Model.TotalOrderValue.ToString("0.00")</div>
+                <div class="stat-label">Total Value</div>
             </div>
         </div>
     </div>
     <div class="col-md-3">
-        <div class="card text-center">
+        <div class="card stat-tile text-center">
             <div class="card-body">
-                <div class="fs-4 fw-bold">@Model.Lines.Sum(l => l.QuantityReceived)</div>
-                <div class="text-muted small">Units Received</div>
+                <div class="stat-value">@Model.Lines.Sum(l => l.QuantityReceived)</div>
+                <div class="stat-label">Units Received</div>
             </div>
         </div>
     </div>
     <div class="col-md-3">
-        <div class="card text-center">
+        <div class="card stat-tile text-center">
             <div class="card-body">
-                <div class="fs-4 fw-bold text-muted">@(Model.ExpectedDeliveryDate?.ToString("dd MMM") ?? "—")</div>
-                <div class="text-muted small">Expected</div>
+                <div class="stat-value text-muted">@(Model.ExpectedDeliveryDate?.ToString("dd MMM") ?? "—")</div>
+                <div class="stat-label">Expected</div>
             </div>
         </div>
     </div>
