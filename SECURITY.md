@@ -28,14 +28,25 @@ Configure JWT settings in `appsettings.json` or environment-specific configurati
 
 ## Audit logging integration
 
-- `AuditLogger` captures user ID, IP address, request context, and custom details.
-- `AuditInterceptor` inspects EF Core tracked entity changes during `SaveChanges` and `SaveChangesAsync`.
-- Integrate the interceptor on a DbContext registration with:
+- `AuditInterceptor` turns every entity added, modified or deleted in `SaveChanges`/`SaveChangesAsync`
+  into an `AuditEntries` row (entity type and id, Created/Updated/Deleted, the signed-in user, IP address,
+  and the changed values as JSON). The rows are added to the same save, so they commit or roll back with
+  the change they describe; the Audit page (`/audit`) and `/api/audit-entries` read them.
+  `AuditEntry` itself and `INoAuditLog` types are not audited.
+  Changes made through the web app show the web app's address, not the user's device, because the API
+  only sees the web app's connection.
+- Properties marked `[SensitiveData]` (and any property named `PasswordHash`, `Password`, `SecurityStamp`
+  or `Secret`) are recorded as changed but with the value `***`. On `User` that covers `PasswordHash`
+  and `CalendarFeedTokenHash`. Concurrency tokens are left out entirely.
+- After a successful save each change also goes to `AuditLogger` (the application log), which records only
+  the names of the changed properties, never their values, so patient data stays out of the log.
+- The interceptor is registered in `AddHospitalDataAccess`:
 
 ```csharp
-builder.Services.AddDbContext<HospitalDbContext>((serviceProvider, options) =>
+services.AddDbContext<HospitalDbContext>((serviceProvider, options) =>
 {
-    options.AddInterceptors(serviceProvider.GetRequiredService<AuditInterceptor>());
+    if (serviceProvider.GetService<AuditInterceptor>() is { } auditInterceptor)
+        options.AddInterceptors(auditInterceptor);
 });
 ```
 
