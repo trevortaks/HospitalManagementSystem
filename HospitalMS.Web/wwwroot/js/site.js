@@ -23,6 +23,21 @@ document.querySelectorAll('[data-autosubmit]').forEach(el =>
 document.querySelectorAll('[data-print]').forEach(el =>
     el.addEventListener('click', () => window.print()));
 
+// <input data-absolute-url value="/path"> — shows the full address, using the one the browser is on.
+document.querySelectorAll('[data-absolute-url]').forEach(el => { el.value = new URL(el.value, location.origin).href; });
+
+// <button data-copy="#input"> — copies that input; where the clipboard is unavailable (plain http) it is left selected.
+document.querySelectorAll('[data-copy]').forEach(btn => btn.addEventListener('click', async () => {
+    const input = document.querySelector(btn.dataset.copy);
+    input.select();
+    try {
+        await navigator.clipboard.writeText(input.value);
+        btn.textContent = 'Copied';
+    } catch {
+        btn.textContent = 'Press Ctrl+C';
+    }
+}));
+
 // Sidebar (Shared/_Layout): slides over on mobile, collapses on desktop and remembers it.
 const dashBody = document.getElementById('dashBody');
 if (dashBody) {
@@ -42,7 +57,12 @@ if (dashBody) {
 
 // Row menus sit in tables that clip whatever overflows them, so position them against the window.
 document.querySelectorAll('.pt-actions-btn[data-bs-toggle="dropdown"]').forEach(el =>
-    new bootstrap.Dropdown(el, { popperConfig: config => ({ ...config, strategy: 'fixed' }) }));
+    new bootstrap.Dropdown(el, { popperConfig: config => ({
+        ...config,
+        strategy: 'fixed',
+        // A long menu may cover its button rather than run off the screen.
+        modifiers: [...config.modifiers, { name: 'preventOverflow', options: { altAxis: true, tether: false } }]
+    }) }));
 
 // Success / error toasts rendered by Shared/_Layout from TempData.
 document.querySelectorAll('.toast').forEach(el => bootstrap.Toast.getOrCreateInstance(el).show());

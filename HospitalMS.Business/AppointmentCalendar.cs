@@ -1,8 +1,7 @@
-using System.Text;
 using HospitalMS.Business.Models;
 using HospitalMS.Data.Persistence.Entities;
 
-namespace HospitalMS.Web;
+namespace HospitalMS.Business;
 
 /// <summary>
 /// Puts an appointment into an outside calendar. Those calendars are not covered by this system's
@@ -31,16 +30,39 @@ public static class AppointmentCalendar
         + $"&startdt={Uri.EscapeDataString(a.ScheduledAtUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"))}"
         + $"&enddt={Uri.EscapeDataString(a.EndsAtUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"))}";
 
-    /// <summary>An iCalendar (RFC 5545) file. UID is stable and SEQUENCE grows, so importing again updates the entry.</summary>
-    public static string ToIcs(AppointmentResponse a)
+    /// <summary>One appointment as an iCalendar (RFC 5545) file, to import once.</summary>
+    public static string ToIcs(AppointmentResponse a) => Calendar([], [a]);
+
+    /// <summary>Appointments as a calendar to subscribe to. An appointment that is left out disappears from the subscriber.</summary>
+    public static string ToFeed(IEnumerable<AppointmentResponse> appointments) => Calendar(
+        [
+            "X-WR-CALNAME:HospitalMS appointments",
+            "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
+            "X-PUBLISHED-TTL:PT1H"
+        ],
+        appointments);
+
+    private static string Calendar(string[] properties, IEnumerable<AppointmentResponse> appointments)
     {
-        var changedAt = a.UpdatedAtUtc ?? a.CreatedAtUtc;
         string[] lines =
         [
             "BEGIN:VCALENDAR",
             "VERSION:2.0",
             "PRODID:-//HospitalMS//Appointments//EN",
             "METHOD:PUBLISH",
+            .. properties,
+            .. appointments.SelectMany(Event),
+            "END:VCALENDAR"
+        ];
+        return string.Concat(lines.Select(line => line + "\r\n"));
+    }
+
+    /// <summary>UID is stable and SEQUENCE grows, so a calendar updates the entry it already has.</summary>
+    private static string[] Event(AppointmentResponse a)
+    {
+        var changedAt = a.UpdatedAtUtc ?? a.CreatedAtUtc;
+        return
+        [
             "BEGIN:VEVENT",
             $"UID:{a.Id}@hospitalms",
             $"DTSTAMP:{changedAt.ToString(UtcFormat)}",
@@ -49,13 +71,8 @@ public static class AppointmentCalendar
             $"DTEND:{a.EndsAtUtc.ToString(UtcFormat)}",
             $"SUMMARY:{Escape(Title(a))}",
             $"STATUS:{(a.Status == AppointmentStatus.Cancelled ? "CANCELLED" : "CONFIRMED")}",
-            "END:VEVENT",
-            "END:VCALENDAR"
+            "END:VEVENT"
         ];
-
-        var ics = new StringBuilder();
-        foreach (var line in lines) ics.Append(line).Append("\r\n");
-        return ics.ToString();
     }
 
     private static string Escape(string text) => text

@@ -11,6 +11,7 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
         Guid? patientId = null,
         Guid? doctorUserId = null,
         string? status = null,
+        DateTime? fromUtc = null,
         CancellationToken cancellationToken = default)
     {
         var query = dbContext.Appointments
@@ -26,6 +27,8 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
             query = query.Where(a => a.DoctorUserId == doctorUserId.Value);
         if (!string.IsNullOrWhiteSpace(status))
             query = query.Where(a => a.Status == status);
+        if (fromUtc.HasValue)
+            query = query.Where(a => a.ScheduledAtUtc >= fromUtc.Value);
 
         var appointments = await query
             .OrderByDescending(a => a.ScheduledAtUtc)

@@ -1,0 +1,78 @@
+@model HospitalMS.Business.Models.CalendarFeedStatus
+@{
+    ViewData["Title"] = "Calendar Sync";
+    ViewData["ActivePage"] = "Appointments";
+    var newToken = ViewBag.NewToken as string;
+}
+
+<div class="page-header">
+    <div>
+        <div class="section-label">Clinic</div>
+        <h1 class="page-header-title">Calendar Sync</h1>
+        <div class="page-header-subtitle">Show your appointments in Outlook, Google Calendar or Apple Calendar.</div>
+    </div>
+    <a asp-controller="Appointments" asp-action="Index" class="pf-back-btn">Back</a>
+</div>
+
+<div class="row g-4 align-items-start">
+    <div class="col-lg-8">
+        <div class="dash-card">
+            <div class="pf-body">
+                @if (newToken is not null)
+                {
+                    <div class="pf-field mb-4">
+                        <label class="pf-label" for="feedUrl">Your private calendar link</label>
+                        <div class="d-flex gap-2">
+                            <input id="feedUrl" class="pf-input" type="text" readonly value="/calendar-feeds/@(newToken).ics" data-absolute-url />
+                            <button type="button" class="btn-primary-dash" data-copy="#feedUrl">Copy</button>
+                        </div>
+                        <div class="pf-hint">Copy it now. For safety it is not stored, so it cannot be shown again.</div>
+                    </div>
+                    <p class="fw-semibold mb-1">Add it to your calendar</p>
+                    <ul class="mb-4">
+                        <li><strong>Google Calendar</strong> (on a computer): Other calendars, + , From URL.</li>
+                        <li><strong>Outlook</strong> (on the web): Add calendar, Subscribe from web.</li>
+                        <li><strong>Apple Calendar</strong>: File, New Calendar Subscription.</li>
+                    </ul>
+                }
+                else if (Model.Enabled)
+                {
+                    <p>Calendar sync is <strong>on</strong>. If you no longer have your link, or someone else may have it, replace it. The old link stops working at once.</p>
+                }
+                else
+                {
+                    <p>Calendar sync is <strong>off</strong>. Create a private link and add it to your calendar once. New, moved and cancelled appointments then follow on their own.</p>
+                }
+
+                <div class="d-flex flex-wrap gap-2">
+                    @if (Model.Enabled)
+                    {
+                        <form asp-action="Create" method="post">
+                            <button type="submit" class="pf-btn-cancel" data-confirm="Replace your link? Calendars that use the old one stop updating.">Replace link</button>
+                        </form>
+                        <form asp-action="Disable" method="post">
+                            <button type="submit" class="pf-btn-cancel" data-confirm="Turn off calendar sync? Your link stops working.">Turn off</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <form asp-action="Create" method="post">
+                            <button type="submit" class="btn-primary-dash">Create link</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="dash-card pf-tips-card">
+            <div class="pf-tips-header">Good to know</div>
+            <ul class="pf-tips-list">
+                <li><strong>Anyone with the link</strong> can see your schedule without signing in, so do not share it.</li>
+                <li>Entries show the appointment type and the patient's <strong>initials</strong> only.</li>
+                <li>Your calendar app decides how often it checks. It can take <strong>several hours</strong> for a change to appear.</li>
+                <li>Changes made in your calendar app do not come back here.</li>
+            </ul>
+        </div>
+    </div>
+</div>

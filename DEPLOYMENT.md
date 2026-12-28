@@ -33,7 +33,8 @@ Open the site, pass the browser prompt, and create the first Admin account at
 That page works without signing in only until the first Admin exists. After that, an Admin adds every
 other account from **Add account** in the menu.
 
-The browser prompt is a second layer in front of the whole site. To drop it, remove the `auth_basic`
+The browser prompt is a second layer in front of the whole site, except doctors' calendar feeds
+(`/calendar-feeds/<secret>.ics`), which Outlook and Google fetch without a password. To drop it, remove the `auth_basic`
 lines from `deploy/deploy.sh`, but only once the first Admin account exists.
 
 ## On the server

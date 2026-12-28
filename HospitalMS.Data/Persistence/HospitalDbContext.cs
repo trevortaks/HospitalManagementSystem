@@ -112,7 +112,9 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.Property(u => u.Specialization).HasMaxLength(200);
             entity.Property(u => u.LicenseNumber).HasMaxLength(100);
             entity.Property(u => u.Bio).HasMaxLength(1000);
+            entity.Property(u => u.CalendarFeedTokenHash).HasMaxLength(64);
             entity.HasIndex(u => u.Username).IsUnique();
+            entity.HasIndex(u => u.CalendarFeedTokenHash).IsUnique();
 
             entity.HasOne(u => u.LinkedPatient)
                 .WithMany()
