@@ -52,6 +52,11 @@
                     </select>
                     <span asp-validation-for="Role" class="text-danger"></span>
                 </div>
+                <div class="mb-3">
+                    <label asp-for="MedicalRecordNumber" class="form-label">Medical record number</label>
+                    <input asp-for="MedicalRecordNumber" class="form-control" />
+                    <div class="form-text">Patient accounts only: the patient whose records this login can see.</div>
+                </div>
             }
             <button type="submit" class="btn btn-primary w-100">Create account</button>
         </form>

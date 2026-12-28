@@ -10,7 +10,7 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2 class="fw-bold">Inventory Items</h2>
-    <a asp-controller="Inventory" asp-action="CreateItem" class="btn btn-primary">+ New Item</a>
+    <a asp-roles="Admin,Pharmacist" asp-controller="Inventory" asp-action="CreateItem" class="btn btn-primary">+ New Item</a>
 </div>
 
 <form method="get" class="row g-2 mb-4">

@@ -169,4 +169,36 @@ public sealed class PortalServiceTests : IntegrationTestBase
         Assert.NotNull(session);
         Assert.Equal("10.0.0.1", session.IpAddress);
     }
+
+    [Fact]
+    public async Task BookAppointmentAsync_BooksForTheSignedInPatient()
+    {
+        using var ctx = CreateContext();
+        var id = await new PortalService(ctx).BookAppointmentAsync(
+            _userId, new BookPortalAppointmentRequest(_doctorId, DateTime.UtcNow.AddDays(1), Reason: "Cough"));
+
+        var appointment = await ctx.Appointments.SingleAsync(a => a.Id == id);
+        Assert.Equal(_patientId, appointment.PatientId);
+        Assert.Equal(_doctorId, appointment.DoctorUserId);
+    }
+
+    [Fact]
+    public async Task BookAppointmentAsync_ReturnsNull_WhenAccountHasNoPatientRecord()
+    {
+        using var ctx = CreateContext();
+        Assert.Null(await new PortalService(ctx).BookAppointmentAsync(
+            _doctorId, new BookPortalAppointmentRequest(_doctorId, DateTime.UtcNow.AddDays(1))));
+    }
+
+    [Fact]
+    public async Task BookAppointmentAsync_RefusesPastTimesBadDurationsAndNonDoctors()
+    {
+        using var ctx = CreateContext();
+        var svc = new PortalService(ctx);
+        var tomorrow = DateTime.UtcNow.AddDays(1);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => svc.BookAppointmentAsync(_userId, new(_doctorId, DateTime.UtcNow.AddDays(-1))));
+        await Assert.ThrowsAsync<ArgumentException>(() => svc.BookAppointmentAsync(_userId, new(_doctorId, tomorrow, 0)));
+        await Assert.ThrowsAsync<ArgumentException>(() => svc.BookAppointmentAsync(_userId, new(_userId, tomorrow)));
+    }
 }

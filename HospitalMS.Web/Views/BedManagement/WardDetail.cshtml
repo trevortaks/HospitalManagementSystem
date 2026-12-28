@@ -15,7 +15,7 @@
         <h2 class="fw-bold mb-0">@ward.Name</h2>
         <span class="text-muted small">@ward.WardType &bull; Floor @ward.FloorNumber</span>
     </div>
-    <a asp-controller="BedManagement" asp-action="CreateBed" asp-route-wardId="@ward.Id" class="btn btn-primary">+ Add Bed</a>
+    <a asp-roles="Admin" asp-controller="BedManagement" asp-action="CreateBed" asp-route-wardId="@ward.Id" class="btn btn-primary">+ Add Bed</a>
 </div>
 
 <div class="row mb-4">
@@ -96,7 +96,7 @@ else
                             <div class="d-flex gap-1">
                                 @if (bed.Status == "Available" && bed.IsActive)
                                 {
-                                    <a asp-controller="BedManagement" asp-action="Allocate" asp-route-bedId="@bed.Id"
+                                    <a asp-roles="Admin,Nurse,Doctor" asp-controller="BedManagement" asp-action="Allocate" asp-route-bedId="@bed.Id"
                                        class="btn btn-sm btn-outline-primary">Admit Patient</a>
                                 }
                                 @if (currentAllocation is not null)
@@ -165,7 +165,6 @@ else
                 <div class="modal-body">
                     <p>Discharging: <strong id="dischargePatientName"></strong></p>
                     <input type="hidden" name="AllocationId" id="dischargeAllocationId" />
-                    <input type="hidden" name="DischargedByUserId" value="@Context.Session.GetString("user_id")" />
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Discharge Reason</label>
                         <textarea name="DischargeReason" class="form-control" rows="2"></textarea>

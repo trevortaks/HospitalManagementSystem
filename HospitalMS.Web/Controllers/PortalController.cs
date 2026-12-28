@@ -43,12 +43,7 @@ public sealed class PortalController(IHttpClientFactory f) : AppController(f)
     public async Task<IActionResult> Doctors(CancellationToken cancellationToken)
     {
         var client = Api();
-        var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
-        var doctors = users
-            .Where(u => u.Role == "Doctor")
-            .Select(u => new { u.Id, Name = $"{u.FirstName} {u.LastName}".Trim().Length > 0 ? $"{u.FirstName} {u.LastName}".Trim() : u.Username })
-            .ToList();
-        return Json(doctors);
+        return Json(await GetStaffAsync(client, cancellationToken, "Doctor"));
     }
 
     [HttpPost("book-appointment")]
@@ -56,33 +51,10 @@ public sealed class PortalController(IHttpClientFactory f) : AppController(f)
     {
         var client = Api();
 
-        // Resolve the patient's own PatientId from the portal profile
-        var profileResponse = await client.GetAsync("/api/portal/profile", cancellationToken);
-        if (!profileResponse.IsSuccessStatusCode)
-        {
-            TempData["Error"] = "Unable to retrieve your patient profile. Please try again.";
-            return RedirectToAction(nameof(Appointments));
-        }
-
-        var profile = await profileResponse.Content.ReadFromJsonAsync<PortalProfileResponse>(cancellationToken);
-        if (profile is null)
-        {
-            TempData["Error"] = "Unable to retrieve your patient profile. Please try again.";
-            return RedirectToAction(nameof(Appointments));
-        }
-
-        var apptRequest = new CreateAppointmentRequest(
-            profile.PatientId,
-            request.DoctorUserId,
-            request.ScheduledAtUtc,
-            request.DurationMinutes,
-            request.Type,
-            request.Reason);
-
-        var response = await client.PostAsJsonAsync("/api/appointments", apptRequest, cancellationToken);
+        var response = await client.PostAsJsonAsync("/api/portal/appointments", request, cancellationToken);
 
         if (!response.IsSuccessStatusCode)
-            TempData["Error"] = "Failed to book appointment. Please check the selected date and try again.";
+            TempData["Error"] = await ApiErrorAsync(response, "Failed to book appointment. Please check the selected date and try again.", cancellationToken);
         else
             TempData["SuccessMessage"] = "Appointment requested successfully.";
 

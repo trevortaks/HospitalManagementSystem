@@ -4,7 +4,7 @@
     ViewData["Title"] = "Create Purchase Order";
     var suppliers = (IReadOnlyList<SupplierResponse>)ViewBag.Suppliers;
     var items = (IReadOnlyList<InventoryItemResponse>)ViewBag.Items;
-    var staff = (IReadOnlyList<UserSummary>)ViewBag.Staff;
+    var staff = (IReadOnlyList<StaffMember>)ViewBag.Staff;
 }
 
 <div class="mb-4">
@@ -39,7 +39,7 @@
                             <option value="">Select staff member...</option>
                             @foreach (var u in staff)
                             {
-                                <option value="@u.Id">@u.Username (@u.Role)</option>
+                                <option value="@u.Id">@u.Name (@u.Role)</option>
                             }
                         </select>
                     </div>

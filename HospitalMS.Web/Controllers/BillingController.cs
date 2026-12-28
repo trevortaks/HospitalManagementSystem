@@ -1,4 +1,5 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -42,16 +43,10 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
         var invoice = await response.Content.ReadFromJsonAsync<InvoiceResponse>(cancellationToken);
         if (invoice is null) return NotFound();
 
-        var chargeItems = await client.GetFromJsonAsync<IReadOnlyList<ChargeItemResponse>>(
-            "/api/charge-items?activeOnly=true", cancellationToken) ?? [];
+        var chargeItems = await GetIfAllowedAsync<IReadOnlyList<ChargeItemResponse>>(
+            client, "/api/charge-items?activeOnly=true", cancellationToken) ?? [];
 
-        var usersResponse = await client.GetAsync("/api/users", cancellationToken);
-        IReadOnlyList<UserSummary> accountsStaff = [];
-        if (usersResponse.IsSuccessStatusCode)
-        {
-            var all = await usersResponse.Content.ReadFromJsonAsync<IReadOnlyList<UserSummary>>(cancellationToken) ?? [];
-            accountsStaff = [.. all.Where(u => u.Role is "AccountsManager" or "Admin")];
-        }
+        var accountsStaff = await GetStaffAsync(client, cancellationToken, "AccountsManager", "Admin");
 
         var claimsResponse = await client.GetAsync($"/api/insurance/claims/{id}", cancellationToken);
         IReadOnlyList<InsuranceClaimResponse> claims = [];
@@ -79,16 +74,11 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
     }
 
     [HttpGet("invoices/create")]
+    [RequireSession(UserRoles.Admin, UserRoles.AccountsManager, UserRoles.Receptionist)]
     public async Task<IActionResult> CreateInvoice([FromQuery] Guid? patientId, [FromQuery] Guid? encounterId, CancellationToken cancellationToken)
     {
         var client = Api();
-        var usersResponse = await client.GetAsync("/api/users", cancellationToken);
-        IReadOnlyList<UserSummary> staff = [];
-        if (usersResponse.IsSuccessStatusCode)
-        {
-            var all = await usersResponse.Content.ReadFromJsonAsync<IReadOnlyList<UserSummary>>(cancellationToken) ?? [];
-            staff = [.. all.Where(u => u.Role is "AccountsManager" or "Admin" or "Receptionist")];
-        }
+        var staff = await GetStaffAsync(client, cancellationToken, "AccountsManager", "Admin", "Receptionist");
 
         ViewBag.Staff = staff;
         ViewBag.PreselectedPatientId = patientId;
@@ -99,6 +89,7 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
     }
 
     [HttpPost("invoices/create")]
+    [RequireSession(UserRoles.Admin, UserRoles.AccountsManager, UserRoles.Receptionist)]
     public async Task<IActionResult> CreateInvoice(CreateInvoiceRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
@@ -177,6 +168,7 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
     }
 
     [HttpGet("charge-items/create")]
+    [RequireSession(UserRoles.Admin)]
     public IActionResult CreateChargeItem()
     {
         ViewData["Title"] = "New Charge Item";
@@ -185,6 +177,7 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
     }
 
     [HttpPost("charge-items/create")]
+    [RequireSession(UserRoles.Admin)]
     public async Task<IActionResult> CreateChargeItem(CreateChargeItemRequest request, CancellationToken cancellationToken)
     {
         var client = Api();

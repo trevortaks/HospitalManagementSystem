@@ -1,4 +1,5 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -21,10 +22,12 @@ public sealed class LabController(IHttpClientFactory f) : AppController(f)
     }
 
     [HttpGet("panels/create")]
+    [RequireSession(UserRoles.Admin)]
     public IActionResult CreatePanel() =>
         View(new CreateLabOrderPanelRequest(string.Empty, string.Empty));
 
     [HttpPost("panels/create")]
+    [RequireSession(UserRoles.Admin)]
     public async Task<IActionResult> CreatePanel(CreateLabOrderPanelRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
@@ -67,6 +70,7 @@ public sealed class LabController(IHttpClientFactory f) : AppController(f)
     }
 
     [HttpGet("orders/create")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> CreateOrder(
         [FromQuery] Guid? encounterId,
         [FromQuery] Guid? patientId,
@@ -75,11 +79,10 @@ public sealed class LabController(IHttpClientFactory f) : AppController(f)
         var client = Api();
         var panels = await client.GetFromJsonAsync<IReadOnlyList<LabOrderPanelResponse>>(
             "/api/lab-panels?activeOnly=true", cancellationToken) ?? [];
-        var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>(
-            "/api/users", cancellationToken) ?? [];
+        var users = await GetStaffAsync(client, cancellationToken);
 
         ViewBag.Panels = panels;
-        ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+        ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
         ViewBag.PreselectedEncounterId = encounterId;
         ViewBag.PreselectedPatientId = patientId;
 
@@ -90,6 +93,7 @@ public sealed class LabController(IHttpClientFactory f) : AppController(f)
     }
 
     [HttpPost("orders/create")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> CreateOrder(CreateLabOrderRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
@@ -98,9 +102,9 @@ public sealed class LabController(IHttpClientFactory f) : AppController(f)
         {
             ModelState.AddModelError(string.Empty, "Failed to create lab order.");
             var panels = await client.GetFromJsonAsync<IReadOnlyList<LabOrderPanelResponse>>("/api/lab-panels?activeOnly=true", cancellationToken) ?? [];
-            var users  = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
+            var users  = await GetStaffAsync(client, cancellationToken);
             ViewBag.Panels  = panels;
-            ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+            ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
             return View(request);
         }
         return RedirectToAction(nameof(Orders), new { patientId = request.PatientId });
@@ -113,7 +117,7 @@ public sealed class LabController(IHttpClientFactory f) : AppController(f)
         var order = await client.GetFromJsonAsync<LabOrderResponse>($"/api/lab-orders/{id}", cancellationToken);
         if (order is null) return NotFound();
 
-        var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
+        var users = await GetStaffAsync(client, cancellationToken);
         ViewBag.LabTechnicians = users.Where(u => u.Role is "LabTechnician" or "Radiologist" or "Administrator").ToList();
         return View(order);
     }

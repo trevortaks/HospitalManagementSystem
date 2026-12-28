@@ -10,7 +10,7 @@
         _                                                         => "appt-badge--confirmed"
     };
 
-    var labTechs = ViewBag.LabTechnicians as IReadOnlyList<HospitalMS.Business.Models.UserSummary> ?? [];
+    var labTechs = ViewBag.LabTechnicians as IReadOnlyList<HospitalMS.Business.Models.StaffMember> ?? [];
 }
 
 <div class="page-header">
@@ -152,7 +152,7 @@
                                 <option value="">— Select technician —</option>
                                 @foreach (var u in labTechs)
                                 {
-                                    <option value="@u.Id">@u.Username (@u.Role)</option>
+                                    <option value="@u.Id">@u.Name (@u.Role)</option>
                                 }
                             </select>
                         </div>

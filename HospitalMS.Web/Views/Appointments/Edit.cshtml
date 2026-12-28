@@ -111,7 +111,7 @@
                 <ul class="pf-tips-list">
                     @if (appointment is not null)
                     {
-                        <li>
+                        <li asp-roles="Admin,Doctor,Nurse">
                             <a asp-controller="Encounters" asp-action="Create"
                                asp-route-patientId="@appointment.PatientId"
                                asp-route-appointmentId="@apptId"

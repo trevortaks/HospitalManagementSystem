@@ -3,7 +3,7 @@
 @{
     Layout = "_Layout";
     var txs = (IReadOnlyList<StockTransactionResponse>)ViewBag.Transactions;
-    var staff = (IReadOnlyList<UserSummary>)ViewBag.Staff;
+    var staff = (IReadOnlyList<StaffMember>)ViewBag.Staff;
 }
 
 <div class="mb-3">
@@ -128,7 +128,7 @@
                                 <option value="">Staff member...</option>
                                 @foreach (var u in staff)
                                 {
-                                    <option value="@u.Id">@u.Username</option>
+                                    <option value="@u.Id">@u.Name</option>
                                 }
                             </select>
                         </div>
@@ -154,7 +154,7 @@
                                 <option value="">Staff member...</option>
                                 @foreach (var u in staff)
                                 {
-                                    <option value="@u.Id">@u.Username</option>
+                                    <option value="@u.Id">@u.Name</option>
                                 }
                             </select>
                         </div>
@@ -180,7 +180,7 @@
                                 <option value="">Staff member...</option>
                                 @foreach (var u in staff)
                                 {
-                                    <option value="@u.Id">@u.Username</option>
+                                    <option value="@u.Id">@u.Name</option>
                                 }
                             </select>
                         </div>

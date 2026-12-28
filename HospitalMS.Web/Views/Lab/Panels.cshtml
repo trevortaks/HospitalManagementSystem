@@ -9,7 +9,7 @@
         <h1 class="page-header-title">Lab Order Panels</h1>
         <div class="page-header-subtitle">Total: <strong>@Model.Count</strong></div>
     </div>
-    <a asp-action="CreatePanel" class="btn-primary-dash">
+    <a asp-roles="Admin" asp-action="CreatePanel" class="btn-primary-dash">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
         </svg>
@@ -23,7 +23,7 @@
         <div class="patients-empty">
             <h3 class="patients-empty-title">No panels yet</h3>
             <p class="patients-empty-text">Add the first lab order panel to enable lab ordering.</p>
-            <a asp-action="CreatePanel" class="btn-primary-dash">Add Panel</a>
+            <a asp-roles="Admin" asp-action="CreatePanel" class="btn-primary-dash">Add Panel</a>
         </div>
     }
     else

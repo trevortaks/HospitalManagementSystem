@@ -6,7 +6,7 @@
     var currentStatus = (string?)ViewBag.Status;
     var rooms    = (IReadOnlyList<RoomResponse>)ViewBag.Rooms;
     var equipment = (IReadOnlyList<EquipmentResponse>)ViewBag.Equipment;
-    var staff    = (IReadOnlyList<UserSummary>)ViewBag.Staff;
+    var staff    = (IReadOnlyList<StaffMember>)ViewBag.Staff;
     var statuses = new[] { "Open", "InProgress", "OnHold", "Resolved", "Closed" };
     var priorities = new[] { "Low", "Medium", "High", "Critical" };
     var reqTypes   = new[] { "Corrective", "Preventive", "Emergency", "Inspection" };
@@ -140,7 +140,7 @@ else
                                 <option value="">Select...</option>
                                 @foreach (var u in staff)
                                 {
-                                    <option value="@u.Id">@u.Username</option>
+                                    <option value="@u.Id">@u.Name</option>
                                 }
                             </select>
                         </div>

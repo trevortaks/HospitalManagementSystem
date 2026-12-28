@@ -5,7 +5,7 @@
     ViewData["ActivePage"] = "Appointments";
 
     var patients = ViewBag.Patients as IReadOnlyList<HospitalMS.Business.Models.PatientResponse> ?? [];
-    var doctors  = ViewBag.Doctors  as IReadOnlyList<HospitalMS.Business.Models.UserSummary>    ?? [];
+    var doctors  = ViewBag.Doctors  as IReadOnlyList<HospitalMS.Business.Models.StaffMember>    ?? [];
 }
 
 <div class="page-header">
@@ -65,7 +65,7 @@
                                 <option value="">— Select doctor —</option>
                                 @foreach (var d in doctors)
                                 {
-                                    <option value="@d.Id">@d.Username (@d.Role)</option>
+                                    <option value="@d.Id">@d.Name (@d.Role)</option>
                                 }
                             </select>
                             <span asp-validation-for="DoctorUserId" class="pf-error"></span>

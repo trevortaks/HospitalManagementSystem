@@ -43,10 +43,10 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
     {
         var client = Api();
         var patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>("/api/patients", cancellationToken) ?? [];
-        var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
+        var users = await GetStaffAsync(client, cancellationToken);
 
         ViewBag.Patients = patients;
-        ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+        ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
         ViewBag.PreselectedPatientId = patientId;
         ViewBag.PreselectedAppointmentId = appointmentId;
 
@@ -67,9 +67,9 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
         {
             ModelState.AddModelError(string.Empty, "Failed to create encounter.");
             var patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>("/api/patients", cancellationToken) ?? [];
-            var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
+            var users = await GetStaffAsync(client, cancellationToken);
             ViewBag.Patients = patients;
-            ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+            ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
             return View(request);
         }
 

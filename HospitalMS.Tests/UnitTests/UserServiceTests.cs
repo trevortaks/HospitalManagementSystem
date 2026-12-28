@@ -178,4 +178,49 @@ public sealed class UserServiceTests : IntegrationTestBase
         await Assert.ThrowsAsync<KeyNotFoundException>(
             () => service.ToggleActiveAsync(Guid.NewGuid()));
     }
+
+    [Fact]
+    public async Task GetStaffAsync_ListsActiveStaffOnly_WithDisplayNames()
+    {
+        var doctor = TestFixtures.CreateUser(username: "doc", role: UserRoles.Doctor);
+        (doctor.FirstName, doctor.LastName) = ("Ada", "Moyo");
+        var nurse = TestFixtures.CreateUser(username: "nina", role: UserRoles.Nurse);
+        (nurse.FirstName, nurse.LastName) = (null, null);
+        var inactive = TestFixtures.CreateUser(username: "gone", role: UserRoles.Doctor);
+        inactive.IsActive = false;
+        Context.Users.AddRange(doctor, nurse, inactive, TestFixtures.CreateUser(username: "pat", role: UserRoles.Patient));
+        await Context.SaveChangesAsync();
+
+        await using var ctx = CreateContext();
+        var staff = await CreateService(ctx).GetStaffAsync();
+
+        Assert.Equal(["Ada Moyo", "nina"], staff.Select(s => s.Name));
+    }
+
+    [Fact]
+    public async Task RegisterAsync_LinksAPatientAccountToItsRecord_Once()
+    {
+        var patient = TestFixtures.CreatePatient();
+        Context.Patients.Add(patient);
+        await Context.SaveChangesAsync();
+
+        await using var ctx = CreateContext();
+        var service = CreateService(ctx);
+        var result = await service.RegisterAsync(new RegisterRequest(
+            "pat", "p@test.com", "Password1!", UserRoles.Patient, $" {patient.MedicalRecordNumber} "));
+
+        Assert.Equal(patient.Id, (await ctx.Users.FindAsync(result.UserId))!.LinkedPatientId);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.RegisterAsync(new RegisterRequest(
+            "pat2", "p2@test.com", "Password1!", UserRoles.Patient, patient.MedicalRecordNumber)));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("unknown")]
+    public async Task RegisterAsync_RefusesAPatientAccount_WithoutAKnownRecord(string? mrn)
+    {
+        await using var ctx = CreateContext();
+        await Assert.ThrowsAsync<ArgumentException>(() => CreateService(ctx).RegisterAsync(
+            new RegisterRequest("pat", "p@test.com", "Password1!", UserRoles.Patient, mrn)));
+    }
 }

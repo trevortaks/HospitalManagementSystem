@@ -25,9 +25,9 @@
 <div class="page-header">
     <div>
         <h1 class="page-header-title">Dashboard</h1>
-        <div class="page-header-subtitle">@DateTime.UtcNow.ToString("dddd, MMMM d, yyyy") — Admin Overview</div>
+        <div class="page-header-subtitle">@DateTime.UtcNow.ToString("dddd, MMMM d, yyyy") — @(Context.Session.GetString("role")) Overview</div>
     </div>
-    <a asp-controller="Patients" asp-action="Create" class="btn btn-sm"
+    <a asp-roles="Admin,Receptionist" asp-controller="Patients" asp-action="Create" class="btn btn-sm"
        style="background:linear-gradient(135deg,#2e37a4,#0e9fd4);color:white;border:none;border-radius:8px;padding:.5rem 1rem;font-weight:600;font-size:.85rem">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align:-2px;margin-right:.35rem">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
@@ -38,7 +38,7 @@
 
 <!-- Stat cards -->
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3">
+    <div asp-roles="Admin,Receptionist" class="col-sm-6 col-xl-3">
         <div class="stat-card">
             <div class="stat-icon stat-icon--blue">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -56,7 +56,7 @@
             </div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl-3">
+    <div asp-roles="Admin,AccountsManager" class="col-sm-6 col-xl-3">
         <div class="stat-card">
             <div class="stat-icon stat-icon--teal">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -75,7 +75,7 @@
             </div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl-3">
+    <div asp-roles="Admin,AccountsManager" class="col-sm-6 col-xl-3">
         <div class="stat-card">
             <div class="stat-icon stat-icon--orange">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -92,7 +92,7 @@
             </div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl-3">
+    <div asp-roles="Admin,AccountsManager" class="col-sm-6 col-xl-3">
         <div class="stat-card">
             <div class="stat-icon stat-icon--purple">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -135,7 +135,7 @@
             <div class="stat-body"><div class="stat-value">@Model.TotalNurses</div><div class="stat-label">Nurses</div></div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl-3">
+    <div asp-roles="Admin,HRManager" class="col-sm-6 col-xl-3">
         <div class="stat-card">
             <div class="stat-icon stat-icon--blue">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -145,7 +145,7 @@
             <div class="stat-body"><div class="stat-value">@Model.HRSummary?.ActiveEmployees</div><div class="stat-label">Active Employees</div></div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl-3">
+    <div asp-roles="Admin,HRManager" class="col-sm-6 col-xl-3">
         <div class="stat-card">
             <div class="stat-icon stat-icon--orange">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -163,7 +163,7 @@
 
 <!-- Bottom row -->
 <div class="row g-3">
-    <div class="col-lg-8">
+    <div asp-roles="Admin,Receptionist" class="col-lg-8">
         <div class="dash-card h-100">
             <div class="dash-card-header">
                 <h2 class="dash-card-title">Recent Patients</h2>
@@ -212,7 +212,7 @@
         </div>
     </div>
 
-    <div class="col-lg-4">
+    <div asp-roles="Admin" class="col-lg-4">
         <div class="dash-card h-100">
             <div class="dash-card-header">
                 <h2 class="dash-card-title">Staff</h2>

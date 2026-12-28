@@ -9,7 +9,7 @@
         <h1 class="page-header-title">Medications Catalogue</h1>
         <div class="page-header-subtitle">Total: <strong>@Model.Count</strong></div>
     </div>
-    <a asp-action="Create" class="btn-primary-dash">
+    <a asp-roles="Admin,Doctor" asp-action="Create" class="btn-primary-dash">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
         </svg>
@@ -44,7 +44,7 @@
             </div>
             <h3 class="patients-empty-title">No medications yet</h3>
             <p class="patients-empty-text">Add the first medication to the catalogue.</p>
-            <a asp-action="Create" class="btn-primary-dash">
+            <a asp-roles="Admin,Doctor" asp-action="Create" class="btn-primary-dash">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
                 </svg>
@@ -110,7 +110,7 @@
                                         </svg>
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-end pt-dropdown shadow-sm">
-                                        <li>
+                                        <li asp-roles="Admin,Doctor">
                                             <a class="dropdown-item pt-dropdown-item" asp-action="Edit" asp-route-id="@m.Id">
                                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
@@ -119,7 +119,7 @@
                                                 Edit
                                             </a>
                                         </li>
-                                        <li>
+                                        <li asp-roles="Admin">
                                             <form asp-action="ToggleActive" asp-route-id="@m.Id" method="post" class="d-inline">
                                                 @Html.AntiForgeryToken()
                                                 <button type="submit" class="dropdown-item pt-dropdown-item @(m.IsActive ? "pt-dropdown-danger" : "")">

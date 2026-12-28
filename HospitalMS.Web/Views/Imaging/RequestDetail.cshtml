@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = $"Imaging — {Model.Modality}";
     ViewData["ActivePage"] = "Imaging";
-    var radiologists = ViewBag.Radiologists as IReadOnlyList<HospitalMS.Business.Models.UserSummary> ?? [];
+    var radiologists = ViewBag.Radiologists as IReadOnlyList<HospitalMS.Business.Models.StaffMember> ?? [];
 }
 
 <div class="page-header">
@@ -94,7 +94,7 @@ else if (Model.Status != ImagingRequestStatus.Cancelled)
                         <option value="">— Select radiologist —</option>
                         @foreach (var u in radiologists)
                         {
-                            <option value="@u.Id">@u.Username (@u.Role)</option>
+                            <option value="@u.Id">@u.Name (@u.Role)</option>
                         }
                     </select>
                 </div>

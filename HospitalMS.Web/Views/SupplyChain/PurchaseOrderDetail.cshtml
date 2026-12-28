@@ -3,7 +3,7 @@
 @{
     Layout = "_Layout";
     var receipts = (IReadOnlyList<GoodsReceiptResponse>)ViewBag.Receipts;
-    var staff = (IReadOnlyList<UserSummary>)ViewBag.Staff;
+    var staff = (IReadOnlyList<StaffMember>)ViewBag.Staff;
     var canReceive = Model.Status is "Approved" or "PartiallyReceived";
     var canSubmit = Model.Status == "Draft";
     var canApprove = Model.Status == "Submitted";
@@ -137,7 +137,7 @@
                             <option value="">Select staff member...</option>
                             @foreach (var u in staff)
                             {
-                                <option value="@u.Id">@u.Username</option>
+                                <option value="@u.Id">@u.Name</option>
                             }
                         </select>
                     </div>

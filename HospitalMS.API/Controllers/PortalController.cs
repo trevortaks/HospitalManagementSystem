@@ -54,6 +54,22 @@ public sealed class PortalController(IPortalService portalService) : ControllerB
         return Ok(appointments);
     }
 
+    [HttpPost("appointments")]
+    public async Task<IActionResult> BookAppointment(
+        [FromBody] BookPortalAppointmentRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+
+        try
+        {
+            var id = await portalService.BookAppointmentAsync(userId.Value, request, cancellationToken);
+            return id is null ? NotFound(new { message = "No patient record linked to this account." }) : Ok(new { id });
+        }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+    }
+
     [HttpGet("encounters")]
     public async Task<IActionResult> GetEncounters(CancellationToken cancellationToken)
     {

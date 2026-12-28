@@ -4,12 +4,13 @@ using HospitalMS.Business;
 using HospitalMS.Common.Extensions;
 using HospitalMS.Data.Extensions;
 using HospitalMS.ServiceDefaults.Extensions;
+using HospitalMS.Web.Filters;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options => options.Filters.Add<ApiErrorFilter>());
 builder.Services.AddHospitalDataAccess(builder.Configuration);
 builder.Services.AddHospitalSecurity(builder.Configuration);
 builder.Services.AddHospitalBusinessServices();

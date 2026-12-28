@@ -1,4 +1,5 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -29,14 +30,15 @@ public sealed class ImagingController(IHttpClientFactory f) : AppController(f)
     }
 
     [HttpGet("create")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> Create(
         [FromQuery] Guid? encounterId,
         [FromQuery] Guid? patientId,
         CancellationToken cancellationToken)
     {
         var client = Api();
-        var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
-        ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+        var users = await GetStaffAsync(client, cancellationToken);
+        ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
         ViewBag.PreselectedEncounterId = encounterId;
         ViewBag.PreselectedPatientId = patientId;
 
@@ -48,6 +50,7 @@ public sealed class ImagingController(IHttpClientFactory f) : AppController(f)
     }
 
     [HttpPost("create")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> Create(CreateImagingRequestRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
@@ -55,8 +58,8 @@ public sealed class ImagingController(IHttpClientFactory f) : AppController(f)
         if (!response.IsSuccessStatusCode)
         {
             ModelState.AddModelError(string.Empty, "Failed to create imaging request.");
-            var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
-            ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+            var users = await GetStaffAsync(client, cancellationToken);
+            ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
             return View(request);
         }
         return RedirectToAction(nameof(Index), new { patientId = request.PatientId });
@@ -69,8 +72,8 @@ public sealed class ImagingController(IHttpClientFactory f) : AppController(f)
         var request = await client.GetFromJsonAsync<ImagingRequestResponse>($"/api/imaging-requests/{id}", cancellationToken);
         if (request is null) return NotFound();
 
-        var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
-        ViewBag.Radiologists = users.Where(u => u.Role is "Radiologist" or "Administrator").ToList();
+        var users = await GetStaffAsync(client, cancellationToken);
+        ViewBag.Radiologists = users.Where(u => u.Role == "Radiologist").ToList();
         return View(request);
     }
 

@@ -273,7 +273,7 @@
                                 }
                             </button>
                         </li>
-                        <li class="nav-item" role="presentation">
+                        <li asp-roles="Admin,Doctor,Nurse" class="nav-item" role="presentation">
                             <button class="nav-link px-3 py-2" id="tab-enc" data-bs-toggle="tab" data-bs-target="#pane-enc" type="button">
                                 Encounters
                                 @if (Model.Encounters.Any())
@@ -282,7 +282,7 @@
                                 }
                             </button>
                         </li>
-                        <li class="nav-item" role="presentation">
+                        <li asp-roles="Admin,Doctor,Pharmacist" class="nav-item" role="presentation">
                             <button class="nav-link px-3 py-2" id="tab-rx" data-bs-toggle="tab" data-bs-target="#pane-rx" type="button">
                                 Prescriptions
                                 @if (Model.Prescriptions.Any())
@@ -291,7 +291,7 @@
                                 }
                             </button>
                         </li>
-                        <li class="nav-item" role="presentation">
+                        <li asp-roles="Admin,Doctor,Nurse,LabTechnician" class="nav-item" role="presentation">
                             <button class="nav-link px-3 py-2" id="tab-lab" data-bs-toggle="tab" data-bs-target="#pane-lab" type="button">
                                 Lab Orders
                                 @if (Model.LabOrders.Any())
@@ -300,7 +300,7 @@
                                 }
                             </button>
                         </li>
-                        <li class="nav-item" role="presentation">
+                        <li asp-roles="Admin,Doctor,Nurse,Radiologist" class="nav-item" role="presentation">
                             <button class="nav-link px-3 py-2" id="tab-img" data-bs-toggle="tab" data-bs-target="#pane-img" type="button">
                                 Imaging
                                 @if (Model.ImagingRequests.Any())
@@ -309,7 +309,7 @@
                                 }
                             </button>
                         </li>
-                        <li class="nav-item" role="presentation">
+                        <li asp-roles="Admin,AccountsManager,Doctor,Receptionist" class="nav-item" role="presentation">
                             <button class="nav-link px-3 py-2" id="tab-inv" data-bs-toggle="tab" data-bs-target="#pane-inv" type="button">
                                 Invoices
                                 @if (Model.Invoices.Any())

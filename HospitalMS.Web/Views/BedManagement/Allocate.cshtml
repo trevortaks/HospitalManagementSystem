@@ -2,7 +2,8 @@
 @{
     Layout = "_Layout";
     var bed = (BedResponse?)ViewBag.Bed;
-    var staff = (IReadOnlyList<UserSummary>?)ViewBag.Staff ?? [];
+    var staff = (IReadOnlyList<StaffMember>?)ViewBag.Staff ?? [];
+    var patients = (IReadOnlyList<PatientResponse>?)ViewBag.Patients ?? [];
 }
 
 <div class="mb-4">
@@ -24,8 +25,14 @@
         <form asp-controller="BedManagement" asp-action="Allocate" asp-route-bedId="@bed?.Id" method="post">
             <input type="hidden" name="BedId" value="@bed?.Id" />
             <div class="mb-3">
-                <label class="form-label fw-semibold">Patient ID</label>
-                <input name="PatientId" class="form-control" placeholder="Patient UUID" required />
+                <label class="form-label fw-semibold" for="PatientId">Patient</label>
+                <select name="PatientId" id="PatientId" class="form-select" required>
+                    <option value="">Select patient...</option>
+                    @foreach (var p in patients)
+                    {
+                        <option value="@p.Id">@p.FirstName @p.LastName (@p.MedicalRecordNumber)</option>
+                    }
+                </select>
             </div>
             <div class="mb-3">
                 <label class="form-label fw-semibold">Admitted By</label>
@@ -33,7 +40,7 @@
                     <option value="">Select staff member...</option>
                     @foreach (var u in staff)
                     {
-                        <option value="@u.Id">@u.Username (@u.Role)</option>
+                        <option value="@u.Id">@u.Name (@u.Role)</option>
                     }
                 </select>
             </div>

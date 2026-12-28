@@ -38,7 +38,7 @@
         <h1 class="page-header-title">Appointments</h1>
         <div class="page-header-subtitle">Total: <strong>@Model.Count</strong></div>
     </div>
-    <a asp-action="Create" class="btn-primary-dash">
+    <a asp-roles="Admin,Doctor,Receptionist" asp-action="Create" class="btn-primary-dash">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
         </svg>
@@ -89,7 +89,7 @@
             </div>
             <h3 class="patients-empty-title">No appointments yet</h3>
             <p class="patients-empty-text">Book the first appointment to get started.</p>
-            <a asp-action="Create" class="btn-primary-dash">
+            <a asp-roles="Admin,Doctor,Receptionist" asp-action="Create" class="btn-primary-dash">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
                 </svg>
@@ -179,7 +179,7 @@
                                         </svg>
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-end pt-dropdown shadow-sm">
-                                        <li>
+                                        <li asp-roles="Admin,Doctor,Receptionist">
                                             <a class="dropdown-item pt-dropdown-item" asp-action="Edit" asp-route-id="@a.Id">
                                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
@@ -188,7 +188,7 @@
                                                 Edit
                                             </a>
                                         </li>
-                                        <li>
+                                        <li asp-roles="Admin,Nurse,Doctor">
                                             <button type="button" class="dropdown-item pt-dropdown-item"
                                                     data-bs-toggle="modal" data-bs-target="#vitalsModal"
                                                     data-appt-id="@a.Id"
@@ -209,7 +209,7 @@
                                                 @(a.PreConsultVitals is not null ? "Update Vitals" : "Record Vitals")
                                             </button>
                                         </li>
-                                        <li>
+                                        <li asp-roles="Admin,Doctor,Nurse">
                                             <a class="dropdown-item pt-dropdown-item"
                                                asp-controller="Encounters" asp-action="Create"
                                                asp-route-patientId="@a.PatientId" asp-route-appointmentId="@a.Id">
@@ -236,7 +236,7 @@
                                         @if (a.Status != AppointmentStatus.Cancelled && a.Status != AppointmentStatus.Completed)
                                         {
                                             <li><hr class="dropdown-divider my-1"></li>
-                                            <li>
+                                            <li asp-roles="Admin,Doctor,Receptionist">
                                                 <button type="button" class="dropdown-item pt-dropdown-item pt-dropdown-danger"
                                                         data-cancel-appt="@a.Id" data-patient-name="@a.PatientName">
                                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

@@ -38,6 +38,13 @@ public sealed record PortalAppointmentResponse(
     string? Notes,
     string DoctorName);
 
+public sealed record BookPortalAppointmentRequest(
+    Guid DoctorUserId,
+    DateTime ScheduledAtUtc,
+    int DurationMinutes = 30,
+    string Type = "General",
+    string? Reason = null);
+
 public sealed record PortalEncounterResponse(
     Guid Id,
     DateTime StartedAtUtc,

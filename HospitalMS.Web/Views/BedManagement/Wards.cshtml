@@ -6,7 +6,7 @@
 
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h2 class="fw-bold">Wards</h2>
-    <a asp-controller="BedManagement" asp-action="CreateWard" class="btn btn-primary">+ New Ward</a>
+    <a asp-roles="Admin" asp-controller="BedManagement" asp-action="CreateWard" class="btn btn-primary">+ New Ward</a>
 </div>
 
 @if (!Model.Any())

@@ -4,9 +4,7 @@
     ViewData["ActivePage"] = "Dashboard";
 
     var s = Model.Doctor;
-    var displayName = (!string.IsNullOrWhiteSpace(s.FirstName) || !string.IsNullOrWhiteSpace(s.LastName))
-        ? $"Dr. {s.FirstName} {s.LastName}".Trim()
-        : $"Dr. {s.Username}";
+    var displayName = $"Dr. {s.Name}";
 
     string ApptStatusColor(string st) => st switch
     {
@@ -177,7 +175,7 @@
                                 <div class="fw-semibold small text-truncate">@e.PatientName</div>
                                 <div class="text-muted" style="font-size:.75rem">@e.EncounterType · @e.StartedAtUtc.ToString("HH:mm")</div>
                             </div>
-                            <a asp-controller="Encounters" asp-action="Details" asp-route-id="@e.Id"
+                            <a asp-controller="Encounters" asp-action="Detail" asp-route-id="@e.Id"
                                class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:.72rem">Open</a>
                         </div>
                     }

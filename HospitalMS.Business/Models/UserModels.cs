@@ -18,6 +18,9 @@ public sealed record UserSummary(
     string? LicenseNumber = null,
     string? Bio = null);
 
+/// <summary>What any signed-in user may see about a staff member.</summary>
+public sealed record StaffMember(Guid Id, string Name, string Role);
+
 public sealed record UpdateUserProfileRequest(
     string? FirstName = null,
     string? LastName = null,

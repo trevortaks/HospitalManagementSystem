@@ -1,4 +1,5 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,6 +21,7 @@ public sealed class InsuranceWebController(IHttpClientFactory f) : AppController
     }
 
     [HttpGet("providers/create")]
+    [RequireSession(UserRoles.Admin)]
     public IActionResult CreateProvider()
     {
         ViewData["Title"] = "New Insurance Provider";
@@ -28,6 +30,7 @@ public sealed class InsuranceWebController(IHttpClientFactory f) : AppController
     }
 
     [HttpPost("providers/create")]
+    [RequireSession(UserRoles.Admin)]
     public async Task<IActionResult> CreateProvider(CreateInsuranceProviderRequest request, CancellationToken cancellationToken)
     {
         var client = Api();

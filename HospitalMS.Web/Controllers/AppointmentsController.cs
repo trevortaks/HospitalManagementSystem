@@ -1,4 +1,5 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Constants;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -26,20 +27,21 @@ public sealed class AppointmentsController(IHttpClientFactory f) : AppController
     }
 
     [HttpGet("create")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor, UserRoles.Receptionist)]
     public async Task<IActionResult> Create(CancellationToken cancellationToken)
     {
         var client = Api();
         var patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>(
             "/api/patients", cancellationToken) ?? [];
-        var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>(
-            "/api/users", cancellationToken) ?? [];
+        var users = await GetStaffAsync(client, cancellationToken);
 
         ViewBag.Patients = patients;
-        ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+        ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
         return View(new CreateAppointmentRequest(Guid.Empty, Guid.Empty, DateTime.Today.AddHours(9)));
     }
 
     [HttpPost("create")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor, UserRoles.Receptionist)]
     public async Task<IActionResult> Create(CreateAppointmentRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
@@ -49,9 +51,9 @@ public sealed class AppointmentsController(IHttpClientFactory f) : AppController
         {
             ModelState.AddModelError(string.Empty, "Failed to create appointment.");
             var patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>("/api/patients", cancellationToken) ?? [];
-            var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
+            var users = await GetStaffAsync(client, cancellationToken);
             ViewBag.Patients = patients;
-            ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+            ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
             return View(request);
         }
 
@@ -60,6 +62,7 @@ public sealed class AppointmentsController(IHttpClientFactory f) : AppController
     }
 
     [HttpGet("{id:guid}/edit")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor, UserRoles.Receptionist)]
     public async Task<IActionResult> Edit(Guid id, CancellationToken cancellationToken)
     {
         var client = Api();
@@ -69,10 +72,10 @@ public sealed class AppointmentsController(IHttpClientFactory f) : AppController
         if (appointment is null) return NotFound();
 
         var patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>("/api/patients", cancellationToken) ?? [];
-        var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
+        var users = await GetStaffAsync(client, cancellationToken);
 
         ViewBag.Patients = patients;
-        ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+        ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
         ViewBag.Appointment = appointment;
         ViewBag.AppointmentId = id;
 
@@ -82,6 +85,7 @@ public sealed class AppointmentsController(IHttpClientFactory f) : AppController
     }
 
     [HttpPost("{id:guid}/edit")]
+    [RequireSession(UserRoles.Admin, UserRoles.Doctor, UserRoles.Receptionist)]
     public async Task<IActionResult> Edit(Guid id, UpdateAppointmentRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
@@ -91,9 +95,9 @@ public sealed class AppointmentsController(IHttpClientFactory f) : AppController
         {
             ModelState.AddModelError(string.Empty, "Failed to update appointment.");
             var patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>("/api/patients", cancellationToken) ?? [];
-            var users = await client.GetFromJsonAsync<IReadOnlyList<UserSummary>>("/api/users", cancellationToken) ?? [];
+            var users = await GetStaffAsync(client, cancellationToken);
             ViewBag.Patients = patients;
-            ViewBag.Doctors = users.Where(u => u.Role is "Doctor" or "Administrator").ToList();
+            ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
             ViewBag.AppointmentId = id;
             return View(request);
         }
