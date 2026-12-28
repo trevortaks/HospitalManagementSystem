@@ -14,7 +14,11 @@ public sealed record UpdateAppointmentRequest(
     int DurationMinutes,
     string Type,
     string? Reason,
-    string? Notes);
+    string? Notes,
+    /// <summary>Another doctor to take over; null keeps the current one.</summary>
+    Guid? DoctorUserId = null,
+    /// <summary>The version the user was looking at. When it is no longer the latest, nothing is saved.</summary>
+    uint? Version = null);
 
 public sealed record CancelAppointmentRequest(string? Reason);
 
@@ -64,7 +68,8 @@ public sealed record AppointmentResponse(
     DateTime CreatedAtUtc,
     DateTime? UpdatedAtUtc,
     AppointmentVitalsResponse? PreConsultVitals = null,
-    DateTime? PatientDateOfBirth = null)
+    DateTime? PatientDateOfBirth = null,
+    uint Version = 0)
 {
     public DateTime EndsAtUtc => ScheduledAtUtc.AddMinutes(DurationMinutes);
 }

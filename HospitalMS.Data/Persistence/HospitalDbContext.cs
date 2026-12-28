@@ -159,6 +159,8 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
         modelBuilder.Entity<Appointment>(entity =>
         {
             entity.HasKey(a => a.Id);
+            entity.Property(a => a.Version).IsRowVersion();
+            entity.Ignore(a => a.EndsAtUtc);
             entity.Property(a => a.Status).HasMaxLength(30).IsRequired();
             entity.Property(a => a.Type).HasMaxLength(50).IsRequired();
             entity.Property(a => a.Reason).HasMaxLength(500);

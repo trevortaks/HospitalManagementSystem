@@ -104,7 +104,7 @@ public sealed class PostgresSchemaTests : IAsyncLifetime
         var time = DateTime.UtcNow.Date.AddDays(3).AddHours(9);
 
         var booked = await CountSuccessesAsync(8, (context, i) =>
-            new PortalService(context).BookAppointmentAsync(patients[i].Id, new(doctor.Id, time)));
+            TestServices.Portal(context).BookAppointmentAsync(patients[i].Id, new(doctor.Id, time)));
 
         Assert.Equal(1, booked);
         await using var check = _database.CreateContext();

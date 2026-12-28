@@ -17,6 +17,9 @@ x-app-env: &app-env
   ConnectionStrings__postgres: Host=postgres;Port=5432;Database=hospitalms;Username=hospitalms;Password=${POSTGRES_PASSWORD:?}
   JwtSettings__Secret: ${JWT_SECRET:?}
   Security__AllowedOrigins__0: https://${SITE_ADDRESS:?}
+  # Set these in /opt/hospitalms/.env; see DEPLOYMENT.md.
+  Hospital__TimeZone: ${HOSPITAL_TIME_ZONE:-}
+  Scheduling__OverlapConstraint: ${OVERLAP_CONSTRAINT:-false}
 
 services:
   postgres:

@@ -62,20 +62,24 @@ Details are in [SECURITY.md](SECURITY.md).
 - [ ] Tell patients by email or SMS when they are linked or an appointment changes: needs a mail or SMS service
 - [ ] Portal bookings take turns on PostgreSQL, but staff bookings can still overlap them (first item to do in Phase 4)
 
-**Resume here:** Phase 4, starting with the rules for staff bookings.
+### Phase 4 and 5 plan
+Baseline when this work began: 386 tests, 374 passing and 12 skipped without PostgreSQL, 386 passing with it.
+
+| # | Milestone | Where |
+| --- | --- | --- |
+| 1 | One scheduler for every path that books, moves or revives an appointment | `AppointmentScheduler` |
+| 2 | PostgreSQL: one queue per doctor and per patient, conflict report, staged exclusion constraint | `AppointmentScheduler`, `AppointmentOverlapGuard` |
+| 3 | Doctor schedules, breaks, date changes and approved leave | `DoctorScheduleService`, `AvailabilityService` |
+| 4 | Hospital time zone; times stay in UTC in the database | `HospitalClock` |
+| 5 | Free times and calendar | `AvailabilityService`, `/appointments/calendar` |
+| 6 | Status rules and history | `AppointmentLifecycle` |
+| 7 | Reception, triage, doctor and department queues; results review; patient timeline | Phase 5 |
 
 ### Phase 4: appointment scheduling
-- [ ] Doctor working hours, leave and unavailable dates (HR leave requests exist but do not affect booking)
-- [ ] Slot generation and availability views
-- [ ] Overlap, past-date and duration rules for **staff** bookings (`AppointmentService.CreateAsync` checks nothing)
-- [ ] Database protection against double booking: a PostgreSQL exclusion constraint. Existing overlaps must be found first, or creating it fails at startup
-- [ ] A hospital time zone setting. Staff pages show UTC
-- [ ] Statuses Checked In, In Triage and Waiting for Doctor, with enforced transitions. Recording vitals currently jumps to `InProgress`
+- [ ] In progress, in the order above
 
 ### Phase 5: outpatient workflow
-- [ ] Walk-in registration, reception check-in and waiting queue
-- [ ] Results review and acknowledgement; follow-up booking from a consultation
-- [ ] Work queues for lab, imaging, pharmacy, reception and accounts (doctor, nurse, admin and patient dashboards exist)
+- [ ] After Phase 4
 
 ### Phase 6: pharmacy, inventory and billing
 - [ ] Dispensing does not touch stock: `Medication` and `InventoryItem` are not linked

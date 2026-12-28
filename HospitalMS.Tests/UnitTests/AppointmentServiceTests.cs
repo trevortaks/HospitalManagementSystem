@@ -26,7 +26,7 @@ public sealed class AppointmentServiceTests : IntegrationTestBase
     public override async Task InitializeAsync()
     {
         await base.InitializeAsync();
-        _service = new AppointmentService(Context);
+        _service = TestServices.Appointments(Context);
     }
 
     [Theory]
@@ -80,7 +80,7 @@ public sealed class AppointmentServiceTests : IntegrationTestBase
         await ctx.Appointments.AddAsync(appt);
         await ctx.SaveChangesAsync();
 
-        var svc = new AppointmentService(ctx);
+        var svc = TestServices.Appointments(ctx);
         var result = await svc.CancelAsync(appt.Id, new CancelAppointmentRequest("Patient request"));
 
         Assert.Equal(AppointmentStatus.Cancelled, result.Status);
@@ -107,7 +107,7 @@ public sealed class AppointmentServiceTests : IntegrationTestBase
         await ctx.Appointments.AddRangeAsync(appt1, appt2);
         await ctx.SaveChangesAsync();
 
-        var svc = new AppointmentService(ctx);
+        var svc = TestServices.Appointments(ctx);
         var result = await svc.GetAllAsync(patientId: _seededPatientId);
 
         Assert.All(result, a => Assert.Equal(_seededPatientId, a.PatientId));
@@ -131,7 +131,7 @@ public sealed class AppointmentServiceTests : IntegrationTestBase
     {
         var id = await SeedAppointmentAsync();
 
-        var result = await new AppointmentService(CreateContext())
+        var result = await TestServices.Appointments(CreateContext())
             .PatchStatusAsync(id, new PatchAppointmentStatusRequest(status));
 
         Assert.Equal(status, result.Status);
@@ -143,7 +143,7 @@ public sealed class AppointmentServiceTests : IntegrationTestBase
         var id = await SeedAppointmentAsync();
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
-            new AppointmentService(CreateContext()).PatchStatusAsync(id, new PatchAppointmentStatusRequest("Finished")));
+            TestServices.Appointments(CreateContext()).PatchStatusAsync(id, new PatchAppointmentStatusRequest("Finished")));
     }
 
     [Fact]
@@ -152,7 +152,7 @@ public sealed class AppointmentServiceTests : IntegrationTestBase
         var id = await SeedAppointmentAsync();
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            new AppointmentService(CreateContext()).PatchStatusAsync(id, new PatchAppointmentStatusRequest(AppointmentStatus.Cancelled)));
+            TestServices.Appointments(CreateContext()).PatchStatusAsync(id, new PatchAppointmentStatusRequest(AppointmentStatus.Cancelled)));
     }
 
     [Fact]
@@ -161,6 +161,6 @@ public sealed class AppointmentServiceTests : IntegrationTestBase
         var id = await SeedAppointmentAsync(AppointmentStatus.Cancelled);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            new AppointmentService(CreateContext()).PatchStatusAsync(id, new PatchAppointmentStatusRequest(AppointmentStatus.Completed)));
+            TestServices.Appointments(CreateContext()).PatchStatusAsync(id, new PatchAppointmentStatusRequest(AppointmentStatus.Completed)));
     }
 }

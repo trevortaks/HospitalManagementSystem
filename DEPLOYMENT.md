@@ -55,3 +55,39 @@ Everything is in `/opt/hospitalms`.
 - A release that does not become healthy is rolled back to the previous images. The database is not
   rolled back.
 - Users have to sign in again after each deploy, because sessions are kept in memory.
+
+## Settings for appointments
+
+Both are optional. Add them to `/opt/hospitalms/.env`, then run **Actions → Deploy → Run workflow**.
+
+| Setting | Meaning |
+| --- | --- |
+| `HOSPITAL_TIME_ZONE` | The hospital's time zone, as an IANA name such as `Europe/London`. Pages show and read times in this zone; the database keeps UTC. Without it, or with an unknown name (reported in the API log), the zone is UTC. |
+| `OVERLAP_CONSTRAINT` | `true` lets PostgreSQL itself refuse overlapping appointments. See below. |
+
+### Switching on the overlap constraint
+
+From this release on, every booking goes through one check that waits its turn per doctor and per patient,
+so new overlaps cannot be saved. That needs no action. The constraint is a second line of defence, and is
+switched on in stages:
+
+1. **Deploy with the setting off** (the default). Nothing in the database changes.
+2. **Read the report.** As an Admin, open **Appointments → Overlap report**. It lists overlapping
+   appointments and invalid durations and changes nothing.
+3. **Sort out the upcoming ones** by moving or cancelling them. This is never done automatically. Past
+   overlaps are history: they stay, and do not stand in the way.
+4. **Set `OVERLAP_CONSTRAINT=true`** and deploy. At its next start the API adds the constraint for
+   appointments from that day on. This needs the PostgreSQL extension `btree_gist`, which comes with the
+   `postgres` image and which the database owner may create.
+
+If something stands in the way (an overlap, a missing extension or permission, a busy table), the API logs
+an error and starts without the constraint. The report shows whether it is active.
+
+**Rollback:** set `OVERLAP_CONSTRAINT=false` and remove it on the server. No appointment is affected:
+
+```bash
+docker exec -it hospitalms-postgres-1 psql -U hospitalms -d hospitalms -c 'ALTER TABLE "Appointments" DROP CONSTRAINT IF EXISTS "EX_Appointments_Doctor_NoOverlap", DROP CONSTRAINT IF EXISTS "EX_Appointments_Patient_NoOverlap"'
+```
+
+The previous release also runs with the constraint in place (it shows a general error when staff pick a taken time),
+so rolling back the application does not need this.

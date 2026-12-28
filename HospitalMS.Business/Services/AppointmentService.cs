@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HospitalMS.Business.Services;
 
-public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointmentService
+public sealed class AppointmentService(HospitalDbContext dbContext, IAppointmentScheduler scheduler) : IAppointmentService
 {
     public async Task<IReadOnlyList<AppointmentResponse>> GetAllAsync(
         Guid? patientId = null,
@@ -64,7 +64,7 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
         };
 
         dbContext.Appointments.Add(appointment);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await scheduler.SaveAsync(appointment, SchedulingPolicy.Staff, cancellationToken: cancellationToken);
 
         return await GetByIdAsync(appointment.Id, cancellationToken)
             ?? throw new InvalidOperationException("Appointment was not found after creation.");
@@ -75,14 +75,38 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
         var appointment = await dbContext.Appointments.FindAsync([id], cancellationToken)
             ?? throw new KeyNotFoundException($"Appointment '{id}' was not found.");
 
-        appointment.ScheduledAtUtc = request.ScheduledAtUtc;
+        if (request.Version is { } seen && seen != appointment.Version)
+            throw new InvalidOperationException("Someone else changed this appointment in the meantime. Reload the page and try again.");
+        if (AppointmentStatus.IsFinal(appointment.Status))
+            throw new InvalidOperationException("This appointment is completed, cancelled or missed, so it can no longer be changed.");
+
+        var doctorUserId = request.DoctorUserId ?? appointment.DoctorUserId;
+        var scheduledAtUtc = AppointmentScheduler.AsUtc(request.ScheduledAtUtc);
+        var moved = appointment.ScheduledAtUtc != scheduledAtUtc
+            || appointment.DurationMinutes != request.DurationMinutes
+            || appointment.DoctorUserId != doctorUserId;
+        if (moved && !AppointmentStatus.IsUpcoming(appointment.Status))
+            throw new InvalidOperationException("The patient has already arrived, so the time and the doctor can no longer be changed.");
+
+        appointment.ScheduledAtUtc = scheduledAtUtc;
         appointment.DurationMinutes = request.DurationMinutes;
+        appointment.DoctorUserId = doctorUserId;
         appointment.Type = request.Type;
         appointment.Reason = request.Reason;
         appointment.Notes = request.Notes;
         appointment.UpdatedAtUtc = DateTime.UtcNow;
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        // Without a new time there is nothing to check, so that notes on an old appointment can still be
+        // corrected, even one that overlaps another from before the rules.
+        if (moved)
+        {
+            await scheduler.SaveAsync(appointment, SchedulingPolicy.Staff, cancellationToken: cancellationToken);
+        }
+        else
+        {
+            AppointmentScheduler.CheckDetails(appointment);
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
 
         return await GetByIdAsync(id, cancellationToken)
             ?? throw new InvalidOperationException("Appointment was not found after update.");
@@ -247,5 +271,6 @@ public sealed class AppointmentService(HospitalDbContext dbContext) : IAppointme
         a.CreatedAtUtc,
         a.UpdatedAtUtc,
         a.PreConsultVitals is null ? null : ToVitalsResponse(a.PreConsultVitals),
-        a.Patient.DateOfBirth);
+        a.Patient.DateOfBirth,
+        a.Version);
 }

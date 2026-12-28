@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using HospitalMS.API.Infrastructure;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
@@ -11,6 +12,7 @@ namespace HospitalMS.API.Controllers;
 [ApiController]
 [Route("api/appointments")]
 [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.Receptionist)]
+[RuleErrors]
 public sealed class AppointmentsController(IAppointmentService appointmentService, IEncounterService encounterService) : ControllerBase
 {
     [HttpGet]
@@ -43,74 +45,38 @@ public sealed class AppointmentsController(IAppointmentService appointmentServic
     [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Receptionist)]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateAppointmentRequest request, CancellationToken cancellationToken)
     {
-        try
-        {
-            var appointment = await appointmentService.UpdateAsync(id, request, cancellationToken);
-            return Ok(appointment);
-        }
-        catch (KeyNotFoundException)
-        {
-            return NotFound();
-        }
+        var appointment = await appointmentService.UpdateAsync(id, request, cancellationToken);
+        return Ok(appointment);
     }
 
     [HttpPatch("{id:guid}/cancel")]
     [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor, UserRoles.Receptionist)]
     public async Task<IActionResult> Cancel(Guid id, [FromBody] CancelAppointmentRequest request, CancellationToken cancellationToken)
     {
-        try
-        {
-            var appointment = await appointmentService.CancelAsync(id, request, cancellationToken);
-            return Ok(appointment);
-        }
-        catch (KeyNotFoundException)
-        {
-            return NotFound();
-        }
+        var appointment = await appointmentService.CancelAsync(id, request, cancellationToken);
+        return Ok(appointment);
     }
 
     [HttpPatch("{id:guid}/status")]
     [RoleBasedAuth(UserRoles.Admin, UserRoles.Doctor)]
     public async Task<IActionResult> PatchStatus(Guid id, [FromBody] PatchAppointmentStatusRequest request, CancellationToken cancellationToken)
     {
-        try
-        {
-            var appointment = await appointmentService.PatchStatusAsync(id, request, cancellationToken);
+        var appointment = await appointmentService.PatchStatusAsync(id, request, cancellationToken);
 
-            // Starting the consultation opens its encounter, so the doctor can write notes and order at once.
-            if (request.Status == AppointmentStatus.InProgress
-                && (await encounterService.GetAllAsync(appointmentId: id, cancellationToken: cancellationToken)).Count == 0)
-                await encounterService.OpenForAppointmentAsync(id, cancellationToken);
+        // Starting the consultation opens its encounter, so the doctor can write notes and order at once.
+        if (request.Status == AppointmentStatus.InProgress
+            && (await encounterService.GetAllAsync(appointmentId: id, cancellationToken: cancellationToken)).Count == 0)
+            await encounterService.OpenForAppointmentAsync(id, cancellationToken);
 
-            return Ok(appointment);
-        }
-        catch (KeyNotFoundException)
-        {
-            return NotFound();
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Conflict(new { message = ex.Message });
-        }
+        return Ok(appointment);
     }
 
     [HttpDelete("{id:guid}")]
     [RoleBasedAuth(UserRoles.Admin)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
-        try
-        {
-            await appointmentService.DeleteAsync(id, cancellationToken);
-            return NoContent();
-        }
-        catch (KeyNotFoundException)
-        {
-            return NotFound();
-        }
+        await appointmentService.DeleteAsync(id, cancellationToken);
+        return NoContent();
     }
 
     [HttpGet("{id:guid}/vitals")]
@@ -128,14 +94,7 @@ public sealed class AppointmentsController(IAppointmentService appointmentServic
         if (!Guid.TryParse(userId, out var recordedByUserId))
             return Unauthorized();
 
-        try
-        {
-            var vitals = await appointmentService.RecordVitalsAsync(id, recordedByUserId, request, cancellationToken);
-            return Ok(vitals);
-        }
-        catch (KeyNotFoundException)
-        {
-            return NotFound();
-        }
+        var vitals = await appointmentService.RecordVitalsAsync(id, recordedByUserId, request, cancellationToken);
+        return Ok(vitals);
     }
 }
