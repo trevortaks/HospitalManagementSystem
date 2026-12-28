@@ -1,0 +1,40 @@
+@model ListPage<HospitalMS.Business.Models.CreditNoteResponse>
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = "Credit notes";
+    ViewData["ActivePage"] = "Refunds";
+}
+<div class="page-header">
+    <div>
+        <div class="section-label">Finance</div>
+        <h1 class="page-header-title">Credit notes</h1>
+        <div class="page-header-subtitle">Asked for on the issued invoice, and approved by someone else</div>
+    </div>
+    <a asp-action="Refunds" class="pf-back-btn">Refunds and reversals</a>
+</div>
+<partial name="_StatusFilter" model="(Model.Query.Status, CreditNoteStatus.All)" />
+<div class="dash-card">
+    @if (Model.Result.Total == 0) { <div class="dash-card-note">There are none@(string.IsNullOrEmpty(Model.Query.Status) ? " yet" : " with this status").</div> }
+    else
+    {
+        <div class="table-responsive">
+            <table class="dash-table">
+                <thead><tr><th>Number</th><th>Patient</th><th>Invoice</th><th class="text-end">Amount</th><th>Status</th><th>Asked for</th></tr></thead>
+                <tbody>
+                    @foreach (var n in Model.Result.Items)
+                    {
+                        <tr>
+                            <td><a asp-action="CreditNote" asp-route-id="@n.Id">@n.Number</a><div class="patient-mrn">@ViewHelpers.Words(n.Cause)</div></td>
+                            <td><span class="patient-name">@n.PatientName</span><div class="patient-mrn">@n.PatientMrn</div></td>
+                            <td><a asp-controller="Billing" asp-action="InvoiceDetail" asp-route-id="@n.InvoiceId">@n.InvoiceNumber</a></td>
+                            <td class="text-end">@Hospital.Money(n.Amount)</td>
+                            <td><partial name="_Status" model="n.Status" />@if (n.CanDecide) { <div class="patient-mrn">Waits for your decision</div> }</td>
+                            <td>@Clock.ToLocal(n.RequestedAtUtc).ToString(Clock.DateTimeFormat)<div class="patient-mrn">@n.RequestedBy</div></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_Pager" model="@Model.Pager("credit note", "credit notes")" />
+    }
+</div>

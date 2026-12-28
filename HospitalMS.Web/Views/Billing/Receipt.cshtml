@@ -31,6 +31,10 @@
     {
         <div class="alert alert-warning mt-3 mb-0">This invoice has been voided since.</div>
     }
+    @if (Model.TakenBack > 0)
+    {
+        <div class="alert alert-warning mt-3 mb-0">@Model.Issuer.Money(Model.TakenBack) of this payment was refunded or reversed later.</div>
+    }
     <dl class="receipt-lines">
         <dt>Received from</dt><dd>@Model.PatientName (@Model.PatientMrn)</dd>
         <dt>For invoice</dt><dd>@Model.InvoiceNumber</dd>
@@ -39,6 +43,7 @@
     </dl>
     <dl class="receipt-lines receipt-amounts">
         <dt>Invoice total</dt><dd>@Model.Issuer.Money(Model.InvoiceTotal)</dd>
+        @if (Model.CreditedBefore > 0) { <dt>Credited before</dt><dd>@Model.Issuer.Money(Model.CreditedBefore)</dd> }
         <dt>Paid before</dt><dd>@Model.Issuer.Money(Model.PaidBefore)</dd>
         <dt class="receipt-total">This payment</dt><dd class="receipt-total">@Model.Issuer.Money(Model.Amount)</dd>
         <dt>Still to be paid</dt><dd>@Model.Issuer.Money(Model.BalanceAfter)</dd>

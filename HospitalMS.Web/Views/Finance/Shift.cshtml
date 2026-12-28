@@ -1,0 +1,42 @@
+@model HospitalMS.Business.Models.ShiftReport
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = "Cashier report";
+    ViewData["ActivePage"] = "Cashier";
+    var s = Model.Shift;
+}
+<link rel="stylesheet" href="~/css/invoice-print.css" asp-append-version="true" />
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb"><a asp-action="Shifts" class="pf-breadcrumb-link">Cashier shifts</a></div>
+        <h1 class="page-header-title">@s.CashierName <partial name="_Status" model="s.Status" /></h1>
+    </div>
+    <button type="button" class="btn-primary-dash" data-print>Print</button>
+</div>
+@if (Model.CanReview)
+{
+    <form method="post" asp-action="ReviewShift" asp-route-id="@s.Id" class="dash-card mb-4">
+        <div class="dash-card-header"><h2 class="dash-card-title">Review</h2></div>
+        <div class="pf-body">
+            <div class="pf-field"><label class="pf-label" for="note">Note</label><input id="note" name="note" class="pf-input" maxlength="500" /></div>
+            <button type="submit" class="btn-primary-dash mt-3">I have checked this shift</button>
+        </div>
+    </form>
+}
+<article class="dash-card receipt receipt--wide" aria-label="Cashier report">
+    <header class="print-brand">
+        <partial name="_DocumentBrand" model="@(new DocumentBrand(Hospital, "Cashier report"))" />
+        <div class="text-end"><strong>@Clock.ToLocal(s.OpenedAtUtc).ToString(Clock.DateFormat)</strong></div>
+    </header>
+    @if (s.Status == ShiftStatus.Open) { <p class="document-void">This shift is still open.</p> }
+    <dl class="receipt-lines">
+        <dt>Cashier</dt><dd>@s.CashierName</dd>
+        <dt>Opened</dt><dd>@Clock.ToLocal(s.OpenedAtUtc).ToString(Clock.DateTimeFormat)</dd>
+        @if (s.ClosedAtUtc is { } closed) { <dt>Closed</dt><dd>@Clock.ToLocal(closed).ToString(Clock.DateTimeFormat)</dd> }
+        @if (Model.VarianceExplanation is not null) { <dt>Explanation</dt><dd>@Model.VarianceExplanation</dd> }
+        @if (s.ReviewedBy is not null) { <dt>Reviewed by</dt><dd>@s.ReviewedBy, @Clock.ToLocal(Model.ReviewedAtUtc!.Value).ToString(Clock.DateTimeFormat)@(Model.ReviewNote is null ? "" : $": {Model.ReviewNote}")</dd> }
+    </dl>
+    <partial name="_ShiftBody" model="Model" />
+    <div class="signature-line">Cashier (signature)</div>
+    <partial name="_DocumentFoot" model="Hospital" />
+</article>

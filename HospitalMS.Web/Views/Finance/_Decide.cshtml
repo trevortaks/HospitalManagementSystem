@@ -1,0 +1,29 @@
+@model (string Name, Guid Id, bool CanDecide, bool CanWithdraw)
+@* Approve, decline or withdraw a request; Name is "Refund" or "CreditNote". *@
+@if (Model.CanDecide || Model.CanWithdraw)
+{
+    <div class="dash-card mb-4 no-print">
+        <div class="dash-card-header"><h2 class="dash-card-title">@(Model.CanDecide ? "Your decision" : "Waiting for approval")</h2></div>
+        <div class="pf-body">
+            @if (Model.CanDecide)
+            {
+                <form method="post" asp-action="@($"Approve{Model.Name}")" asp-route-id="@Model.Id">
+                    <div class="pf-field">
+                        <label class="pf-label" for="note">Note (needed when you decline)</label>
+                        <input id="note" name="note" class="pf-input" maxlength="500" />
+                    </div>
+                    <div class="d-flex gap-2 mt-3 flex-wrap">
+                        <button type="submit" class="btn-primary-dash" data-confirm="Approve this? The balance of the invoice changes at once.">Approve</button>
+                        <button type="submit" class="pf-back-btn" formaction="@Url.Action($"Decline{Model.Name}", new { id = Model.Id })">Decline</button>
+                    </div>
+                </form>
+            }
+            @if (Model.CanWithdraw)
+            {
+                <form method="post" asp-action="@($"Withdraw{Model.Name}")" asp-route-id="@Model.Id" class="mt-2">
+                    <button type="submit" class="pf-back-btn" data-confirm="Withdraw this request?">Withdraw my request</button>
+                </form>
+            }
+        </div>
+    </div>
+}

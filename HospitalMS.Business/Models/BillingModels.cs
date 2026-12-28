@@ -43,14 +43,23 @@ public sealed record PaymentResponse(
     string? ReferenceNumber,
     string? Notes,
     string RecordedByName,
-    DateTime PaidAtUtc);
+    DateTime PaidAtUtc,
+    decimal TakenBack = 0);
 
+/// <summary>A refund, reversal or credit note of an invoice, whether it was approved or not.</summary>
+public sealed record InvoiceCorrection(
+    Guid Id, string Number, string Kind, string Status, decimal Amount, string Reason, DateTime RequestedAtUtc, Guid? PaymentId)
+{
+    public const string CreditNote = "CreditNote";
+}
+
+/// <param name="TakenBack">What was refunded or reversed of it until today.</param>
 /// <summary>What a patient gets for one payment. It says what was still owed right after it, whatever was paid later.</summary>
 public sealed record PaymentReceipt(
     string ReceiptNumber, Guid InvoiceId, string InvoiceNumber, string PatientName, string PatientMrn,
     decimal Amount, string Method, string? ReferenceNumber, string ReceivedByName, DateTime PaidAtUtc,
     decimal InvoiceTotal, decimal PaidBefore, decimal BalanceAfter, bool InvoiceVoided,
-    HospitalIdentity Issuer);
+    HospitalIdentity Issuer, decimal CreditedBefore = 0, decimal TakenBack = 0);
 
 public sealed record RecordPaymentRequest(
     Guid InvoiceId,
@@ -82,7 +91,9 @@ public sealed record InvoiceResponse(
     DateTime UpdatedAtUtc,
     IReadOnlyList<InvoiceLineItemResponse> LineItems,
     IReadOnlyList<PaymentResponse> Payments,
-    HospitalIdentity? Issuer = null);
+    HospitalIdentity? Issuer = null,
+    decimal CreditedAmount = 0,
+    IReadOnlyList<InvoiceCorrection>? Corrections = null);
 
 public sealed record CreateInvoiceRequest(
     Guid PatientId,

@@ -21,4 +21,8 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="HospitalMS.Tests" />
+  </ItemGroup>
+
 </Project>

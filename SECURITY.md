@@ -78,6 +78,17 @@ name another patient, and another patient's appointment answers 404.
 - Only doctors write and approve a discharge summary; only nurses and Admins record that a patient has left.
 - Notes, summaries and doses carry the signed-in user, so an Admin cannot write them for someone else.
 
+### Money
+
+- Only Admins and accounts managers reach refunds, credit notes, shifts and financial reports. Only Admins change the rules.
+- Until an Admin sets a limit for accounts managers, only Admins approve. Nobody approves their own request, reviews their own
+  shift or gives back cash they took, unless the rules at `/finance/rules` allow it.
+- Payments, their adjustments and the lines of credit notes are only ever added. Triggers in PostgreSQL refuse to change or delete
+  them, also for a bug in the application. Someone with full access to the database can remove the triggers.
+- Requests, approvals, returned money, shifts and reviews carry the signed-in user.
+- Requests for the same invoice wait for each other, and so do a payment and the closing of its shift. The form's id makes a
+  request that is sent twice count once.
+
 ## Changing credentials
 
 | Credential | How to replace it | Effect |

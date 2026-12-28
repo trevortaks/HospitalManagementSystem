@@ -35,7 +35,7 @@ public sealed class AnalyticsService(HospitalDbContext dbContext, HospitalClock 
 
         var invoices = await dbContext.Invoices
             .Where(i => i.Status != InvoiceStatus.Paid && i.Status != InvoiceStatus.Voided && i.Status != InvoiceStatus.Draft)
-            .Select(i => new { Balance = i.TotalAmount - i.PaidAmount })
+            .Select(i => new { Balance = i.TotalAmount - i.CreditedAmount - i.PaidAmount })
             .ToListAsync(cancellationToken);
         var outstanding = invoices.Sum(i => i.Balance > 0 ? i.Balance : 0);
 
@@ -127,10 +127,14 @@ public sealed class AnalyticsService(HospitalDbContext dbContext, HospitalClock 
         var payments = await dbContext.Payments
             .Select(p => new { p.Amount, p.Method, p.PaidAtUtc })
             .ToListAsync(cancellationToken);
+        // Refunds and reversals count on the day they were approved, as in the financial reports.
+        payments.AddRange(await dbContext.PaymentAdjustments
+            .Select(a => new { a.Amount, a.Payment.Method, PaidAtUtc = a.CreatedAtUtc })
+            .ToListAsync(cancellationToken));
 
         var invoices = await dbContext.Invoices
             .Where(i => i.Status != InvoiceStatus.Paid && i.Status != InvoiceStatus.Voided && i.Status != InvoiceStatus.Draft)
-            .Select(i => new { Balance = i.TotalAmount - i.PaidAmount })
+            .Select(i => new { Balance = i.TotalAmount - i.CreditedAmount - i.PaidAmount })
             .ToListAsync(cancellationToken);
 
         var totalRevenue = payments.Sum(p => p.Amount);

@@ -24,6 +24,9 @@ public interface IHospitalSettingsService
 
     Task<AppointmentPolicy> GetAppointmentPolicyAsync(CancellationToken cancellationToken = default);
     Task<AppointmentPolicy> SetAppointmentPolicyAsync(UpdateAppointmentPolicyRequest request, CancellationToken cancellationToken = default);
+
+    Task<FinancePolicy> GetFinancePolicyAsync(CancellationToken cancellationToken = default);
+    Task<FinancePolicy> SetFinancePolicyAsync(UpdateFinancePolicyRequest request, CancellationToken cancellationToken = default);
 }
 
 public sealed class HospitalSettingsService(
@@ -262,5 +265,40 @@ public sealed class HospitalSettingsService(
 
         await config.RefreshAsync();
         return await GetAppointmentPolicyAsync(cancellationToken);
+    }
+
+    // ── Money ────────────────────────────────────────────────────────────────
+
+    public Task<FinancePolicy> GetFinancePolicyAsync(CancellationToken cancellationToken = default) => FinanceRules.GetFinancePolicyAsync(dbContext, cancellationToken);
+
+    /// <summary>Counts from the next payment, request or decision on. What was recorded stays as it is.</summary>
+    public async Task<FinancePolicy> SetFinancePolicyAsync(UpdateFinancePolicyRequest request, CancellationToken cancellationToken = default)
+    {
+        var methods = (request.Policy.PaymentMethods ?? []).Select(m => Line(m, 30, "name of a payment method")).OfType<string>().ToList();
+        if (methods.Count == 0) throw new ArgumentException("Keep at least one payment method.");
+        if (methods.Distinct(StringComparer.OrdinalIgnoreCase).Count() != methods.Count) throw new ArgumentException("Each payment method can be given once.");
+        // The built-in ones have a meaning, so they keep their spelling: "cash" would not be counted in the drawer.
+        methods = [.. methods.Select(m => PaymentMethod.All.FirstOrDefault(b => string.Equals(b, m, StringComparison.OrdinalIgnoreCase)) ?? m)];
+        if (string.Join('\n', methods).Length > 200) throw new ArgumentException("These are too many payment methods. Shorten their names or remove some.");
+        if (!FinanceRules.AreDays(request.Policy.DebtDays ?? [])) throw new ArgumentException("Enter up to six numbers of days that go up, for example 30, 60, 90.");
+        if (request.Policy.ManagerApprovalLimit is { } limit) FinanceRules.Cents(limit, "limit for accounts managers");
+        var next = FinanceRules.ToSettings(request.Policy with { PaymentMethods = methods });
+
+        await using (var transaction = await dbContext.BeginLockedAsync(["setting:Finance"], cancellationToken))
+        {
+            var current = FinanceRules.ToSettings(await GetFinancePolicyAsync(cancellationToken));
+            var shown = FinanceRules.ToSettings(request.Previous);
+            if (current.Any(c => c.Value != shown[c.Key]))
+                throw new InvalidOperationException("Someone else changed the rules for money in the meantime. Reload the page to see them.");
+            var rows = await dbContext.HospitalSettings.Where(s => s.Key.StartsWith("Finance.")).ToDictionaryAsync(s => s.Key, cancellationToken);
+            foreach (var (key, value) in next.Where(n => n.Value != current[n.Key]))
+            {
+                if (!rows.TryGetValue(key, out var row)) dbContext.Add(row = new HospitalSetting { Key = key });
+                (row.Value, row.UpdatedAtUtc, row.UpdatedByUserId) = (value, config.Clock.UtcNow, currentUser.Id);
+            }
+            await dbContext.SaveChangesAsync(cancellationToken);
+            if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+        }
+        return await GetFinancePolicyAsync(cancellationToken);
     }
 }

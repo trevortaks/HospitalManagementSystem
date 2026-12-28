@@ -87,6 +87,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ILabService, LabService>();
         services.AddScoped<IImagingService, ImagingService>();
         services.AddScoped<IBillingService, BillingService>();
+        services.AddScoped<IRefundService, RefundService>();
+        services.AddScoped<ICreditNoteService, CreditNoteService>();
+        services.AddScoped<ICashierService, CashierService>();
+        services.AddScoped<IFinancialReportService, FinancialReportService>();
         services.AddScoped<IInsuranceService, InsuranceService>();
         services.AddScoped<IBedManagementService, BedManagementService>();
         services.AddScoped<IInventoryService, InventoryService>();

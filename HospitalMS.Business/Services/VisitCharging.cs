@@ -64,7 +64,11 @@ internal static class VisitCharging
         var invoice = await dbContext.Invoices.Include(i => i.LineItems).SingleAsync(i => i.Id == charge.InvoiceId, cancellationToken);
         if (invoice.Status != InvoiceStatus.Draft)
         {
-            charge.Status = VisitChargeStatus.CancelledAfterIssue;
+            // Nothing is left for accounts to decide when a credit note took it off already.
+            var share = FinanceRules.Shares(invoice.LineItems.Select(l => (l.Id, l.TotalPrice)), invoice.TotalAmount).GetValueOrDefault(charge.InvoiceLineItemId ?? Guid.Empty);
+            var credited = await dbContext.CreditNoteLines
+                .Where(l => l.InvoiceLineItemId == charge.InvoiceLineItemId && l.CreditNote.Status == CreditNoteStatus.Approved).SumAsync(l => l.Amount, cancellationToken);
+            charge.Status = credited > 0 && credited >= share ? VisitChargeStatus.Removed : VisitChargeStatus.CancelledAfterIssue;
             return;
         }
         if (invoice.LineItems.FirstOrDefault(l => l.Id == charge.InvoiceLineItemId) is { } line)

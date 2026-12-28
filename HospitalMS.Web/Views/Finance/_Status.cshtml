@@ -1,0 +1,8 @@
+@model string
+@{
+    var look = Model switch
+    {
+        "Requested" or "Open" => "noshow", "Approved" or "Closed" => "confirmed", "Returned" or "Reviewed" => "completed", "Declined" or "Failed" => "cancelled", _ => "scheduled"
+    };
+}
+<span class="appt-status-badge appt-badge--@look">@Model</span>

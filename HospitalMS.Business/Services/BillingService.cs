@@ -150,6 +150,8 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
 
         if (invoice.Status != InvoiceStatus.Draft)
             throw new InvalidOperationException("Only draft invoices can be edited.");
+        if (request.DiscountAmount < 0 || request.TaxAmount < 0)
+            throw new InvalidOperationException("Discount and tax cannot be negative.");
 
         invoice.DiscountAmount = request.DiscountAmount;
         invoice.TaxAmount = request.TaxAmount;
@@ -168,6 +170,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
             .FirstOrDefaultAsync(i => i.Id == invoiceId, cancellationToken)
             ?? throw new KeyNotFoundException($"Invoice '{invoiceId}' not found.");
 
+        if (request.Quantity < 1) throw new InvalidOperationException("The quantity must be at least 1.");
         if (invoice.Status != InvoiceStatus.Draft)
             throw new InvalidOperationException("Line items can only be added to draft invoices.");
 
@@ -231,8 +234,12 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
 
         if (!invoice.LineItems.Any())
             throw new InvalidOperationException("Cannot issue an invoice with no line items.");
+        if (invoice.TotalAmount < 0)
+            throw new InvalidOperationException("The discount is larger than the invoice. Lower it before issuing.");
 
-        (invoice.Status, invoice.ProfileId) = (InvoiceStatus.Issued, profileId);
+        (invoice.Status, invoice.ProfileId, invoice.IssuedAtUtc) = (InvoiceStatus.Issued, profileId, DateTime.UtcNow);
+        invoice.DepartmentId = await dbContext.ClinicalEncounters.Where(e => e.Id == invoice.EncounterId)
+            .SelectMany(e => dbContext.EmployeeRecords.Where(r => r.UserId == e.AttendingDoctorId)).Select(r => r.DepartmentId).FirstOrDefaultAsync(cancellationToken);
         invoice.UpdatedAtUtc = DateTime.UtcNow;
         await dbContext.SaveChangesAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
@@ -251,6 +258,12 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
 
         if (invoice.Status == InvoiceStatus.Voided)
             throw new InvalidOperationException("Invoice is already voided.");
+
+        // Otherwise money would sit on an invoice that nobody looks at any more.
+        if (invoice.PaidAmount > 0)
+            throw new InvalidOperationException("Something was already paid on this invoice. Refund or reverse the payments first, or make a credit note.");
+        if (invoice.CreditedAmount > 0)
+            throw new InvalidOperationException("There is a credit note for this invoice. Credit the rest of it instead of voiding it.");
 
         invoice.Status = InvoiceStatus.Voided;
         // What was done is still to be paid, unless accounts decide otherwise.
@@ -271,12 +284,15 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
     {
         if (request.Amount <= 0)
             throw new ArgumentException("Payment amount must be greater than zero.");
+        FinanceRules.Cents(request.Amount, "amount");
 
         // Two payments recorded at once must both count: the invoice's concurrency token makes the
         // second save fail on the stale PaidAmount, and the retry re-reads it.
         await dbContext.SaveWithRetryAsync(async ct =>
         {
             await using var transaction = await dbContext.BeginLockedAsync([], ct);
+            var shiftId = await dbContext.LockOpenShiftAsync(request.RecordedByUserId, ct);
+            (await dbContext.GetFinancePolicyAsync(ct)).CheckMethod(request.Method, shiftId);
             var profileId = await GetProfileIdAsync(ct);
             var invoice = await dbContext.Invoices.Include(i => i.Profile).FirstOrDefaultAsync(i => i.Id == request.InvoiceId, ct)
                 ?? throw new KeyNotFoundException($"Invoice '{request.InvoiceId}' not found.");
@@ -285,16 +301,17 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
                 throw new InvalidOperationException($"Cannot record payment on a {invoice.Status.ToLowerInvariant()} invoice.");
 
             // Also catches the same payment sent twice.
-            var balance = invoice.TotalAmount - invoice.PaidAmount;
+            var balance = invoice.Balance();
             if (request.Amount > balance)
                 throw new InvalidOperationException(balance <= 0
-                    ? "This invoice is already paid."
+                    ? "Nothing is left to be paid on this invoice."
                     : $"Only {HospitalIdentity.From(invoice.Profile).Money(balance)} is still to be paid. Record that amount and give the rest back as change.");
 
             var payment = new Payment
             {
                 InvoiceId = request.InvoiceId,
                 ProfileId = profileId,
+                ShiftId = shiftId,
                 RecordedByUserId = request.RecordedByUserId,
                 Amount = request.Amount,
                 Method = request.Method,
@@ -304,10 +321,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
             dbContext.Payments.Add(payment);
 
             invoice.PaidAmount += request.Amount;
-            invoice.Status = invoice.PaidAmount >= invoice.TotalAmount
-                ? InvoiceStatus.Paid
-                : InvoiceStatus.PartiallyPaid;
-            invoice.UpdatedAtUtc = DateTime.UtcNow;
+            invoice.Settle();
             await dbContext.SaveChangesAsync(ct);
             if (transaction is not null) await transaction.CommitAsync(ct);
             return true;
@@ -322,7 +336,11 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         var index = payments.FindIndex(p => p.Id == paymentId);
         if (index < 0) return null;
         var payment = payments[index];
-        var before = payments.Take(index).Sum(p => p.Amount);
+        // What was given back or credited up to then counts as well, so that the receipt says what was owed at that moment.
+        var before = payments.Take(index).Sum(p => p.Amount)
+            + await dbContext.PaymentAdjustments.Where(a => a.InvoiceId == invoiceId && a.CreatedAtUtc < payment.PaidAtUtc).SumAsync(a => a.Amount, cancellationToken);
+        var credited = await dbContext.CreditNotes.Where(n => n.InvoiceId == invoiceId && n.Status == CreditNoteStatus.Approved && n.DecidedAtUtc < payment.PaidAtUtc)
+            .SumAsync(n => n.Amount, cancellationToken);
         var by = await dbContext.Payments.Where(p => p.Id == paymentId)
             .Select(p => new { p.RecordedByUser.FirstName, p.RecordedByUser.LastName, p.Profile }).SingleAsync(cancellationToken);
         var name = $"{by.FirstName} {by.LastName}".Trim();
@@ -330,8 +348,8 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
             $"RCT-{payment.PaidAtUtc:yyyyMMdd}-{payment.Id.ToString("N")[..8].ToUpperInvariant()}",
             invoice.Id, invoice.InvoiceNumber, invoice.PatientName, invoice.PatientMrn,
             payment.Amount, payment.Method, payment.ReferenceNumber, name.Length > 0 ? name : payment.RecordedByName, payment.PaidAtUtc,
-            invoice.TotalAmount, before, invoice.TotalAmount - before - payment.Amount, invoice.Status == InvoiceStatus.Voided,
-            HospitalIdentity.From(by.Profile));
+            invoice.TotalAmount, before, invoice.TotalAmount - credited - before - payment.Amount, invoice.Status == InvoiceStatus.Voided,
+            HospitalIdentity.From(by.Profile), credited, payment.TakenBack);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
@@ -352,6 +370,10 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
             .Include(i => i.CreatedByUser)
             .Include(i => i.LineItems).ThenInclude(li => li.ChargeItem)
             .Include(i => i.Payments).ThenInclude(p => p.RecordedByUser)
+            .Include(i => i.Payments).ThenInclude(p => p.Adjustments)
+            .Include(i => i.Refunds)
+            .Include(i => i.CreditNotes)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
 
     private static ChargeItemResponse ToChargeItemResponse(ChargeItem c) =>
@@ -362,7 +384,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         i.PatientId, $"{i.Patient.FirstName} {i.Patient.LastName}", i.Patient.MedicalRecordNumber,
         i.EncounterId, i.Status,
         i.SubtotalAmount, i.DiscountAmount, i.TaxAmount, i.TotalAmount, i.PaidAmount,
-        i.TotalAmount - i.PaidAmount,
+        i.Balance(),
         i.DueDate, i.Notes,
         i.CreatedByUser.Username,
         i.CreatedAtUtc, i.UpdatedAtUtc,
@@ -372,5 +394,9 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         i.Payments.Select(p => new PaymentResponse(
             p.Id, p.InvoiceId, p.Amount, p.Method,
             p.ReferenceNumber, p.Notes,
-            p.RecordedByUser.Username, p.PaidAtUtc)).ToArray());
+            p.RecordedByUser.Username, p.PaidAtUtc, -p.Adjustments.Sum(a => a.Amount))).ToArray(),
+        CreditedAmount: i.CreditedAmount,
+        Corrections: [.. i.Refunds.Select(r => new InvoiceCorrection(r.Id, r.Number, r.Kind, r.Status, r.Amount, r.Reason, r.RequestedAtUtc, r.PaymentId))
+            .Concat(i.CreditNotes.Select(n => new InvoiceCorrection(n.Id, n.Number, InvoiceCorrection.CreditNote, n.Status, n.Amount, n.Reason, n.RequestedAtUtc, null)))
+            .OrderBy(c => c.RequestedAtUtc)]);
 }

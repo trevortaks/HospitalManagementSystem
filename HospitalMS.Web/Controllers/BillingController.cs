@@ -45,6 +45,8 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
             policies = [.. all.Where(p => p.IsActive).OrderByDescending(p => p.IsPrimary)];
         }
 
+        // Null for those who cannot take payments or correct them.
+        ViewBag.PaymentMethods = (await GetIfAllowedAsync<FinancePolicy>(client, "/api/finance/rules", cancellationToken))?.PaymentMethods;
         ViewBag.ChargeItems = chargeItems;
         ViewBag.Claims = claims;
         ViewBag.Policies = policies;

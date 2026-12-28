@@ -101,7 +101,9 @@ Baseline when this work began: 386 tests, 374 passing and 12 skipped without Pos
 - "Undo check-in" gives a new queue number at the next check-in.
 
 ### Resume here
-Phases 1 to 12 are finished; Phase 13 is next. The hospital has to take the decisions listed there first; what does not depend on them (credit notes, reports) can start. What remains open is listed under each phase as its known limits.
+Phases 1 to 13 are finished; Phase 14 (performance) is next and needs no decision. Start with its synthetic data and the numbers
+before any change. The hospital should confirm the money rules listed under Phase 13 before staff use them. What remains open is
+listed under each phase as its known limits.
 
 ### Phase 6: pharmacy, inventory and billing
 - [x] Dispensing takes from stock, once, in the same transaction (`StockLedger`). The pharmacy links a medication to a stock item on its Stock item page; without a link, dispensing works as before. When the records have too little, a reason is required and the shortage is listed under Stock to Check. Recorded stock goes below zero until it is corrected, so a delivery entered late makes it right by itself
@@ -213,12 +215,36 @@ Known limits of Phase 12:
 - Real mail servers were not tried: the tests use a small server of their own, without encryption.
 
 ### Phase 13: financial operations
-- [ ] Refunds and reversals as new records beside the payment, approved, never above what was paid, safe when done twice at once
-- [ ] Credit notes for issued invoices, line by line
-- [ ] Cashier shifts with expected and counted cash, explained differences and review
-- [ ] Reports of collections, revenue, debts and refunds that add up to the transactions, proven by tests
+- [x] Refunds, in full or in part, and reversals of payments (`RefundService`): asked for with a reason, approved by somebody else, printed as a receipt. Payments are never changed; `PaymentAdjustments` beside them says what was taken back. Row locks and the id of the form keep simultaneous and repeated requests from giving back more than was paid
+- [x] Approving a refund and confirming that the money went back are two steps. When it cannot be given back, a third record makes the payment count again
+- [x] Credit notes for issued invoices, line by line (`CreditNoteService`), for cancelled services, wrong charges and other adjustments. A cancelled order that is credited in full is closed and never charged again
+- [x] Cashier shifts (`CashierService`): opening cash, totals by method, expected and counted cash, explained differences, review by somebody else, printable report
+- [x] Reports (`FinancialReportService`): daily collections, revenue by department and service, balances of patients and insurers with the age of the debt, refunds and credit notes, shifts
+- [x] The reports page compares the totals of every invoice with its records and names those that differ. Tests prove that the reports add up to the transactions and to each other
+- [x] PostgreSQL refuses to change or delete payments, their adjustments and the lines of credit notes
+- [x] Rules for money at `/finance/rules` (Admins), with a history in the audit log
 
-Decisions the hospital has to make first: who approves refunds and from which amount, whether cashiers may refund cash from their own shift, and from when a debt counts as old.
+Decisions for the hospital to confirm. The first five are settings and start on the careful side:
+
+| Question | Until decided |
+| --- | --- |
+| Up to which amount may accounts managers approve refunds and credit notes? | None: only Admins approve |
+| May people approve what they asked for, or review their own shift? | No |
+| May people give back cash that they took themselves? | No |
+| Does cash need an open shift? | No. The collections report shows cash taken outside shifts |
+| When is a debt old? | Groups of 30, 60 and 90 days from the day of issue |
+| How do discount and tax of an invoice count when one line is credited? | Spread over the lines by price. Not a setting |
+| On which day does revenue count? | The day of issue; credit notes on the day of approval. Not a setting |
+| Who may take payments? | Admins and accounts managers, as before; not reception |
+
+Known limits of Phase 13:
+- Nothing is sent to a bank, card or mobile money provider. People return the money themselves and record the reference.
+- An approved credit note cannot be taken back; a new invoice is needed.
+- Cash that is taken to the bank or added during a shift cannot be recorded; it shows as a difference to explain.
+- Balances are those of today, not of an earlier day. Every report covers at most a year.
+- Voiding an invoice also takes it out of the revenue of its old period. It is refused once something was paid or credited.
+- Invoices from before this release count on the day they were created, in the department their doctor is in now.
+- The approval of a claim does not record a payment; insurers' money is entered as a payment, as before.
 
 ### Phase 14: performance
 - [ ] The patient page shows counts and the latest records, and loads the rest page by page

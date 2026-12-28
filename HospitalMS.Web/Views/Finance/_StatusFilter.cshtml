@@ -1,0 +1,11 @@
+@model (string? Status, string[] All)
+<form method="get" class="filter-bar" role="search">
+    <div class="filter-field">
+        <label class="pf-label" for="status">Status</label>
+        <select id="status" name="status" class="pf-input">
+            <option value="">All</option>
+            @foreach (var s in Model.All) { <option value="@s" selected="@(s == Model.Status)">@s</option> }
+        </select>
+    </div>
+    <div class="filter-actions"><button type="submit" class="btn-primary-dash">Show</button></div>
+</form>

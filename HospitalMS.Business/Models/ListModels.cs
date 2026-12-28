@@ -22,6 +22,9 @@ public static class AttentionKind
     public const string PatientLinks = "PatientLinks";
     public const string DraftInvoices = "DraftInvoices";
     public const string UnbilledVisits = "UnbilledVisits";
+    public const string MoneyToApprove = "MoneyToApprove";
+    public const string RefundsToReturn = "RefundsToReturn";
+    public const string ShiftsToReview = "ShiftsToReview";
     public const string LeaveRequests = "LeaveRequests";
     public const string BackupProblems = "BackupProblems";
 }

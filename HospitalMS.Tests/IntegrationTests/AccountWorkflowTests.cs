@@ -283,7 +283,7 @@ public sealed class AccountWorkflowTests : WebWorkflow
     private static string AppCode(string key, int stepsAhead = 0) =>
         new Totp(Base32Encoding.ToBytes(key)).ComputeTotp(DateTime.UtcNow.AddSeconds(30 * stepsAhead));
 
-    private async Task<(string Key, string[] RecoveryCodes)> SetUpAppAsync(PageBrowser browser)
+    private async Task<(string Key, string[] RecoveryCodes, string Used)> SetUpAppAsync(PageBrowser browser)
     {
         var setup = await browser.SubmitAsync("/account", "/account/authenticator/start", ("password", Password));
         var key = Regex.Match(setup, "name=\"secret\" value=\"([A-Z2-7 ]+)\"").Groups[1].Value.Replace(" ", "");
@@ -291,8 +291,9 @@ public sealed class AccountWorkflowTests : WebWorkflow
         Assert.Contains("<svg", setup);
         Assert.StartsWith("otpauth://totp/", uri);
         Assert.Contains("code is not right", await browser.SubmitAsync("/account", "/account/authenticator/confirm", ("code", "abc"), ("secret", key), ("uri", uri)));
-        var codes = await browser.SubmitAsync("/account", "/account/authenticator/confirm", ("code", AppCode(key)));
-        return (key, [.. Regex.Matches(codes, "<li>([A-Z2-7-]{19})</li>").Select(m => m.Groups[1].Value)]);
+        var used = AppCode(key);
+        var codes = await browser.SubmitAsync("/account", "/account/authenticator/confirm", ("code", used));
+        return (key, [.. Regex.Matches(codes, "<li>([A-Z2-7-]{19})</li>").Select(m => m.Groups[1].Value)], used);
     }
 
     private async Task<(PageBrowser Browser, string Page)> SignInWithCodeAsync(string username, string code)
@@ -309,7 +310,7 @@ public sealed class AccountWorkflowTests : WebWorkflow
         var elsewhere = await SignInAsync("sister");
         var sister = await SignInAsync("sister");
         Assert.Contains("Your password is not right", await sister.SubmitAsync("/account", "/account/authenticator/start", ("password", "wrong-password")));
-        var (key, codes) = await SetUpAppAsync(sister);
+        var (key, codes, used) = await SetUpAppAsync(sister);
         Assert.Equal(10, codes.Distinct().Count());
         Assert.Contains("10</strong> unused recovery codes", await sister.OpenAsync("/account")); // this browser stays signed in
         Assert.Contains(SignedOut, await elsewhere.OpenAsync("/account"));
@@ -320,7 +321,7 @@ public sealed class AccountWorkflowTests : WebWorkflow
 
         // The code that set it up does not work again; the next one does, once.
         var next = AppCode(key, 1);
-        Assert.Contains("code is not right", (await SignInWithCodeAsync("sister", AppCode(key))).Page);
+        Assert.Contains("code is not right", (await SignInWithCodeAsync("sister", used)).Page);
         var (signedIn, _) = await SignInWithCodeAsync("sister", next);
         Assert.Contains("My account", await signedIn.OpenAsync("/account"));
         Assert.Contains("code is not right", (await SignInWithCodeAsync("sister", next)).Page);
@@ -356,7 +357,7 @@ public sealed class AccountWorkflowTests : WebWorkflow
     public async Task WrongCodes_AreLimited_AndPatientsAreNotAsked()
     {
         var user = await AddStaffAsync("sister", UserRoles.Nurse);
-        var (key, codes) = await SetUpAppAsync(await SignInAsync("sister"));
+        var (key, codes, _) = await SetUpAppAsync(await SignInAsync("sister"));
         await using (var context = CreateContext())
         {
             Assert.DoesNotContain(key, (await context.UserAuthenticators.SingleAsync()).Secret);

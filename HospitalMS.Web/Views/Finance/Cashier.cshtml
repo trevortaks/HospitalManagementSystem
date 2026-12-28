@@ -1,0 +1,48 @@
+@model CashierPage
+@{
+    ViewData["Title"] = "Cashier";
+    ViewData["ActivePage"] = "Cashier";
+}
+<link rel="stylesheet" href="~/css/invoice-print.css" asp-append-version="true" />
+<div class="page-header">
+    <div>
+        <div class="section-label">Finance</div>
+        <h1 class="page-header-title">Cashier</h1>
+        @if (Model.Shift is { } open) { <div class="page-header-subtitle">Your shift is open since <partial name="_LocalTime" model="open.Shift.OpenedAtUtc" /></div> }
+    </div>
+    <a asp-action="Shifts" class="pf-back-btn">All shifts</a>
+</div>
+@if (Model.Error is not null) { <div class="alert alert-danger" role="alert">@Model.Error</div> }
+@if (Model.Shift is null)
+{
+    <form method="post" asp-action="OpenShift" class="dash-card receipt">
+        <h2 class="dash-card-title">Open a shift</h2>
+        <p class="mt-2">Count the cash in the drawer. Payments that you record until you close the shift belong to it.</p>
+        <div class="pf-field">
+            <label class="pf-label" for="openingCash">Cash in the drawer</label>
+            <input id="openingCash" name="openingCash" type="number" step="0.01" min="0" class="pf-input amount-input" required />
+        </div>
+        <button type="submit" class="btn-primary-dash mt-3">Open shift</button>
+    </form>
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-lg-7"><div class="dash-card receipt receipt--wide"><partial name="_ShiftBody" model="Model.Shift" /></div></div>
+        <div class="col-lg-5">
+            <form method="post" asp-action="CloseShift" class="dash-card receipt">
+                <h2 class="dash-card-title">Close the shift</h2>
+                <input type="hidden" name="ShiftId" value="@Model.Shift.Shift.Id" />
+                <div class="pf-field mt-3">
+                    <label class="pf-label" for="counted">Counted cash</label>
+                    <input id="counted" name="CountedCash" type="number" step="0.01" min="0" class="pf-input" value="@Model.Counted" required />
+                </div>
+                <div class="pf-field mt-3">
+                    <label class="pf-label" for="explanation">Explanation (needed when the count differs)</label>
+                    <textarea id="explanation" name="Explanation" class="pf-input" rows="3" maxlength="500">@Model.Explanation</textarea>
+                </div>
+                <button type="submit" class="btn-primary-dash mt-3" data-confirm="Close the shift? Its count can no longer be changed.">Close shift</button>
+            </form>
+        </div>
+    </div>
+}

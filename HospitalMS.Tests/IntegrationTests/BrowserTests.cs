@@ -178,6 +178,68 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
     }
 
     [BrowserFact]
+    public async Task ARefund_ACreditNote_AndAShift_FitAPhone()
+    {
+        await AddStaffAsync("boss", UserRoles.Admin);
+        var ann = await AddStaffAsync("ann", UserRoles.AccountsManager);
+        var patient = await AddAsync(TestFixtures.CreatePatient());
+        var item = await AddAsync(TestFixtures.CreateChargeItem());
+        var invoice = TestFixtures.CreateInvoice(patientId: patient.Id, createdByUserId: ann.Id, status: InvoiceStatus.Issued, totalAmount: 1250.5m);
+        invoice.SubtotalAmount = invoice.TotalAmount;
+        await AddAsync(invoice);
+        await AddAsync(new InvoiceLineItem { InvoiceId = invoice.Id, ChargeItemId = item.Id, Description = "Consultation with a specialist", UnitPrice = 1250.5m, TotalPrice = 1250.5m });
+        var url = $"/billing/invoices/{invoice.Id}";
+
+        var page = await SignInPageAsync("ann", phone: true);
+        async Task FitsAsync() => Assert.False(await IsTooWideAsync(page), page.Url);
+        await page.GotoAsync("/finance/cashier");
+        await page.FillAsync("#openingCash", "100");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Open shift" }).ClickAsync();
+        await Expect(page.GetByText("Close the shift")).ToBeVisibleAsync();
+        await page.GotoAsync(url);
+        await page.FillAsync("[name=amount]", "1000");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Record", Exact = true }).ClickAsync();
+        await FitsAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Refund", Exact = true }).ClickAsync();
+        await FitsAsync();
+        await page.FillAsync("#amount", "250.25");
+        await page.FillAsync("#reason", "The scan was not done");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Ask for approval" }).ClickAsync();
+        await Expect(page.GetByText("Waiting for approval")).ToBeVisibleAsync();
+        await FitsAsync();
+        var refund = page.Url;
+        await page.GotoAsync($"/finance/credit-notes/new?invoiceId={invoice.Id}");
+        await FitsAsync();
+        await page.SelectOptionAsync("#cause", "IncorrectCharge");
+        await page.FillAsync("#reason", "Charged as a specialist by mistake");
+        await page.FillAsync("[name=amounts]", "300");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Ask for approval" }).ClickAsync();
+        await Expect(page.GetByText("Not approved yet.")).ToBeVisibleAsync();
+        await FitsAsync();
+        var credit = page.Url;
+
+        var boss = await SignInPageAsync("boss");
+        boss.Dialog += (_, dialog) => _ = dialog.AcceptAsync();
+        foreach (var request in new[] { refund, credit })
+        {
+            await boss.GotoAsync(request);
+            await boss.GetByRole(AriaRole.Button, new() { Name = "Approve" }).ClickAsync();
+            await Expect(boss.GetByRole(AriaRole.Button, new() { Name = "Print" })).ToBeVisibleAsync();
+        }
+
+        await page.GotoAsync("/finance/cashier");
+        await FitsAsync();
+        foreach (var report in new[] { "collections", "revenue", "balances", "corrections", "shifts" })
+        {
+            await page.GotoAsync($"/finance/reports?name={report}");
+            await FitsAsync();
+        }
+        await page.GotoAsync(url);
+        await FitsAsync();
+        AssertNone(_problems);
+    }
+
+    [BrowserFact]
     public async Task AStay_WithSearchBox_Dialogs_AndConfirmation()
     {
         await AddAsync(TestFixtures.CreatePatient(firstName: "Jane"));

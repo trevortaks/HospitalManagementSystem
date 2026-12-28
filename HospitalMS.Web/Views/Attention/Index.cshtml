@@ -13,6 +13,9 @@
         AttentionKind.PatientLinks => ("Patient sign-ins to check", "/patient-links"),
         AttentionKind.DraftInvoices => ("Draft invoices", "/billing/invoices?status=Draft"),
         AttentionKind.UnbilledVisits => ("Visits without an invoice", "/billing/unbilled"),
+        AttentionKind.MoneyToApprove => ("Refunds and credit notes to approve", "/finance/refunds?status=Requested"),
+        AttentionKind.RefundsToReturn => ("Refunds to give back", "/finance/refunds?status=Approved"),
+        AttentionKind.ShiftsToReview => ("Cashier shifts to review", "/finance/shifts?status=Closed"),
         AttentionKind.LeaveRequests => ("Leave requests to decide", "/hr/leave?status=Pending"),
         AttentionKind.BackupProblems => ("Problems with backups", "/system-status"),
         _ => (ViewHelpers.Words(item.Kind), "/")

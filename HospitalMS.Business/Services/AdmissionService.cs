@@ -116,7 +116,7 @@ public sealed class AdmissionService(
             .Select(n => new { n.Id, n.Kind, n.Text, n.CreatedAtUtc, n.CreatedByUser.FirstName, n.CreatedByUser.LastName, n.CreatedByUser.Username })
             .ToListAsync(cancellationToken);
         var invoices = await dbContext.Invoices.AsNoTracking().Where(i => i.EncounterId == a.EncounterId && i.Status != InvoiceStatus.Voided)
-            .Select(i => new { i.Status, i.TotalAmount, i.PaidAmount }).ToListAsync(cancellationToken);
+            .Select(i => new { i.Status, i.TotalAmount, i.CreditedAmount, i.PaidAmount }).ToListAsync(cancellationToken);
 
         return new AdmissionResponse(
             a.Id, a.Version, a.PatientId, $"{a.Patient.FirstName} {a.Patient.LastName}", a.Patient.MedicalRecordNumber, a.Patient.DateOfBirth, a.Patient.Gender, a.Patient.Allergies,
@@ -127,7 +127,7 @@ public sealed class AdmissionService(
             InpatientStay.Nights(clock, a.AdmittedAtUtc, a.LeftAtUtc ?? clock.UtcNow), stayBeds,
             [.. notes.Select(n => new AdmissionNoteResponse(n.Id, n.Kind, n.Text, n.CreatedAtUtc, PersonName.Of(n.FirstName, n.LastName, n.Username)))],
             new StayBill(invoices.Where(i => i.Status == InvoiceStatus.Draft).Sum(i => i.TotalAmount),
-                invoices.Where(i => i.Status != InvoiceStatus.Draft).Sum(i => i.TotalAmount - i.PaidAmount)),
+                invoices.Where(i => i.Status != InvoiceStatus.Draft).Sum(i => i.TotalAmount - i.CreditedAmount - i.PaidAmount)),
             [.. a.Encounter.Diagnoses.Select(d => new DiagnosisResponse(d.Id, d.EncounterId, d.IcdCode, d.Description, d.DiagnosisType, d.CreatedAtUtc))]);
     }
 

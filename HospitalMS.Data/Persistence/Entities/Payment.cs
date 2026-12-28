@@ -14,6 +14,11 @@ public sealed class Payment
     public long? ProfileId { get; set; }
     public DateTime PaidAtUtc { get; set; } = DateTime.UtcNow;
 
+    /// <summary>The cashier's shift. Null for payments outside one.</summary>
+    public Guid? ShiftId { get; set; }
+
+    public CashierShift? Shift { get; set; }
+    public ICollection<PaymentAdjustment> Adjustments { get; set; } = [];
     public HospitalProfile? Profile { get; set; }
     public Invoice Invoice { get; set; } = null!;
     public User RecordedByUser { get; set; } = null!;

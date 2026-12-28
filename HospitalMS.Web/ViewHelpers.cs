@@ -19,6 +19,9 @@ public static class ViewHelpers
     public static string Words(string value) =>
         string.Concat(value.Select((c, i) => i > 0 && char.IsUpper(c) ? $" {char.ToLowerInvariant(c)}" : c.ToString()));
 
+    /// <summary>A payment method. Those that the hospital added are shown as they were entered.</summary>
+    public static string Method(string method) => Data.Persistence.Entities.PaymentMethod.All.Contains(method) ? Words(method) : method;
+
     /// <summary>How long ago something was, for example "1 h 05 min".</summary>
     public static string Since(DateTime fromUtc, DateTime nowUtc)
     {

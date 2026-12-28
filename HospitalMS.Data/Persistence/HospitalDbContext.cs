@@ -56,6 +56,11 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
     public DbSet<AutomaticPrice> AutomaticPrices => Set<AutomaticPrice>();
     public DbSet<VisitCharge> VisitCharges => Set<VisitCharge>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Refund> Refunds => Set<Refund>();
+    public DbSet<PaymentAdjustment> PaymentAdjustments => Set<PaymentAdjustment>();
+    public DbSet<CreditNote> CreditNotes => Set<CreditNote>();
+    public DbSet<CreditNoteLine> CreditNoteLines => Set<CreditNoteLine>();
+    public DbSet<CashierShift> CashierShifts => Set<CashierShift>();
     public DbSet<InsuranceClaim> InsuranceClaims => Set<InsuranceClaim>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
@@ -675,6 +680,8 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.Property(i => i.TaxAmount).HasPrecision(18, 2);
             entity.Property(i => i.TotalAmount).HasPrecision(18, 2);
             entity.Property(i => i.PaidAmount).HasPrecision(18, 2);
+            entity.Property(i => i.CreditedAmount).HasPrecision(18, 2).HasDefaultValue(0m); // an earlier release does not know it
+            entity.HasOne(i => i.Department).WithMany().HasForeignKey(i => i.DepartmentId).OnDelete(DeleteBehavior.Restrict);
             entity.Property(i => i.Notes).HasMaxLength(1000);
             entity.HasIndex(i => i.InvoiceNumber).IsUnique();
 
@@ -763,7 +770,98 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .HasForeignKey(p => p.RecordedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            entity.HasOne(p => p.Shift).WithMany().HasForeignKey(p => p.ShiftId).OnDelete(DeleteBehavior.Restrict);
+
             entity.HasIndex(p => p.InvoiceId);
+            entity.HasIndex(p => p.PaidAtUtc);
+        });
+
+        modelBuilder.Entity<Refund>(entity =>
+        {
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Id).ValueGeneratedNever();
+            entity.Property(r => r.Version).IsRowVersion();
+            entity.Property(r => r.Number).HasMaxLength(30);
+            entity.Property(r => r.Kind).HasMaxLength(20);
+            entity.Property(r => r.Status).HasMaxLength(20);
+            entity.Property(r => r.Amount).HasPrecision(18, 2);
+            entity.Property(r => r.Reason).HasMaxLength(500);
+            entity.Property(r => r.DecisionNote).HasMaxLength(500);
+            entity.Property(r => r.ReturnMethod).HasMaxLength(30);
+            entity.Property(r => r.ReturnReference).HasMaxLength(100);
+            entity.Property(r => r.CloseNote).HasMaxLength(500);
+            entity.HasOne(r => r.Invoice).WithMany(i => i.Refunds).HasForeignKey(r => r.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(r => r.Payment).WithMany().HasForeignKey(r => r.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(r => r.RequestedByUser).WithMany().HasForeignKey(r => r.RequestedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(r => r.DecidedByUser).WithMany().HasForeignKey(r => r.DecidedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(r => r.ClosedByUser).WithMany().HasForeignKey(r => r.ClosedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(r => r.Shift).WithMany().HasForeignKey(r => r.ShiftId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(r => r.Profile).WithMany().HasForeignKey(r => r.ProfileId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(r => r.Number).IsUnique();
+            entity.HasIndex(r => new { r.Status, r.RequestedAtUtc });
+            entity.ToTable(t => t.HasCheckConstraint("CK_Refunds_Amount", "\"Amount\" > 0"));
+        });
+
+        modelBuilder.Entity<PaymentAdjustment>(entity =>
+        {
+            entity.HasKey(a => a.Id);
+            entity.Property(a => a.Kind).HasMaxLength(20);
+            entity.Property(a => a.Amount).HasPrecision(18, 2);
+            entity.HasOne(a => a.Payment).WithMany(p => p.Adjustments).HasForeignKey(a => a.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(a => a.Invoice).WithMany(i => i.Adjustments).HasForeignKey(a => a.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(a => a.Refund).WithMany().HasForeignKey(a => a.RefundId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(a => a.Shift).WithMany().HasForeignKey(a => a.ShiftId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(a => a.CreatedByUser).WithMany().HasForeignKey(a => a.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(a => new { a.RefundId, a.Kind }).IsUnique(); // a refund can never count twice
+            entity.HasIndex(a => a.CreatedAtUtc);
+        });
+
+        modelBuilder.Entity<CreditNote>(entity =>
+        {
+            entity.HasKey(n => n.Id);
+            entity.Property(n => n.Id).ValueGeneratedNever();
+            entity.Property(n => n.Version).IsRowVersion();
+            entity.Property(n => n.Number).HasMaxLength(30);
+            entity.Property(n => n.Cause).HasMaxLength(30);
+            entity.Property(n => n.Reason).HasMaxLength(500);
+            entity.Property(n => n.Status).HasMaxLength(20);
+            entity.Property(n => n.DecisionNote).HasMaxLength(500);
+            entity.Property(n => n.Amount).HasPrecision(18, 2);
+            entity.HasOne(n => n.Invoice).WithMany(i => i.CreditNotes).HasForeignKey(n => n.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(n => n.RequestedByUser).WithMany().HasForeignKey(n => n.RequestedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(n => n.DecidedByUser).WithMany().HasForeignKey(n => n.DecidedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(n => n.Profile).WithMany().HasForeignKey(n => n.ProfileId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(n => n.Number).IsUnique();
+            entity.HasIndex(n => new { n.Status, n.RequestedAtUtc });
+            entity.ToTable(t => t.HasCheckConstraint("CK_CreditNotes_Amount", "\"Amount\" > 0"));
+        });
+
+        modelBuilder.Entity<CreditNoteLine>(entity =>
+        {
+            entity.HasKey(l => l.Id);
+            entity.Property(l => l.Id).ValueGeneratedNever();
+            entity.Property(l => l.Amount).HasPrecision(18, 2);
+            entity.HasOne(l => l.CreditNote).WithMany(n => n.Lines).HasForeignKey(l => l.CreditNoteId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(l => l.InvoiceLineItem).WithMany().HasForeignKey(l => l.InvoiceLineItemId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(l => new { l.CreditNoteId, l.InvoiceLineItemId }).IsUnique();
+            entity.ToTable(t => t.HasCheckConstraint("CK_CreditNoteLines_Amount", "\"Amount\" > 0"));
+        });
+
+        modelBuilder.Entity<CashierShift>(entity =>
+        {
+            entity.HasKey(s => s.Id);
+            entity.Property(s => s.Id).ValueGeneratedNever();
+            entity.Property(s => s.Version).IsRowVersion();
+            entity.Property(s => s.Status).HasMaxLength(20);
+            entity.Property(s => s.OpeningCash).HasPrecision(18, 2);
+            entity.Property(s => s.ExpectedCash).HasPrecision(18, 2);
+            entity.Property(s => s.CountedCash).HasPrecision(18, 2);
+            entity.Property(s => s.VarianceExplanation).HasMaxLength(500);
+            entity.Property(s => s.ReviewNote).HasMaxLength(500);
+            entity.HasOne(s => s.User).WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(s => s.ReviewedByUser).WithMany().HasForeignKey(s => s.ReviewedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(s => s.UserId, "UX_CashierShifts_OneOpen").IsUnique().HasFilter("\"Status\" = 'Open'");
+            entity.HasIndex(s => s.OpenedAtUtc);
         });
 
         modelBuilder.Entity<InsuranceClaim>(entity =>

@@ -142,6 +142,24 @@ starts. Existing wards, beds and allocations are not changed. After that release
 2. **Automatic Charges, Hospital stay**: choose the price of a night for each ward type. Without one, nights are not charged. Set the
    prices before the first discharge is approved: nights of stays that ended earlier are not charged afterwards.
 
+## Refunds, credit notes and cashier shifts
+
+The release that adds them creates `Refunds`, `PaymentAdjustments`, `CreditNotes`, `CreditNoteLines` and `CashierShifts` when the API
+starts, new columns in `Invoices` and `Payments`, and triggers that refuse to change or delete recorded payments. No existing
+amount is changed.
+
+1. An Admin opens **Settings, Rules for money** and confirms who may approve and which payment methods exist. Until then only
+   Admins approve, and never their own requests.
+2. Open **Financial Reports**. A warning there names invoices whose totals do not agree with their payments. Look into them first.
+3. Cashiers open a shift at `/finance/cashier`. This is voluntary until the rules demand it for cash.
+
+New rules for invoices: one with payments can no longer be voided, so refund or reverse the payment first. Discount and tax cannot
+be negative, and quantities start at 1.
+
+**Rollback:** the previous release runs on the new schema. It does not know credit notes, so it shows too high a balance on credited
+invoices and accepts payments up to that. Do not take payments on credited invoices while it runs. Refunds are part of
+the paid amount it uses, and recorded payments, refunds and credit notes stay as they are.
+
 ## Settings for appointments
 
 This release adds tables, columns and indexes at the first start of the API and changes no existing row. The

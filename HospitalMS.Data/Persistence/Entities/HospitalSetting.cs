@@ -13,6 +13,14 @@ public sealed class HospitalSetting
     public const string RescheduleNoticeHours = "Appointments.RescheduleNoticeHours";
     public const string SlotMinutes = "Appointments.SlotMinutes";
 
+    public const string ManagerApprovalLimit = "Finance.ManagerApprovalLimit";
+    public const string AllowOwnApproval = "Finance.AllowOwnApproval";
+    public const string RefundOwnCash = "Finance.RefundOwnCash";
+    public const string CashNeedsShift = "Finance.CashNeedsShift";
+    public const string DebtDays = "Finance.DebtDays";
+    public const string DebtFromDueDate = "Finance.DebtFromDueDate";
+    public const string PaymentMethods = "Finance.PaymentMethods";
+
     public required string Key { get; set; }
     public string? Value { get; set; }
     public DateTime UpdatedAtUtc { get; set; }

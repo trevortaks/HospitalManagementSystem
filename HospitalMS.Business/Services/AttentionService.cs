@@ -26,9 +26,9 @@ public sealed class AttentionService(
             UserRoles.Receptionist => [AttentionKind.PatientLinks],
             UserRoles.LabTechnician or UserRoles.Radiologist => [AttentionKind.TestsToProcess],
             UserRoles.Pharmacist => [AttentionKind.PrescriptionsToDispense, AttentionKind.StockShortages],
-            UserRoles.AccountsManager => [AttentionKind.DraftInvoices, AttentionKind.UnbilledVisits],
+            UserRoles.AccountsManager => [AttentionKind.DraftInvoices, AttentionKind.UnbilledVisits, AttentionKind.MoneyToApprove, AttentionKind.RefundsToReturn, AttentionKind.ShiftsToReview],
             UserRoles.HRManager => [AttentionKind.LeaveRequests],
-            UserRoles.Admin => [AttentionKind.PatientLinks, AttentionKind.StockShortages, AttentionKind.LeaveRequests, AttentionKind.BackupProblems],
+            UserRoles.Admin => [AttentionKind.PatientLinks, AttentionKind.StockShortages, AttentionKind.LeaveRequests, AttentionKind.MoneyToApprove, AttentionKind.ShiftsToReview, AttentionKind.BackupProblems],
             _ => []
         };
 
@@ -50,10 +50,28 @@ public sealed class AttentionService(
         AttentionKind.StockShortages => dbContext.StockShortages.CountAsync(s => s.ResolvedAtUtc == null, cancellationToken),
         AttentionKind.DraftInvoices => dbContext.Invoices.CountAsync(i => i.Status == InvoiceStatus.Draft, cancellationToken),
         AttentionKind.UnbilledVisits => CountUnbilledAsync(cancellationToken),
+        AttentionKind.MoneyToApprove => CountMoneyToApproveAsync(cancellationToken),
+        AttentionKind.RefundsToReturn => dbContext.Refunds.CountAsync(r => r.Kind == RefundKind.Refund && r.Status == RefundStatus.Approved, cancellationToken),
+        AttentionKind.ShiftsToReview => CountShiftsAsync(cancellationToken),
         AttentionKind.LeaveRequests => dbContext.LeaveRequests.CountAsync(l => l.Status == LeaveRequestStatus.Pending, cancellationToken),
         AttentionKind.BackupProblems => CountBackupProblemsAsync(cancellationToken),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
+
+    /// <summary>Refunds, reversals and credit notes that this person has the authority to decide on.</summary>
+    private async Task<int> CountMoneyToApproveAsync(CancellationToken cancellationToken)
+    {
+        var policy = await dbContext.GetFinancePolicyAsync(cancellationToken);
+        var open = await dbContext.Refunds.Where(r => r.Status == RefundStatus.Requested).Select(r => new { r.Amount, r.RequestedByUserId }).ToListAsync(cancellationToken);
+        open.AddRange(await dbContext.CreditNotes.Where(n => n.Status == CreditNoteStatus.Requested).Select(n => new { n.Amount, n.RequestedByUserId }).ToListAsync(cancellationToken));
+        return open.Count(o => policy.WhyNotApprove(currentUser, o.Amount, o.RequestedByUserId) is null);
+    }
+
+    private async Task<int> CountShiftsAsync(CancellationToken cancellationToken)
+    {
+        var own = (await dbContext.GetFinancePolicyAsync(cancellationToken)).AllowOwnApproval;
+        return await dbContext.CashierShifts.CountAsync(s => s.Status == ShiftStatus.Closed && (own || s.UserId != currentUser.Id), cancellationToken);
+    }
 
     private async Task<int> CountVisitsAsync(string status, Guid? doctorId, CancellationToken cancellationToken) =>
         (await visits.GetBoardAsync(null, doctorId, [status], null, cancellationToken)).Count(status);

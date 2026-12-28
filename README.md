@@ -35,6 +35,10 @@ No secret needs to be set up for this. Open `/auth/register` to create the first
 | Lab, imaging, doctors | `/results` | Orders waiting, results and their review |
 | Pharmacy | `/prescriptions/queue`, `/inventory/checks` | Dispensing from stock; shortages and batches that expire |
 | Accounts | `/billing/unbilled` | Drafts to issue, charges that need a decision, finished encounters without an invoice |
+| Accounts | `/finance/refunds`, `/finance/credit-notes` | Refunds, reversed payments and credit notes: asked for on the invoice, approved, printed |
+| Accounts | `/finance/cashier` | Own cash shift: open, count, close; `/finance/shifts` for review and reports |
+| Accounts | `/finance/reports` | Collections, revenue, outstanding balances, corrections and shifts |
+| Admins | `/finance/rules` | Who approves refunds, cash rules, payment methods, age groups of debts |
 | Everyone who books | `/appointments/calendar` | Day, week and month, with free times |
 | Admins | `/settings` | Hospital details, logo, currency, date display, appointment rules and time zone |
 | Admins | `/users` | Accounts: search, profile, activation, new passwords, sessions, history |

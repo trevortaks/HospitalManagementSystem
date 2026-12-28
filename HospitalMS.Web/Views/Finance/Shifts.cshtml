@@ -1,0 +1,18 @@
+@model ListPage<HospitalMS.Business.Models.ShiftSummary>
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = "Cashier shifts";
+    ViewData["ActivePage"] = "Cashier";
+}
+<div class="page-header">
+    <div>
+        <div class="section-label">Finance</div>
+        <h1 class="page-header-title">Cashier shifts</h1>
+    </div>
+    <a asp-action="Cashier" class="pf-back-btn">My shift</a>
+</div>
+<partial name="_StatusFilter" model="(Model.Query.Status, ShiftStatus.All)" />
+<div class="dash-card">
+    <partial name="_ShiftTable" model="Model.Result.Items" />
+    @if (Model.Result.Total > 0) { <partial name="_Pager" model="@Model.Pager("shift", "shifts")" /> }
+</div>

@@ -70,7 +70,7 @@
                                 <div class="pt-mrn-sub">@inv.PatientMrn</div>
                             </td>
                             <td><strong>@Hospital.Money(inv.TotalAmount)</strong></td>
-                            <td>@Hospital.Money(inv.PaidAmount)</td>
+                            <td>@Hospital.Money(inv.PaidAmount)@if (inv.CreditedAmount > 0) { <div class="pt-mrn-sub">@Hospital.Money(inv.CreditedAmount) credited</div> }</td>
                             <td>
                                 @if (inv.BalanceDue > 0)
                                 {
