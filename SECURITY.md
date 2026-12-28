@@ -69,6 +69,23 @@ services.AddDbContext<HospitalDbContext>((serviceProvider, options) =>
 - CORS origins are configured under `Security:AllowedOrigins`.
 - Set production origins explicitly instead of allowing broad origin lists.
 
+## Sign-in rate limiting
+
+Attempts are counted per minute, successful or not. Over a limit, the login page answers 429 with
+"Too many sign-in attempts. Try again in a minute."
+
+| Limit | Where | Default | Setting |
+| --- | --- | --- | --- |
+| Per username (trimmed, case-insensitive) | `HospitalMS.API` | 10 | `RateLimiting:SignInsPerMinutePerUsername` |
+| Per client address | `HospitalMS.Web` | 100 | `RateLimiting:SignInsPerMinutePerAddress` |
+
+- The address limit is higher because everyone in a hospital can share one public address. Raise it
+  if a shift change can exceed it.
+- The web app takes the client address from `X-Forwarded-For` only when the connection comes from
+  `ForwardedHeaders:TrustedProxy` (an IP address, or `gateway` for a proxy on the Docker host).
+  Without that setting the header is ignored.
+- The API has no address limit of its own, so do not publish it directly to the internet.
+
 ## Calendar feeds
 
 - A doctor can create a private link (`/calendar-feeds/<token>.ics`) that shows their appointments without signing in.

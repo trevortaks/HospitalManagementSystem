@@ -56,7 +56,9 @@ services:
     environment:
       <<: *app-env
       ASPNETCORE_URLS: http://+:5001
-      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      # nginx on the server reaches this container through the Docker gateway. Do not use
+      # ASPNETCORE_FORWARDEDHEADERS_ENABLED here: it trusts the headers from any sender.
+      ForwardedHeaders__TrustedProxy: gateway
       ApiBaseUrl: http://api:5002
       FileStorage__BasePath: /data/files
     ports:
