@@ -35,7 +35,7 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
     {
         var client = Api();
 
-        var patientsTask = GetIfAllowedAsync<IReadOnlyList<PatientResponse>>(client, "/api/patients", ct);
+        var patientsTask = GetIfAllowedAsync<PagedResult<PatientResponse>>(client, "/api/patients/page?sort=registered&desc=true&pageSize=6", ct);
         var usersTask    = GetIfAllowedAsync<IReadOnlyList<UserSummary>>(client, "/api/users", ct);
         var summaryTask  = GetIfAllowedAsync<DashboardSummary>(client, "/api/analytics/dashboard", ct);
         var hrTask       = GetIfAllowedAsync<HRSummary>(client, "/api/hr/summary", ct);
@@ -43,17 +43,17 @@ public sealed class DashboardController(IHttpClientFactory f) : AppController(f)
 
         await Task.WhenAll(patientsTask, usersTask, summaryTask, hrTask, staffTask);
 
-        var patients = await patientsTask ?? [];
+        var patients = await patientsTask;
         var users    = await usersTask    ?? [];
         var staff    = await staffTask;
 
         var vm = new DashboardViewModel
         {
-            TotalPatients  = patients.Count,
+            TotalPatients  = patients?.Total ?? 0,
             TotalDoctors   = staff.Count(u => u.Role == UserRoles.Doctor),
             TotalNurses    = staff.Count(u => u.Role == UserRoles.Nurse),
             TotalStaff     = users.Count,
-            RecentPatients = [.. patients.OrderByDescending(p => p.CreatedAtUtc).Take(6)],
+            RecentPatients = patients?.Items ?? [],
             RecentStaff    = [.. users.Take(8)],
             Summary        = await summaryTask,
             HRSummary      = await hrTask

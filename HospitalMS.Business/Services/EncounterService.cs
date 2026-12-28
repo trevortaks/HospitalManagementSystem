@@ -16,13 +16,7 @@ public sealed class EncounterService(HospitalDbContext dbContext, HospitalClock 
         Guid? appointmentId = null,
         CancellationToken cancellationToken = default)
     {
-        var query = dbContext.ClinicalEncounters
-            .AsNoTracking()
-            .Include(e => e.Patient)
-            .Include(e => e.AttendingDoctor)
-            .Include(e => e.Diagnoses)
-            .Include(e => e.VitalSigns).ThenInclude(v => v.RecordedByUser)
-            .AsQueryable();
+        var query = Detailed();
 
         if (patientId.HasValue)
             query = query.Where(e => e.PatientId == patientId.Value);
@@ -38,6 +32,36 @@ public sealed class EncounterService(HospitalDbContext dbContext, HospitalClock 
             .ToListAsync(cancellationToken);
 
         return encounters.Select(ToResponse).ToArray();
+    }
+
+    private IQueryable<ClinicalEncounter> Detailed() => dbContext.ClinicalEncounters.AsNoTracking()
+            .Include(e => e.Patient)
+            .Include(e => e.AttendingDoctor)
+            .Include(e => e.Diagnoses)
+            .Include(e => e.VitalSigns).ThenInclude(v => v.RecordedByUser);
+
+    public async Task<PagedResult<EncounterResponse>> SearchAsync(ListQuery list, CancellationToken cancellationToken = default)
+    {
+        var query = Detailed();
+        if (list.PatientId is { } patientId) query = query.Where(x => x.PatientId == patientId);
+        if (list.Status is EncounterState.Open or EncounterState.Closed)
+            query = query.Where(x => x.IsClosed == (list.Status == EncounterState.Closed));
+        foreach (var word in Paging.Words(list.Text))
+            query = query.Where(x =>
+                x.Patient.FirstName.ToLower().Contains(word) || x.Patient.LastName.ToLower().Contains(word)
+                || x.Patient.MedicalRecordNumber.ToLower().Contains(word)
+                || (x.ChiefComplaint != null && x.ChiefComplaint.ToLower().Contains(word)));
+
+        var sorted = list.Sort switch
+        {
+            "patient" => query.By(x => x.Patient.LastName, list.Desc).Then(x => x.Patient.FirstName, list.Desc),
+            "doctor" => query.By(x => x.AttendingDoctor.LastName, list.Desc).Then(x => x.AttendingDoctor.FirstName, list.Desc),
+            "type" => query.By(x => x.EncounterType, list.Desc),
+            "status" => query.By(x => x.IsClosed, list.Desc),
+            "started" => query.By(x => x.StartedAtUtc, list.Desc),
+            _ => query.OrderByDescending(x => x.StartedAtUtc)
+        };
+        return await sorted.ToPageAsync(list.Page, list.PageSize, ToResponse, cancellationToken);
     }
 
     public async Task<IReadOnlyList<EncounterChoice>> GetChoicesAsync(Guid patientId, CancellationToken cancellationToken = default)
@@ -288,7 +312,7 @@ public sealed class EncounterService(HospitalDbContext dbContext, HospitalClock 
         e.Patient.MedicalRecordNumber,
         e.AppointmentId,
         e.AttendingDoctorId,
-        e.AttendingDoctor.Username,
+        PersonName.Of(e.AttendingDoctor),
         e.EncounterType,
         e.StartedAtUtc,
         e.EndedAtUtc,
@@ -317,7 +341,7 @@ public sealed class EncounterService(HospitalDbContext dbContext, HospitalClock 
         v.Id,
         v.EncounterId,
         v.RecordedByUserId,
-        v.RecordedByUser?.Username ?? string.Empty,
+        v.RecordedByUser is null ? string.Empty : PersonName.Of(v.RecordedByUser),
         v.RecordedAtUtc,
         v.HeightCm,
         v.WeightKg,

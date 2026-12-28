@@ -11,6 +11,7 @@ public interface ISupplyChainService
     Task<SupplierResponse> ToggleSupplierActiveAsync(Guid id, CancellationToken cancellationToken = default);
 
     // Purchase Orders
+    Task<PagedResult<PurchaseOrderResponse>> SearchPurchaseOrdersAsync(ListQuery list, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PurchaseOrderResponse>> GetAllPurchaseOrdersAsync(string? status = null, CancellationToken cancellationToken = default);
     Task<PurchaseOrderResponse?> GetPurchaseOrderByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<PurchaseOrderResponse> CreatePurchaseOrderAsync(CreatePurchaseOrderRequest request, CancellationToken cancellationToken = default);

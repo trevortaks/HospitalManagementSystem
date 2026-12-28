@@ -12,6 +12,7 @@ public interface IBillingService
     Task<ChargeItemResponse> ToggleChargeItemActiveAsync(Guid id, CancellationToken cancellationToken = default);
 
     // Invoices
+    Task<PagedResult<InvoiceResponse>> SearchInvoicesAsync(ListQuery list, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<InvoiceResponse>> GetAllInvoicesAsync(Guid? patientId = null, string? status = null, CancellationToken cancellationToken = default);
     Task<InvoiceResponse?> GetInvoiceByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<InvoiceResponse> CreateInvoiceAsync(CreateInvoiceRequest request, CancellationToken cancellationToken = default);

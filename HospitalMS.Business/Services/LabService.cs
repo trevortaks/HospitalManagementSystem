@@ -53,14 +53,7 @@ public sealed class LabService(HospitalDbContext dbContext) : ILabService
         Guid? patientId = null, Guid? encounterId = null, string? status = null,
         CancellationToken cancellationToken = default)
     {
-        var query = dbContext.LabOrders
-            .AsNoTracking()
-            .Include(o => o.Patient)
-            .Include(o => o.OrderedByUser)
-            .Include(o => o.ReviewedByUser)
-            .Include(o => o.Panel)
-            .Include(o => o.Results).ThenInclude(r => r.RecordedByUser)
-            .AsQueryable();
+        var query = DetailedOrders();
 
         if (patientId.HasValue)   query = query.Where(o => o.PatientId == patientId.Value);
         if (encounterId.HasValue) query = query.Where(o => o.EncounterId == encounterId.Value);
@@ -68,6 +61,38 @@ public sealed class LabService(HospitalDbContext dbContext) : ILabService
 
         var orders = await query.OrderByDescending(o => o.OrderedAtUtc).ToListAsync(cancellationToken);
         return orders.Select(ToOrderResponse).ToArray();
+    }
+
+    private IQueryable<LabOrder> DetailedOrders() => dbContext.LabOrders.AsNoTracking()
+            .Include(o => o.Patient)
+            .Include(o => o.OrderedByUser)
+            .Include(o => o.ReviewedByUser)
+            .Include(o => o.Panel)
+            .Include(o => o.Results).ThenInclude(r => r.RecordedByUser);
+
+    public async Task<PagedResult<LabOrderResponse>> SearchOrdersAsync(ListQuery list, CancellationToken cancellationToken = default)
+    {
+        var query = DetailedOrders();
+        if (list.PatientId is { } patientId) query = query.Where(x => x.PatientId == patientId);
+        if (list.EncounterId is { } encounterId) query = query.Where(x => x.EncounterId == encounterId);
+        if (!string.IsNullOrWhiteSpace(list.Status)) query = query.Where(x => x.Status == list.Status);
+        foreach (var word in Paging.Words(list.Text))
+            query = query.Where(x =>
+                x.Patient.FirstName.ToLower().Contains(word) || x.Patient.LastName.ToLower().Contains(word)
+                || x.Patient.MedicalRecordNumber.ToLower().Contains(word)
+                || x.Panel.Name.ToLower().Contains(word) || x.Panel.Code.ToLower().Contains(word));
+
+        var sorted = list.Sort switch
+        {
+            "patient" => query.By(x => x.Patient.LastName, list.Desc).Then(x => x.Patient.FirstName, list.Desc),
+            "panel" => query.By(x => x.Panel.Name, list.Desc),
+            "doctor" => query.By(x => x.OrderedByUser.LastName, list.Desc).Then(x => x.OrderedByUser.FirstName, list.Desc),
+            "priority" => query.By(x => x.Priority, list.Desc),
+            "status" => query.By(x => x.Status, list.Desc),
+            "date" => query.By(x => x.OrderedAtUtc, list.Desc),
+            _ => query.OrderByDescending(x => x.OrderedAtUtc)
+        };
+        return await sorted.ToPageAsync(list.Page, list.PageSize, ToOrderResponse, cancellationToken);
     }
 
     public async Task<LabOrderResponse?> GetOrderByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -174,14 +199,15 @@ public sealed class LabService(HospitalDbContext dbContext) : ILabService
     private static LabOrderResponse ToOrderResponse(LabOrder o) => new(
         o.Id, o.EncounterId,
         o.PatientId, $"{o.Patient.FirstName} {o.Patient.LastName}", o.Patient.MedicalRecordNumber,
-        o.OrderedByUserId, o.OrderedByUser.Username,
+        o.OrderedByUserId, PersonName.Of(o.OrderedByUser),
         o.PanelId, o.Panel.Code, o.Panel.Name, o.Panel.Category,
         o.Priority, o.Status,
         o.OrderedAtUtc, o.CollectedAtUtc, o.ResultedAtUtc, o.Notes,
         o.Results.Select(r => new LabResultResponse(
             r.Id, r.OrderId, r.AnalyteName, r.Value, r.Unit, r.ReferenceRange,
-            r.Flag, r.RecordedByUser.Username, r.RecordedAtUtc)).ToArray(),
+            r.Flag, PersonName.Of(r.RecordedByUser), r.RecordedAtUtc)).ToArray(),
         // Results that came in after the review have not been seen yet.
         o.ReviewedAtUtc >= o.ResultedAtUtc ? o.ReviewedAtUtc : null,
-        o.ReviewedAtUtc >= o.ResultedAtUtc && o.ReviewedByUser is not null ? PersonName.Of(o.ReviewedByUser) : null);
+        o.ReviewedAtUtc >= o.ResultedAtUtc && o.ReviewedByUser is not null ? PersonName.Of(o.ReviewedByUser) : null,
+        o.Patient.DateOfBirth);
 }

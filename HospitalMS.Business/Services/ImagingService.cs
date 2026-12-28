@@ -11,13 +11,7 @@ public sealed class ImagingService(HospitalDbContext dbContext) : IImagingServic
         Guid? patientId = null, Guid? encounterId = null, string? status = null,
         CancellationToken cancellationToken = default)
     {
-        var query = dbContext.ImagingRequests
-            .AsNoTracking()
-            .Include(r => r.Patient)
-            .Include(r => r.RequestedByUser)
-            .Include(r => r.ReviewedByUser)
-            .Include(r => r.Report).ThenInclude(rep => rep!.RadiologyUser)
-            .AsQueryable();
+        var query = Detailed();
 
         if (patientId.HasValue)   query = query.Where(r => r.PatientId == patientId.Value);
         if (encounterId.HasValue) query = query.Where(r => r.EncounterId == encounterId.Value);
@@ -25,6 +19,38 @@ public sealed class ImagingService(HospitalDbContext dbContext) : IImagingServic
 
         var requests = await query.OrderByDescending(r => r.RequestedAtUtc).ToListAsync(cancellationToken);
         return requests.Select(ToResponse).ToArray();
+    }
+
+    private IQueryable<ImagingRequest> Detailed() => dbContext.ImagingRequests.AsNoTracking()
+            .Include(r => r.Patient)
+            .Include(r => r.RequestedByUser)
+            .Include(r => r.ReviewedByUser)
+            .Include(r => r.Report).ThenInclude(rep => rep!.RadiologyUser);
+
+    public async Task<PagedResult<ImagingRequestResponse>> SearchAsync(ListQuery list, CancellationToken cancellationToken = default)
+    {
+        var query = Detailed();
+        if (list.PatientId is { } patientId) query = query.Where(x => x.PatientId == patientId);
+        if (list.EncounterId is { } encounterId) query = query.Where(x => x.EncounterId == encounterId);
+        if (!string.IsNullOrWhiteSpace(list.Status)) query = query.Where(x => x.Status == list.Status);
+        foreach (var word in Paging.Words(list.Text))
+            query = query.Where(x =>
+                x.Patient.FirstName.ToLower().Contains(word) || x.Patient.LastName.ToLower().Contains(word)
+                || x.Patient.MedicalRecordNumber.ToLower().Contains(word)
+                || x.Modality.ToLower().Contains(word) || (x.BodyPart != null && x.BodyPart.ToLower().Contains(word)));
+
+        var sorted = list.Sort switch
+        {
+            "patient" => query.By(x => x.Patient.LastName, list.Desc).Then(x => x.Patient.FirstName, list.Desc),
+            "modality" => query.By(x => x.Modality, list.Desc),
+            "bodypart" => query.By(x => x.BodyPart, list.Desc),
+            "doctor" => query.By(x => x.RequestedByUser.LastName, list.Desc).Then(x => x.RequestedByUser.FirstName, list.Desc),
+            "priority" => query.By(x => x.Priority, list.Desc),
+            "status" => query.By(x => x.Status, list.Desc),
+            "date" => query.By(x => x.RequestedAtUtc, list.Desc),
+            _ => query.OrderByDescending(x => x.RequestedAtUtc)
+        };
+        return await sorted.ToPageAsync(list.Page, list.PageSize, ToResponse, cancellationToken);
     }
 
     public async Task<ImagingRequestResponse?> GetRequestByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -130,13 +156,14 @@ public sealed class ImagingService(HospitalDbContext dbContext) : IImagingServic
     private static ImagingRequestResponse ToResponse(ImagingRequest r) => new(
         r.Id, r.EncounterId,
         r.PatientId, $"{r.Patient.FirstName} {r.Patient.LastName}", r.Patient.MedicalRecordNumber,
-        r.RequestedByUserId, r.RequestedByUser.Username,
+        r.RequestedByUserId, PersonName.Of(r.RequestedByUser),
         r.Modality, r.BodyPart, r.ClinicalIndication, r.Priority, r.Status,
         r.RequestedAtUtc,
         r.Report is null ? null : new ImagingReportResponse(
             r.Report.Id, r.Report.RequestId, r.Report.RadiologyUserId,
-            r.Report.RadiologyUser.Username,
+            PersonName.Of(r.Report.RadiologyUser),
             r.Report.ReportText, r.Report.Impression,
             r.Report.ReportedAtUtc, r.Report.AttachmentPath),
-        r.ReviewedAtUtc, r.ReviewedByUser is null ? null : PersonName.Of(r.ReviewedByUser));
+        r.ReviewedAtUtc, r.ReviewedByUser is null ? null : PersonName.Of(r.ReviewedByUser),
+        r.Patient.DateOfBirth);
 }

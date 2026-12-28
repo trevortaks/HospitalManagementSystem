@@ -1,0 +1,41 @@
+@model HospitalMS.Business.Models.EncounterResponse
+@{
+    ViewData["Title"] = "Visit Summary";
+    ViewData["ActivePage"] = "Encounters";
+    var parts = new (string Title, string? Text)[]
+    {
+        ("Reason for the visit", Model.ChiefComplaint), ("Assessment", Model.Assessment), ("Treatment and plan", Model.Plan), ("Follow-up", Model.FollowUpNotes)
+    };
+}
+<link rel="stylesheet" href="~/css/invoice-print.css" asp-append-version="true" />
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-action="Index" asp-route-patientId="@Model.PatientId" class="pf-breadcrumb-link">Encounters</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <a asp-action="Detail" asp-route-id="@Model.Id" class="pf-breadcrumb-link">@Model.PatientName</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="pf-breadcrumb-current">Visit Summary</span>
+        </div>
+        <h1 class="page-header-title">Visit Summary</h1>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Detail" asp-route-id="@Model.Id" class="pf-back-btn">Back to the encounter</a>
+        <button type="button" class="btn-primary-dash" data-print>Print</button>
+    </div>
+</div>
+
+<article class="dash-card receipt receipt--wide" aria-label="Visit Summary">
+    <partial name="_DocumentHead" model="@(new DocumentHead("Visit Summary", Model.PatientName, Model.PatientMrn, Model.PatientDateOfBirth))" />
+    <dl class="receipt-lines">
+        <dt>Date</dt><dd>@Clock.ToLocal(Model.StartedAtUtc).ToString("d MMMM yyyy")</dd>
+        <dt>Doctor</dt><dd>@Model.AttendingDoctorName</dd>
+        @if (!Model.IsClosed) { <dt>Status</dt><dd>Not finished yet — this may still change</dd> }
+    </dl>
+    @foreach (var p in parts.Where(p => !string.IsNullOrWhiteSpace(p.Text)))
+    {
+        <section class="mt-4"><h2 class="h6 fw-bold">@p.Title</h2><div class="note-text">@p.Text</div></section>
+    }
+    @if (parts.All(p => string.IsNullOrWhiteSpace(p.Text))) { <p class="mt-4 mb-0">Nothing has been written down for this visit yet.</p> }
+</article>

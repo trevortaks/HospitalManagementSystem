@@ -4,6 +4,8 @@ namespace HospitalMS.Business.Services;
 
 public interface IPatientService
 {
+    /// <summary>One page of the patient list; also finds email addresses.</summary>
+    Task<PagedResult<PatientResponse>> GetPageAsync(ListQuery list, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PatientResponse>> GetAllAsync(CancellationToken cancellationToken = default);
     /// <summary>The first matches for a pick list: every word must appear in the name, MRN or phone number.</summary>
     Task<IReadOnlyList<PatientSearchResult>> SearchAsync(string? term, CancellationToken cancellationToken = default);

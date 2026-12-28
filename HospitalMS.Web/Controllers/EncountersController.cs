@@ -10,21 +10,12 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
 {
 
     [HttpGet]
-    public async Task<IActionResult> Index([FromQuery] Guid? patientId, CancellationToken cancellationToken)
+    public async Task<IActionResult> Index([FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
         var client = Api();
-        var qs = patientId.HasValue ? $"?patientId={patientId}" : string.Empty;
-        var encounters = await client.GetFromJsonAsync<IReadOnlyList<EncounterResponse>>(
-            $"/api/encounters{qs}", cancellationToken) ?? [];
-
-        if (patientId.HasValue)
-        {
-            var patient = await client.GetFromJsonAsync<PatientResponse>(
-                $"/api/patients/{patientId}", cancellationToken);
-            ViewBag.Patient = patient;
-        }
-
-        return View(encounters);
+        if (query.PatientId is { } patientId)
+            ViewBag.Patient = await client.GetFromJsonAsync<PatientResponse>($"/api/patients/{patientId}", cancellationToken);
+        return View(await GetPageAsync<EncounterResponse>(client, "/api/encounters/search", query, cancellationToken));
     }
 
     [HttpGet("{id:guid}")]
@@ -41,6 +32,11 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
         return View(encounter);
     }
 
+    /// <summary>What the patient may take home; the same notes the patient portal shows.</summary>
+    [HttpGet("{id:guid}/summary")]
+    public async Task<IActionResult> Summary(Guid id, CancellationToken cancellationToken) =>
+        View(await Api().GetFromJsonAsync<EncounterResponse>($"/api/encounters/{id}", cancellationToken));
+
     [HttpGet("create")]
     public async Task<IActionResult> Create([FromQuery] Guid? patientId, [FromQuery] Guid? appointmentId, CancellationToken cancellationToken)
     {
@@ -54,12 +50,10 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
             if (open.Count > 0) return RedirectToAction("Detail", new { id = open[0].Id });
         }
 
-        var patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>("/api/patients", cancellationToken) ?? [];
         var users = await GetStaffAsync(client, cancellationToken);
 
-        ViewBag.Patients = patients;
+        ViewBag.PatientPicker = await GetPatientPickerAsync(client, patientId, cancellationToken);
         ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
-        ViewBag.PreselectedPatientId = patientId;
 
         return View(new CreateEncounterRequest(
             patientId ?? Guid.Empty,
@@ -77,9 +71,8 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
         if (!response.IsSuccessStatusCode)
         {
             ModelState.AddModelError(string.Empty, "Failed to create encounter.");
-            var patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>("/api/patients", cancellationToken) ?? [];
             var users = await GetStaffAsync(client, cancellationToken);
-            ViewBag.Patients = patients;
+            ViewBag.PatientPicker = await GetPatientPickerAsync(client, request.PatientId, cancellationToken);
             ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
             return View(request);
         }

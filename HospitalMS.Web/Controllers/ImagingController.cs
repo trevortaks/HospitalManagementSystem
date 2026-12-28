@@ -11,22 +11,14 @@ public sealed class ImagingController(IHttpClientFactory f) : AppController(f)
 {
 
     [HttpGet]
-    public async Task<IActionResult> Index(
-        [FromQuery] Guid? patientId,
-        [FromQuery] Guid? encounterId,
-        [FromQuery] string? status,
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> Index([FromQuery] ListQuery query, CancellationToken cancellationToken) =>
+        View(await GetPageAsync<ImagingRequestResponse>(Api(), "/api/imaging-requests/search", query, cancellationToken));
+
+    [HttpGet("{id:guid}/report")]
+    public async Task<IActionResult> Report(Guid id, CancellationToken cancellationToken)
     {
-        var client = Api();
-        var qs = BuildQueryString(
-            ("patientId", patientId?.ToString()),
-            ("encounterId", encounterId?.ToString()),
-            ("status", status));
-        var requests = await client.GetFromJsonAsync<IReadOnlyList<ImagingRequestResponse>>(
-            $"/api/imaging-requests{qs}", cancellationToken) ?? [];
-        ViewBag.PatientId = patientId;
-        ViewBag.StatusFilter = status;
-        return View(requests);
+        var request = await Api().GetFromJsonAsync<ImagingRequestResponse>($"/api/imaging-requests/{id}", cancellationToken);
+        return request?.Report is null ? NotFound() : View(request);
     }
 
     [HttpGet("create")]

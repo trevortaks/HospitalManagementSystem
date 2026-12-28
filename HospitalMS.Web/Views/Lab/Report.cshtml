@@ -1,0 +1,59 @@
+@model HospitalMS.Business.Models.LabOrderResponse
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = "Laboratory Report";
+    ViewData["ActivePage"] = "Lab";
+}
+<link rel="stylesheet" href="~/css/invoice-print.css" asp-append-version="true" />
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-action="Orders" class="pf-breadcrumb-link">Lab Orders</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <a asp-action="OrderDetail" asp-route-id="@Model.Id" class="pf-breadcrumb-link">@Model.PanelCode — @Model.PatientName</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="pf-breadcrumb-current">Laboratory Report</span>
+        </div>
+        <h1 class="page-header-title">Laboratory Report</h1>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="OrderDetail" asp-route-id="@Model.Id" class="pf-back-btn">Back to the order</a>
+        <button type="button" class="btn-primary-dash" data-print>Print</button>
+    </div>
+</div>
+
+<article class="dash-card receipt receipt--wide" aria-label="Laboratory Report">
+    <partial name="_DocumentHead" model="@(new DocumentHead("Laboratory Report", Model.PatientName, Model.PatientMrn, Model.PatientDateOfBirth))" />
+    <dl class="receipt-lines">
+        <dt>Test</dt><dd>@Model.PanelName</dd>
+        <dt>Ordered by</dt><dd>@Model.OrderedByName</dd>
+        <dt>Ordered</dt><dd>@Clock.ToLocal(Model.OrderedAtUtc).ToString("d MMMM yyyy, HH:mm")</dd>
+        @if (Model.CollectedAtUtc is { } collected) { <dt>Sample taken</dt><dd>@Clock.ToLocal(collected).ToString("d MMMM yyyy, HH:mm")</dd> }
+        @if (Model.ResultedAtUtc is { } resulted) { <dt>Results</dt><dd>@Clock.ToLocal(resulted).ToString("d MMMM yyyy, HH:mm")</dd> }
+        @if (Model.Status != LabOrderStatus.Resulted) { <dt>Status</dt><dd>@ViewHelpers.Words(Model.Status)</dd> }
+    </dl>
+    @if (Model.Results.Count == 0)
+    {
+        <p class="mt-4 mb-0">No results have been recorded yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive mt-4">
+            <table class="patients-table">
+                <thead><tr><th>Analyte</th><th>Value</th><th>Unit</th><th>Reference</th><th>Flag</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Results.OrderBy(r => r.RecordedAtUtc))
+                    {
+                        <tr>
+                            <td>@r.AnalyteName</td><td><strong>@r.Value</strong></td><td>@(r.Unit ?? "—")</td><td>@(r.ReferenceRange ?? "—")</td>
+                            <td>@if (r.Flag == LabResultFlag.Normal) { <span>Normal</span> } else { <strong>@ViewHelpers.LabFlag(r.Flag)</strong> }</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="mt-4 mb-0">Recorded by @string.Join(", ", Model.Results.Select(r => r.RecordedByName).Distinct())</p>
+    }
+    @if (Model.ReviewedAtUtc is { } reviewed) { <p class="mb-0">Reviewed by @Model.ReviewedByName, @Clock.ToLocal(reviewed).ToString("d MMMM yyyy, HH:mm")</p> }
+</article>

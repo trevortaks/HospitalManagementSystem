@@ -101,7 +101,7 @@ Baseline when this work began: 386 tests, 374 passing and 12 skipped without Pos
 - "Undo check-in" gives a new queue number at the next check-in.
 
 ### Resume here
-Phase 8 is finished. Next: Phase 9, UI.
+Phases 1 to 9 are finished. What remains open is listed under each phase as its known limits.
 
 ### Phase 6: pharmacy, inventory and billing
 - [x] Dispensing takes from stock, once, in the same transaction (`StockLedger`). The pharmacy links a medication to a stock item on its Stock item page; without a link, dispensing works as before. When the records have too little, a reason is required and the shortage is listed under Stock to Check. Recorded stock goes below zero until it is corrected, so a delivery entered late makes it right by itself
@@ -144,6 +144,14 @@ Known limits of Phase 8:
 - The browser tests cover the menu and one workflow; the other workflows are tested through their forms, without scripts.
 
 ### Phase 9: UI
-- [ ] Search, sorting and pagination on long lists (the patient list loads every row; appointments and results are paged)
-- [ ] Other clinical documents for print (invoices, receipts and discharge summaries print already)
-- [ ] The notification bell in the top bar does nothing
+- [x] Search, sorting and paging in the database (`ListQuery`, `Paging`) for patients, encounters, prescriptions, the dispense queue, lab orders, imaging requests, invoices and purchase orders. The links keep the search and the order. The audit log is paged too, and its days are days in the hospital
+- [x] Printable laboratory report, imaging report, prescription and visit summary. Internal notes are left out; the visit summary has the same notes as the patient portal. A prescription that is no longer active says so
+- [x] The bell shows how much work waits for the signed-in person, by role, and leads to it. It holds numbers, no names
+- [x] New encounters ask for the patient with the search box instead of a list of all patients
+- [x] Doctors and other staff are shown by name instead of username on encounters, orders, reports and prescriptions
+
+Known limits of Phase 9:
+- The bell is counted when a page loads and when it is opened. Nothing is stored, sent or marked as read.
+- Short lists that staff keep themselves (medications, stock items, suppliers, wards, staff) still load whole.
+- A patient's own page and the doctors' dashboard still load all of that patient's or doctor's records.
+- Printed documents carry the name "Hospital Management System"; there is no setting for the hospital's name and address.

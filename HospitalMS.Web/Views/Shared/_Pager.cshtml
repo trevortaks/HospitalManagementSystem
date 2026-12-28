@@ -1,0 +1,9 @@
+@model Pager
+@* The foot of a long list. The links keep the search and the order. *@
+<nav class="patients-table-footer pager" aria-label="Pages">
+    <span>@Model.First–@Model.Last of <strong>@Model.Total</strong> @(Model.Total == 1 ? Model.One : Model.Many)</span>
+    <span class="d-flex gap-2">
+        @if (Model.Page > 1) { <a href="@ViewHelpers.UrlWith(Context.Request, ("page", $"{Model.Page - 1}"))" class="pf-back-btn" rel="prev">Previous</a> }
+        @if (Model.Page < Model.Pages) { <a href="@ViewHelpers.UrlWith(Context.Request, ("page", $"{Model.Page + 1}"))" class="pf-back-btn" rel="next">Next</a> }
+    </span>
+</nav>

@@ -4,6 +4,7 @@ namespace HospitalMS.Business.Services;
 
 public interface IImagingService
 {
+    Task<PagedResult<ImagingRequestResponse>> SearchAsync(ListQuery list, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ImagingRequestResponse>> GetAllRequestsAsync(Guid? patientId = null, Guid? encounterId = null, string? status = null, CancellationToken cancellationToken = default);
     Task<ImagingRequestResponse?> GetRequestByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<ImagingRequestResponse> CreateRequestAsync(CreateImagingRequestRequest request, CancellationToken cancellationToken = default);

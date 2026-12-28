@@ -58,17 +58,8 @@ public sealed class SupplyChainController(IHttpClientFactory f) : AppController(
     // ── Purchase Orders ───────────────────────────────────────────────────────
 
     [HttpGet("purchase-orders")]
-    public async Task<IActionResult> PurchaseOrders([FromQuery] string? status, CancellationToken cancellationToken)
-    {
-        var client = Api();
-        var url = "/api/purchase-orders" + (string.IsNullOrWhiteSpace(status) ? "" : $"?status={status}");
-        var orders = await client.GetFromJsonAsync<IReadOnlyList<PurchaseOrderResponse>>(url, cancellationToken) ?? [];
-
-        ViewBag.Status = status;
-        ViewData["Title"] = "Purchase Orders";
-        ViewData["ActivePage"] = "SupplyChain";
-        return View(orders);
-    }
+    public async Task<IActionResult> PurchaseOrders([FromQuery] ListQuery query, CancellationToken cancellationToken) =>
+        View(await GetPageAsync<PurchaseOrderResponse>(Api(), "/api/purchase-orders/search", query, cancellationToken));
 
     [HttpGet("purchase-orders/create")]
     public async Task<IActionResult> CreatePurchaseOrder(CancellationToken cancellationToken)

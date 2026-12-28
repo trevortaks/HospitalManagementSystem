@@ -44,4 +44,5 @@ public sealed record PrescriptionResponse(
     bool IsControlled,
     DateTime PrescribedAtUtc,
     DateTime? DispensedAtUtc,
-    string? DispensedByName);
+    string? DispensedByName,
+    DateTime? PatientDateOfBirth = null);

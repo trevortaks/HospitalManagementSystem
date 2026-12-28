@@ -1,0 +1,27 @@
+@model IReadOnlyList<HospitalMS.Business.Models.AttentionItem>
+@using HospitalMS.Business.Models
+@{
+    (string Text, string Url) Show(AttentionItem item) => item.Kind switch
+    {
+        AttentionKind.PatientsWaiting => ("Patients waiting for you", "/doctor-queue"),
+        AttentionKind.ResultsToReview => ("Results to review", "/results?Mine=true&State=AwaitingReview"),
+        AttentionKind.PatientsToTriage => ("Patients to triage", "/triage"),
+        AttentionKind.PatientsLeaving => ("Inpatients ready to leave", "/inpatients"),
+        AttentionKind.TestsToProcess => ("Tests to process", "/results?State=AwaitingProcessing"),
+        AttentionKind.PrescriptionsToDispense => ("Prescriptions to dispense", "/prescriptions/queue"),
+        AttentionKind.StockShortages => ("Stock shortages to correct", "/inventory/checks"),
+        AttentionKind.PatientLinks => ("Patient sign-ins to check", "/patient-links"),
+        AttentionKind.DraftInvoices => ("Draft invoices", "/billing/invoices?status=Draft"),
+        AttentionKind.UnbilledVisits => ("Visits without an invoice", "/billing/unbilled"),
+        AttentionKind.LeaveRequests => ("Leave requests to decide", "/hr/leave?status=Pending"),
+        _ => (ViewHelpers.Words(item.Kind), "/")
+    };
+}
+<div data-attention-total="@Model.Sum(i => i.Count)">
+    @if (Model.Count == 0) { <p class="attention-empty">Nothing is waiting for you.</p> }
+    @foreach (var item in Model)
+    {
+        var (text, url) = Show(item);
+        <a class="dropdown-item attention-item" href="@url"><span>@text</span><strong>@item.Count</strong></a>
+    }
+</div>

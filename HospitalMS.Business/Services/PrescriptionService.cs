@@ -14,13 +14,7 @@ public sealed class PrescriptionService(HospitalDbContext dbContext, HospitalClo
         string? status = null,
         CancellationToken cancellationToken = default)
     {
-        var query = dbContext.Prescriptions
-            .AsNoTracking()
-            .Include(p => p.Patient)
-            .Include(p => p.Medication)
-            .Include(p => p.PrescribedByUser)
-            .Include(p => p.DispensedByUser)
-            .AsQueryable();
+        var query = Detailed();
 
         if (patientId.HasValue)
             query = query.Where(p => p.PatientId == patientId.Value);
@@ -34,6 +28,37 @@ public sealed class PrescriptionService(HospitalDbContext dbContext, HospitalClo
             .ToListAsync(cancellationToken);
 
         return prescriptions.Select(ToResponse).ToArray();
+    }
+
+    private IQueryable<Prescription> Detailed() => dbContext.Prescriptions.AsNoTracking()
+            .Include(p => p.Patient)
+            .Include(p => p.Medication)
+            .Include(p => p.PrescribedByUser)
+            .Include(p => p.DispensedByUser);
+
+    public async Task<PagedResult<PrescriptionResponse>> SearchAsync(ListQuery list, CancellationToken cancellationToken = default)
+    {
+        var query = Detailed();
+        if (list.PatientId is { } patientId) query = query.Where(x => x.PatientId == patientId);
+        if (list.EncounterId is { } encounterId) query = query.Where(x => x.EncounterId == encounterId);
+        if (!string.IsNullOrWhiteSpace(list.Status)) query = query.Where(x => x.Status == list.Status);
+        foreach (var word in Paging.Words(list.Text))
+            query = query.Where(x =>
+                x.Patient.FirstName.ToLower().Contains(word) || x.Patient.LastName.ToLower().Contains(word)
+                || x.Patient.MedicalRecordNumber.ToLower().Contains(word)
+                || x.Medication.GenericName.ToLower().Contains(word)
+                || (x.Medication.BrandName != null && x.Medication.BrandName.ToLower().Contains(word)));
+
+        var sorted = list.Sort switch
+        {
+            "patient" => query.By(x => x.Patient.LastName, list.Desc).Then(x => x.Patient.FirstName, list.Desc),
+            "medication" => query.By(x => x.Medication.GenericName, list.Desc),
+            "doctor" => query.By(x => x.PrescribedByUser.LastName, list.Desc).Then(x => x.PrescribedByUser.FirstName, list.Desc),
+            "status" => query.By(x => x.Status, list.Desc),
+            "date" => query.By(x => x.PrescribedAtUtc, list.Desc),
+            _ => query.OrderByDescending(x => x.PrescribedAtUtc)
+        };
+        return await sorted.ToPageAsync(list.Page, list.PageSize, ToResponse, cancellationToken);
     }
 
     public async Task<PrescriptionResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -177,7 +202,7 @@ public sealed class PrescriptionService(HospitalDbContext dbContext, HospitalClo
         $"{p.Patient.FirstName} {p.Patient.LastName}",
         p.Patient.MedicalRecordNumber,
         p.PrescribedByUserId,
-        p.PrescribedByUser.Username,
+        PersonName.Of(p.PrescribedByUser),
         p.MedicationId,
         p.Medication.GenericName,
         p.Medication.BrandName,
@@ -193,5 +218,6 @@ public sealed class PrescriptionService(HospitalDbContext dbContext, HospitalClo
         p.Medication.IsControlled,
         p.PrescribedAtUtc,
         p.DispensedAtUtc,
-        p.DispensedByUser?.Username);
+        p.DispensedByUser is null ? null : PersonName.Of(p.DispensedByUser),
+        p.Patient.DateOfBirth);
 }

@@ -4,9 +4,7 @@
     ViewData["Title"] = "New Encounter";
     ViewData["ActivePage"] = "Encounters";
 
-    var patients = ViewBag.Patients as IReadOnlyList<HospitalMS.Business.Models.PatientResponse> ?? [];
     var doctors  = ViewBag.Doctors  as IReadOnlyList<HospitalMS.Business.Models.StaffMember>    ?? [];
-    var prePatientId    = ViewBag.PreselectedPatientId as Guid?;
 }
 
 <div class="page-header">
@@ -49,22 +47,8 @@
 
                     <div class="pf-grid-2 mb-4">
                         <div class="pf-field">
-                            <label asp-for="PatientId" class="pf-label">Patient <span class="pf-required">*</span></label>
-                            <select asp-for="PatientId" class="pf-input">
-                                <option value="">— Select patient —</option>
-                                @foreach (var p in patients)
-                                {
-                                    if (prePatientId.HasValue && prePatientId.Value == p.Id)
-                                    {
-                                        <option value="@p.Id" selected>@p.FirstName @p.LastName (@p.MedicalRecordNumber)</option>
-                                    }
-                                    else
-                                    {
-                                        <option value="@p.Id">@p.FirstName @p.LastName (@p.MedicalRecordNumber)</option>
-                                    }
-                                }
-                            </select>
-                            <span asp-validation-for="PatientId" class="pf-error"></span>
+                            <label for="PatientSearch" class="pf-label">Patient <span class="pf-required">*</span></label>
+                            <partial name="_PatientPicker" model="(PatientPicker)ViewBag.PatientPicker" />
                         </div>
                         <div class="pf-field">
                             <label asp-for="AttendingDoctorId" class="pf-label">Attending Doctor <span class="pf-required">*</span></label>

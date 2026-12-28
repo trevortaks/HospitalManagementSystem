@@ -63,6 +63,12 @@ public sealed record VitalsResponse(
 /// <summary>An encounter in a pick list: enough to recognise it, nothing clinical.</summary>
 public sealed record EncounterChoice(Guid Id, DateTime StartedAtUtc, string EncounterType, string DoctorName, bool IsClosed);
 
+public static class EncounterState
+{
+    public const string Open = "Open";
+    public const string Closed = "Closed";
+}
+
 public sealed record EncounterResponse(
     Guid Id,
     Guid PatientId,

@@ -25,7 +25,8 @@ public sealed record ImagingRequestResponse(
     DateTime RequestedAtUtc,
     ImagingReportResponse? Report,
     DateTime? ReviewedAtUtc = null,
-    string? ReviewedByName = null);
+    string? ReviewedByName = null,
+    DateTime? PatientDateOfBirth = null);
 
 public sealed record CreateImagingReportRequest(
     Guid RadiologyUserId,

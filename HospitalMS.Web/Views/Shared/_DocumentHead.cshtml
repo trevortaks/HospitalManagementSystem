@@ -1,0 +1,5 @@
+@model DocumentHead
+<header class="print-brand">
+    <div><div class="print-brand-name">Hospital Management System</div><div class="patient-mrn">@Model.Title</div></div>
+    <div class="text-end"><strong>@Model.PatientName</strong><div class="patient-mrn">@Model.PatientMrn@(Model.DateOfBirth is { } born ? $" · born {born:d MMM yyyy}" : "")</div></div>
+</header>

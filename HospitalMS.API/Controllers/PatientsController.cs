@@ -22,6 +22,11 @@ public sealed class PatientsController(IPatientService patientService) : Control
     public async Task<IActionResult> Search([FromQuery] string? q, CancellationToken cancellationToken)
         => Ok(await patientService.SearchAsync(q, cancellationToken));
 
+    /// <summary>One page of the list, searched and sorted by the database.</summary>
+    [HttpGet("page")]
+    public async Task<IActionResult> GetPage([FromQuery] ListQuery query, CancellationToken cancellationToken) =>
+        Ok(await patientService.GetPageAsync(query, cancellationToken));
+
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {

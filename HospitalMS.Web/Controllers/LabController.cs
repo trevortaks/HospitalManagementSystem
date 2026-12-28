@@ -51,23 +51,12 @@ public sealed class LabController(IHttpClientFactory f) : AppController(f)
     // ── Orders ───────────────────────────────────────────────────────────────
 
     [HttpGet("orders")]
-    public async Task<IActionResult> Orders(
-        [FromQuery] Guid? patientId,
-        [FromQuery] Guid? encounterId,
-        [FromQuery] string? status,
-        CancellationToken cancellationToken)
-    {
-        var client = Api();
-        var qs = BuildQueryString(
-            ("patientId", patientId?.ToString()),
-            ("encounterId", encounterId?.ToString()),
-            ("status", status));
-        var orders = await client.GetFromJsonAsync<IReadOnlyList<LabOrderResponse>>(
-            $"/api/lab-orders{qs}", cancellationToken) ?? [];
-        ViewBag.PatientId = patientId;
-        ViewBag.StatusFilter = status;
-        return View(orders);
-    }
+    public async Task<IActionResult> Orders([FromQuery] ListQuery query, CancellationToken cancellationToken) =>
+        View(await GetPageAsync<LabOrderResponse>(Api(), "/api/lab-orders/search", query, cancellationToken));
+
+    [HttpGet("orders/{id:guid}/report")]
+    public async Task<IActionResult> Report(Guid id, CancellationToken cancellationToken) =>
+        View(await Api().GetFromJsonAsync<LabOrderResponse>($"/api/lab-orders/{id}", cancellationToken));
 
     [HttpGet("orders/create")]
     [RequireSession(UserRoles.Admin, UserRoles.Doctor)]

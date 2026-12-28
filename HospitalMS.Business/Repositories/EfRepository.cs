@@ -1,3 +1,5 @@
+using HospitalMS.Business.Models;
+using HospitalMS.Business.Services;
 using HospitalMS.Data.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,6 +16,10 @@ public sealed class EfRepository<TEntity>(HospitalDbContext dbContext) : IReposi
 
     public async Task<IReadOnlyList<TEntity>> ListAsync(Func<IQueryable<TEntity>, IQueryable<TEntity>> query, CancellationToken cancellationToken = default)
         => await query(dbContext.Set<TEntity>().AsNoTracking()).ToListAsync(cancellationToken);
+
+    public Task<PagedResult<TEntity>> PageAsync(
+        Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>> query, int page, int pageSize, CancellationToken cancellationToken = default)
+        => query(dbContext.Set<TEntity>().AsNoTracking()).ToPageAsync(page, pageSize, e => e, cancellationToken);
 
     public async Task AddAsync(TEntity entity, CancellationToken cancellationToken = default)
     {

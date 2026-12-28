@@ -29,10 +29,7 @@
 </div>
 
 <article class="dash-card receipt receipt--wide" aria-label="Discharge summary">
-    <header class="print-brand">
-        <div><div class="print-brand-name">Hospital Management System</div><div class="patient-mrn">Discharge summary</div></div>
-        <div class="text-end"><strong>@Model.PatientName</strong><div class="patient-mrn">@Model.PatientMrn · born @Model.DateOfBirth.ToString("d MMM yyyy")</div></div>
-    </header>
+    <partial name="_DocumentHead" model="@(new DocumentHead("Discharge summary", Model.PatientName, Model.PatientMrn, Model.DateOfBirth))" />
     <dl class="receipt-lines">
         <dt>Admitted</dt><dd>@Day(Model.AdmittedAtUtc)</dd>
         <dt>Discharged</dt><dd>@(Model.LeftAtUtc is { } left ? Day(left) : "Not yet left")</dd>
