@@ -1,0 +1,173 @@
+using HospitalMS.Common.Constants;
+using HospitalMS.Data.Persistence.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace HospitalMS.Tests.IntegrationTests;
+
+/// <summary>Runs only when HOSPITALMS_TEST_BROWSER names a Chrome or Chromium program and there is a PostgreSQL server (see TESTING.md).</summary>
+public sealed class BrowserFactAttribute : FactAttribute
+{
+    public const string Variable = "HOSPITALMS_TEST_BROWSER";
+    public static readonly string? Program = Environment.GetEnvironmentVariable(Variable) is { Length: > 0 } value ? value : null;
+
+    public BrowserFactAttribute()
+    {
+        if (Program is null || PostgresDatabase.Server is null) Skip = $"Set {Variable} and {PostgresDatabase.Variable} to run this test.";
+    }
+}
+
+/// <summary>What only a browser can show: scripts, dialogs, the content security policy and the layout on a phone.</summary>
+public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
+{
+    private IPlaywright _playwright = null!;
+    private IBrowser _browser = null!;
+    private string _address = "";
+    private readonly List<string> _problems = [];
+
+    public override async Task InitializeAsync()
+    {
+        if (BrowserFactAttribute.Program is null || PostgresDatabase.Server is null) return;
+        await base.InitializeAsync();
+        _playwright = await Playwright.CreateAsync();
+        _browser = await _playwright.Chromium.LaunchAsync(new() { ExecutablePath = BrowserFactAttribute.Program, Args = ["--no-sandbox"] });
+        _address = Listen();
+    }
+
+    public override async Task DisposeAsync()
+    {
+        if (_browser is null) return;
+        await _browser.DisposeAsync();
+        _playwright.Dispose();
+        await base.DisposeAsync();
+    }
+
+    /// <summary>Signs in through the page. Script errors, refused scripts and failed requests are collected.</summary>
+    private async Task<IPage> SignInPageAsync(string username, bool phone = false)
+    {
+        var context = await _browser.NewContextAsync(new()
+        {
+            BaseURL = _address, Locale = "en-GB", TimezoneId = "Africa/Harare",
+            ViewportSize = phone ? new() { Width = 390, Height = 844 } : new() { Width = 1440, Height = 1000 }
+        });
+        context.SetDefaultTimeout(15_000);
+        var page = await context.NewPageAsync();
+        page.Console += (_, m) => { if (m.Type == "error") Report($"console: {m.Text}"); };
+        page.PageError += (_, error) => Report($"script: {error}");
+        page.Response += (_, r) => { if (r.Status >= 400) Report($"{r.Status} {r.Url}"); };
+        page.Dialog += (_, dialog) => _ = dialog.AcceptAsync();
+        await page.GotoAsync("/auth/login");
+        await page.FillAsync("[name=Username]", username);
+        await page.FillAsync("[name=Password]", Password);
+        await page.ClickAsync("button[type=submit]");
+        await Expect(page.Locator("#dashBody")).ToBeVisibleAsync();
+        // Without these files the pages open just as well, and the checks below would mean nothing.
+        Assert.True(await page.EvaluateAsync<bool>("[...document.styleSheets].every(s => s.cssRules.length > 0) && !!window.bootstrap"),
+            "The test server does not serve the styles and scripts.");
+        return page;
+
+        void Report(string problem) { lock (_problems) _problems.Add($"{username} on {page.Url}: {problem}"); }
+    }
+
+    /// <summary>The content area scrolls by itself, so the document never gets wider than the window.</summary>
+    private static Task<bool> IsTooWideAsync(IPage page) =>
+        page.EvaluateAsync<bool>("[document.documentElement, ...document.querySelectorAll('main.dash-content')].some(e => e.scrollWidth > e.clientWidth)");
+
+    private static void AssertNone(IEnumerable<string> problems)
+    {
+        var all = string.Join("\n", problems);
+        Assert.True(all.Length == 0, all);
+    }
+
+    [BrowserFact]
+    public async Task EveryPageInTheMenu_Opens_WithoutErrors_AndFitsAPhone()
+    {
+        var roles = new[]
+        {
+            UserRoles.Admin, UserRoles.Doctor, UserRoles.Nurse, UserRoles.Receptionist, UserRoles.LabTechnician,
+            UserRoles.Pharmacist, UserRoles.AccountsManager, UserRoles.Radiologist, UserRoles.HRManager
+        };
+        foreach (var role in roles) await AddStaffAsync($"the-{role}", role);
+        var patient = await AddAsync(TestFixtures.CreatePatient(firstName: "Jane"));
+        await AddStaffAsync("the-patient", UserRoles.Patient, patient.Id);
+
+        // A few at a time: each is a browser window of its own.
+        var tooWide = new List<string>();
+        await Parallel.ForEachAsync(roles.Select(r => $"the-{r}").Append("the-patient"), new ParallelOptions { MaxDegreeOfParallelism = 3 }, async (username, _) =>
+        {
+            var page = await SignInPageAsync(username, phone: true);
+            var links = await page.Locator("a.sidebar-link").EvaluateAllAsync<string[]>("links => links.map(l => l.getAttribute('href')).filter(h => h && h.startsWith('/'))");
+            Assert.NotEmpty(links);
+            foreach (var link in links.Distinct())
+            {
+                await page.GotoAsync(link);
+                if (await IsTooWideAsync(page)) lock (tooWide) tooWide.Add($"{username} {link} scrolls sideways on a phone");
+            }
+            await page.Context.CloseAsync();
+        });
+        AssertNone(_problems.Concat(tooWide));
+    }
+
+    [BrowserFact]
+    public async Task AStay_WithSearchBox_Dialogs_AndConfirmation()
+    {
+        await AddAsync(TestFixtures.CreatePatient(firstName: "Jane"));
+        var doctor = await AddStaffAsync("dr.banda", UserRoles.Doctor);
+        await AddStaffAsync("sister", UserRoles.Nurse);
+        var ward = await AddAsync(TestFixtures.CreateWard(name: "Ward 1", wardType: WardType.General));
+        await AddAsync(TestFixtures.CreateBed(wardId: ward.Id, bedNumber: "A1"));
+        var medication = await AddAsync(TestFixtures.CreateMedication());
+
+        var nurse = await SignInPageAsync("sister");
+        await nurse.GotoAsync("/inpatients/admit");
+        await nurse.Locator("#PatientSearch").PressSequentiallyAsync("Jane");
+        await nurse.Locator("[role=listbox] [role=option]").First.ClickAsync();
+        await nurse.SelectOptionAsync("#bedId", new SelectOptionValue { Index = 1 });
+        await nurse.SelectOptionAsync("#doctorUserId", doctor.Id.ToString());
+        await nurse.FillAsync("#reason", "Pneumonia");
+        await nurse.GetByRole(AriaRole.Button, new() { Name = "Admit patient" }).ClickAsync();
+        await Expect(nurse.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToContainTextAsync("Jane");
+        Admission stay;
+        await using (var context = CreateContext()) stay = await context.Admissions.SingleAsync();
+        await AddAsync(TestFixtures.CreatePrescription(encounterId: stay.EncounterId, patientId: stay.PatientId, prescribedByUserId: doctor.Id, medicationId: medication.Id));
+
+        // A note sent with a double click is saved once.
+        await nurse.FillAsync("#text", "Slept well");
+        await nurse.GetByRole(AriaRole.Button, new() { Name = "Save note" }).DblClickAsync();
+        await Expect(nurse.Locator("article")).ToHaveCountAsync(1);
+
+        // Refusing a dose needs a remark; the dialog says so before anything is sent.
+        await nurse.GetByText("Set times").ClickAsync();
+        await nurse.FillAsync("[name=times]", "00:00, 06:00, 12:00, 18:00");
+        await nurse.GetByRole(AriaRole.Button, new() { Name = "Save times" }).ClickAsync();
+        await nurse.Locator("button[data-due]").First.ClickAsync();
+        await nurse.SelectOptionAsync("#doseStatus", "Refused");
+        await Expect(nurse.Locator("#doseRemark")).ToHaveAttributeAsync("required", "");
+        await nurse.FillAsync("#doseRemark", "Nausea");
+        await nurse.GetByRole(AriaRole.Button, new() { Name = "Record", Exact = true }).ClickAsync();
+        await Expect(nurse.GetByText("Recorded doses (1)")).ToBeVisibleAsync();
+
+        var banda = await SignInPageAsync("dr.banda");
+        await banda.GotoAsync($"/inpatients/{stay.Id}/discharge");
+        await banda.SelectOptionAsync("#DischargeType", "Home");
+        await banda.FillAsync("#FinalDiagnosis", "Pneumonia");
+        await banda.FillAsync("#HospitalCourse", "Antibiotics");
+        await banda.GetByRole(AriaRole.Button, new() { Name = "Approve discharge" }).ClickAsync();
+        await Expect(banda.GetByText("approved the discharge")).ToBeVisibleAsync();
+
+        await nurse.ReloadAsync();
+        await nurse.GetByRole(AriaRole.Button, new() { Name = "Patient has left" }).ClickAsync();
+        await Expect(nurse.GetByText("recorded by")).ToBeVisibleAsync();
+        await using (var context = CreateContext()) Assert.Equal(AdmissionStatus.Discharged, (await context.Admissions.SingleAsync()).Status);
+
+        var tooWide = new List<string>();
+        await nurse.SetViewportSizeAsync(390, 844);
+        foreach (var url in new[] { $"/inpatients/{stay.Id}", $"/inpatients/{stay.Id}/summary", "/inpatients/admit", "/inpatients/past", $"/encounters/{stay.EncounterId}", $"/beds/wards/{ward.Id}" })
+        {
+            await nurse.GotoAsync(url);
+            if (await IsTooWideAsync(nurse)) tooWide.Add($"{url} scrolls sideways on a phone");
+        }
+        AssertNone(_problems.Concat(tooWide));
+    }
+}

@@ -96,7 +96,62 @@ public sealed class PostgresSchemaTests : IAsyncLifetime
         await StartAsync();
 
         Assert.Equal(2, await context.Users.CountAsync(u => u.LinkedPatientId == first.LinkedPatientId));
+
+        // Once someone has corrected the data, the next start adds the rule.
+        await context.Users.Where(u => u.Id == second.Id).ExecuteUpdateAsync(u => u.SetProperty(x => x.LinkedPatientId, (Guid?)null));
+        await StartAsync();
+        Assert.Contains(await DescribeAsync(context), line => line.Contains(LinkIndex));
     }
+
+    [PostgresFact]
+    public async Task Migrations_BuildWhatTheModelSays()
+    {
+        var fromModel = new PostgresDatabase();
+        await fromModel.InitializeAsync();
+        try
+        {
+            await using var expected = fromModel.CreateContext();
+            await expected.Database.EnsureCreatedAsync();
+            await using var actual = _database.CreateContext();
+            Assert.Equal(await DescribeAsync(expected), await DescribeAsync(actual));
+        }
+        finally { await fromModel.DisposeAsync(); }
+    }
+
+    /// <summary>Production, as earlier releases left it: other names in the history, and possibly some tables missing.</summary>
+    [PostgresFact]
+    public async Task AnOlderInstallation_CatchesUp_AndKeepsItsData()
+    {
+        var account = await AddLinkedPatientAsync();
+        await using var context = _database.CreateContext();
+        var complete = await DescribeAsync(context);
+        await context.Database.ExecuteSqlRawAsync("""
+            DELETE FROM "__EFMigrationsHistory";
+            INSERT INTO "__EFMigrationsHistory" VALUES ('20260607000000_RemoveMultiTenancy', '10.0.8'), ('20261229100000_AddVisitCharges', '10.0.16');
+            DROP TABLE "MedicationDoses", "MedicationSchedules", "AdmissionNotes", "Admissions";
+            ALTER TABLE "LabOrders" DROP COLUMN "ReviewedAtUtc";
+            DROP INDEX "IX_Prescriptions_MedicationId", "IX_BedAllocations_EncounterId";
+            """);
+
+        await Task.WhenAll(StartAsync(), StartAsync());
+
+        Assert.Equal(complete, await DescribeAsync(context));
+        Assert.Equal(account.LinkedPatientId, (await context.Users.SingleAsync(u => u.Id == account.Id)).LinkedPatientId);
+        Assert.Empty(await context.Database.GetPendingMigrationsAsync());
+        Assert.Contains("20260607000000_RemoveMultiTenancy", await context.Database.GetAppliedMigrationsAsync());
+    }
+
+    /// <summary>Columns, constraints and indexes, sorted. Column defaults are left out: see BaselineNames.</summary>
+    private static async Task<List<string>> DescribeAsync(HospitalDbContext context) => (await context.Database.SqlQueryRaw<string>("""
+        SELECT table_name || '.' || column_name || ' ' || udt_name || ' ' || is_nullable || ' '
+               || coalesce(character_maximum_length, numeric_precision, 0) || ',' || coalesce(numeric_scale, 0) AS "Value"
+        FROM information_schema.columns WHERE table_schema = 'public' AND table_name <> '__EFMigrationsHistory'
+        UNION ALL
+        SELECT conrelid::regclass || ' ' || conname || ' ' || pg_get_constraintdef(oid)
+        FROM pg_constraint WHERE connamespace = 'public'::regnamespace AND conrelid::regclass::text <> '"__EFMigrationsHistory"'
+        UNION ALL
+        SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename <> '__EFMigrationsHistory'
+        """).ToListAsync()).Order(StringComparer.Ordinal).ToList();
 
     [PostgresFact]
     public async Task OnePatient_CannotHaveTwoAccounts()

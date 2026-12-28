@@ -99,10 +99,9 @@ Baseline when this work began: 386 tests, 374 passing and 12 skipped without Pos
 - Triage marks vitals outside the existing age ranges but sets no priority. Priorities need approved clinical rules.
 - Patients see appointments, encounters and prescriptions in the timeline. Whether to release lab and imaging results is for the hospital to decide.
 - "Undo check-in" gives a new queue number at the next check-in.
-- The browser walk-through used Playwright scripts run by hand; they are not part of CI (Phase 8).
 
 ### Resume here
-Phase 7 is finished. Next: Phase 8, database and tests.
+Phase 8 is finished. Next: Phase 9, UI.
 
 ### Phase 6: pharmacy, inventory and billing
 - [x] Dispensing takes from stock, once, in the same transaction (`StockLedger`). The pharmacy links a medication to a stock item on its Stock item page; without a link, dispensing works as before. When the records have too little, a reason is required and the shortage is listed under Stock to Check. Recorded stock goes below zero until it is corrected, so a delivery entered late makes it right by itself
@@ -133,10 +132,18 @@ Known limits of Phase 7:
 - Patients do not see their stays or discharge summaries in the portal. Whether to release them is for the hospital to decide.
 
 ### Phase 8: database and tests
-- [ ] The schema is raw SQL in `DataAccessExtensions.cs`. The EF migrations are stale: their snapshot still has a Tenant table. Create a baseline migration that existing databases record without running
-- [ ] Browser tests with Playwright in CI; concurrent payment tests on PostgreSQL (concurrent portal booking is covered)
+- [x] Migrations describe the real database. `Baseline` runs the former start-up script once, on empty and older databases alike; later changes are normal EF Core migrations (see [DEPLOYMENT.md](DEPLOYMENT.md))
+- [x] The model has the real names of constraints and indexes, and the check rules. Tests compare the migrations with the model, table by table, and fail when a model change has no migration
+- [x] 55 indexes on foreign keys that were missing
+- [x] Browser tests in CI (`BrowserTests`): each menu page for each role on a phone-sized screen, and a hospital stay with its dialogs. Script errors, failed requests and pages that scroll sideways fail the build
+- [x] Simultaneous payments are tested on PostgreSQL (since Phase 6)
+
+Known limits of Phase 8:
+- Column defaults of the first tables exist only in the database. The application always sends a value.
+- Two unique indexes depend on old data being correct (`LateIndexes`), so they are tried at every start instead of in a migration.
+- The browser tests cover the menu and one workflow; the other workflows are tested through their forms, without scripts.
 
 ### Phase 9: UI
 - [ ] Search, sorting and pagination on long lists (the patient list loads every row; appointments and results are paged)
-- [ ] Receipts and clinical documents for print (invoices print already)
+- [ ] Other clinical documents for print (invoices, receipts and discharge summaries print already)
 - [ ] The notification bell in the top bar does nothing

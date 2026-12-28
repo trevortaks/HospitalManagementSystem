@@ -89,23 +89,7 @@ internal static class SchedulingSchema
         """ALTER TABLE "LabOrders" ADD COLUMN IF NOT EXISTS "ReviewedAtUtc" timestamp with time zone""",
         """ALTER TABLE "LabOrders" ADD COLUMN IF NOT EXISTS "ReviewedByUserId" uuid REFERENCES "Users" ("Id") ON DELETE RESTRICT""",
         """ALTER TABLE "ImagingRequests" ADD COLUMN IF NOT EXISTS "ReviewedAtUtc" timestamp with time zone""",
-        """ALTER TABLE "ImagingRequests" ADD COLUMN IF NOT EXISTS "ReviewedByUserId" uuid REFERENCES "Users" ("Id") ON DELETE RESTRICT""",
-        // One open encounter per appointment. An old database may already have two; that must not stop the
-        // application from starting. The services check the rule as well, one request at a time.
-        """
-        DO $$
-        BEGIN
-            IF EXISTS (
-                SELECT 1 FROM "ClinicalEncounters" WHERE "AppointmentId" IS NOT NULL AND NOT "IsClosed"
-                GROUP BY "AppointmentId" HAVING count(*) > 1
-            ) THEN
-                RAISE WARNING 'Some appointments have more than one open encounter; UX_ClinicalEncounters_OpenAppointment was not created.';
-            ELSE
-                CREATE UNIQUE INDEX IF NOT EXISTS "UX_ClinicalEncounters_OpenAppointment" ON "ClinicalEncounters" ("AppointmentId")
-                    WHERE "AppointmentId" IS NOT NULL AND NOT "IsClosed";
-            END IF;
-        END $$
-        """
+        """ALTER TABLE "ImagingRequests" ADD COLUMN IF NOT EXISTS "ReviewedByUserId" uuid REFERENCES "Users" ("Id") ON DELETE RESTRICT"""
     ];
 
     public static readonly string[] HospitalSettings =

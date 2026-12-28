@@ -35,6 +35,15 @@ HOSPITALMS_TEST_POSTGRES="Host=localhost;Port=5433;Username=postgres;Password=po
 - `StaffWorkflowTests`: a day at the clinic for reception, nurse, doctor and lab, through the real web app and API.
 - `PortalWorkflowTests`: sign-up to cancellation through the real web app and API.
 
+## Tests in a browser
+
+`BrowserTests` drive Chrome or Chromium with Playwright against the running application. They need PostgreSQL as above and the
+path of the browser; without it they are skipped. CI runs them.
+
+```bash
+export HOSPITALMS_TEST_BROWSER=/usr/bin/google-chrome
+```
+
 ## Test fixtures and helpers
 
 - `TestFixtures.cs` contains reusable patient and user factories plus database option helpers.

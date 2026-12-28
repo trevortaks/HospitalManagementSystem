@@ -27,7 +27,7 @@ public abstract class WebWorkflow(string? timeZone = null) : IAsyncLifetime
     private WebApplicationFactory<ApiAuthController> _api = null!;
     private WebApplicationFactory<WebAuthController> _web = null!;
 
-    public async Task InitializeAsync()
+    public virtual async Task InitializeAsync()
     {
         await _database.InitializeAsync();
         _api = new WebApplicationFactory<ApiAuthController>().WithWebHostBuilder(host =>
@@ -39,6 +39,7 @@ public abstract class WebWorkflow(string? timeZone = null) : IAsyncLifetime
         _web = new WebApplicationFactory<WebAuthController>().WithWebHostBuilder(host =>
         {
             host.UseEnvironment("Production");
+            host.UseStaticWebAssets(); // the files of a build; only published ones are found without this
             host.UseSetting("ConnectionStrings:hospitalms", _database.ConnectionString);
             host.UseSetting(JwtSecret.SettingName, "test-only-secret-of-at-least-32-characters");
             host.UseSetting(HospitalClock.Setting, timeZone);
@@ -48,7 +49,7 @@ public abstract class WebWorkflow(string? timeZone = null) : IAsyncLifetime
         });
     }
 
-    public async Task DisposeAsync()
+    public virtual async Task DisposeAsync()
     {
         await _web.DisposeAsync();
         await _api.DisposeAsync();
@@ -79,6 +80,15 @@ public abstract class WebWorkflow(string? timeZone = null) : IAsyncLifetime
         var record = await AddAsync(TestFixtures.CreatePatient(firstName: firstName));
         await AddStaffAsync(username, UserRoles.Patient, record.Id);
         return (record, await SignInAsync(username));
+    }
+
+    /// <summary>Serves the web app on a free local port, for a real browser, and returns its address.</summary>
+    protected string Listen()
+    {
+        _ = _api.Server;
+        _web.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
+        _web.StartServer();
+        return _web.ClientOptions.BaseAddress.ToString();
     }
 
     protected PageBrowser Browser() => new(_web.CreateClient(

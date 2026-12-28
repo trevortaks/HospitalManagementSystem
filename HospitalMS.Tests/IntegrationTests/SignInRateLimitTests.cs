@@ -49,7 +49,7 @@ public sealed class SignInRateLimitTests : IDisposable
             {
                 services.AddSingleton(users.Object);
                 // The API creates its schema at startup; skip that without needing a database.
-                services.AddDbContext<HospitalDbContext>(options => options.AddInterceptors(new NoDatabase(), new NoCommands()));
+                services.RemoveDatabase();
             });
         });
 
@@ -198,19 +198,5 @@ public sealed class SignInRateLimitTests : IDisposable
             });
             next(app);
         };
-    }
-
-    private sealed class NoDatabase : DbConnectionInterceptor
-    {
-        public override ValueTask<InterceptionResult> ConnectionOpeningAsync(
-            DbConnection connection, ConnectionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult(InterceptionResult.Suppress());
-    }
-
-    private sealed class NoCommands : DbCommandInterceptor
-    {
-        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
-            DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult(InterceptionResult<int>.SuppressWithResult(0));
     }
 }
