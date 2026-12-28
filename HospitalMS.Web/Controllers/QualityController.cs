@@ -78,7 +78,11 @@ public sealed class QualityController(IHttpClientFactory f) : AppController(f)
     public async Task<IActionResult> SubmitFeedback([FromForm] CreatePatientFeedbackRequest request, CancellationToken ct)
     {
         var client = Api();
-        await client.PostAsJsonAsync("/api/quality/feedback", request, ct);
+        var response = await client.PostAsJsonAsync("/api/quality/feedback", request, ct);
+        if (response.IsSuccessStatusCode)
+            TempData["SuccessMessage"] = "Feedback saved.";
+        else
+            TempData["Error"] = await ApiErrorAsync(response, "The feedback could not be saved.", ct);
         return RedirectToAction(nameof(Feedback));
     }
 

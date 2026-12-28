@@ -2,7 +2,6 @@
     ViewData["Title"] = "New Invoice";
     ViewData["ActivePage"] = "Billing";
     var staff = ViewBag.Staff as IReadOnlyList<HospitalMS.Business.Models.StaffMember> ?? [];
-    var prePatientId   = ViewBag.PreselectedPatientId   as Guid?;
     var preEncounterId = ViewBag.PreselectedEncounterId as Guid?;
 }
 
@@ -32,12 +31,13 @@
         <div class="pf-body">
             <div class="pf-grid-2 mb-4">
                 <div class="pf-field">
-                    <label for="PatientId" class="pf-label">Patient ID <span class="pf-required">*</span></label>
-                    <input id="PatientId" name="PatientId" class="pf-input" value="@(prePatientId?.ToString() ?? "")" placeholder="Patient UUID" required />
+                    <label for="PatientSearch" class="pf-label">Patient <span class="pf-required">*</span></label>
+                    <partial name="_PatientPicker" model="@((PatientPicker)ViewBag.PatientPicker)" />
                 </div>
                 <div class="pf-field">
-                    <label for="EncounterId" class="pf-label">Encounter ID <span style="color:var(--text-muted)">(optional)</span></label>
-                    <input id="EncounterId" name="EncounterId" class="pf-input" value="@(preEncounterId?.ToString() ?? "")" placeholder="Encounter UUID" />
+                    <label for="EncounterId" class="pf-label">Encounter <span style="color:var(--text-muted)">(optional)</span></label>
+                    <select id="EncounterId" name="EncounterId" class="pf-input" data-options-url="/pick-lists/encounters" data-depends-on="PatientId"
+                                    data-selected="@preEncounterId" data-empty="No encounters found for this patient."></select>
                 </div>
             </div>
             <div class="pf-grid-2 mb-4">
@@ -70,3 +70,7 @@
         </div>
     </div>
 </form>
+
+@section Scripts {
+    <script src="~/js/search-pick.js" asp-append-version="true"></script>
+}

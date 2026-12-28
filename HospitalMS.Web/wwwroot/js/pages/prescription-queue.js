@@ -6,5 +6,5 @@ dispenseModal?.addEventListener('show.bs.modal', e => {
     document.getElementById('modalMedLabel').textContent = btn.dataset.rxLabel;
     document.getElementById('modalPatient').textContent  = btn.dataset.patient;
     document.getElementById('dispenseForm').action  =
-        '/Prescriptions/Dispense/' + btn.dataset.rxId;
+        `/prescriptions/${btn.dataset.rxId}/dispense`;
 });

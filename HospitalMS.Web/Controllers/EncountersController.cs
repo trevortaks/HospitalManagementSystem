@@ -57,7 +57,6 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
         ViewBag.Patients = patients;
         ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
         ViewBag.PreselectedPatientId = patientId;
-        ViewBag.PreselectedAppointmentId = appointmentId;
 
         return View(new CreateEncounterRequest(
             patientId ?? Guid.Empty,

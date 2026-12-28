@@ -38,6 +38,28 @@ public sealed class EncounterService(HospitalDbContext dbContext) : IEncounterSe
         return encounters.Select(ToResponse).ToArray();
     }
 
+    public async Task<IReadOnlyList<EncounterChoice>> GetChoicesAsync(Guid patientId, CancellationToken cancellationToken = default)
+    {
+        var encounters = await dbContext.ClinicalEncounters
+            .AsNoTracking()
+            .Where(e => e.PatientId == patientId)
+            .OrderBy(e => e.IsClosed).ThenByDescending(e => e.StartedAtUtc)
+            .Select(e => new
+            {
+                e.Id, e.StartedAtUtc, e.EncounterType, e.IsClosed,
+                e.AttendingDoctor.FirstName, e.AttendingDoctor.LastName, e.AttendingDoctor.Username
+            })
+            .ToListAsync(cancellationToken);
+
+        return encounters
+            .Select(e =>
+            {
+                var fullName = $"{e.FirstName} {e.LastName}".Trim();
+                return new EncounterChoice(e.Id, e.StartedAtUtc, e.EncounterType, fullName.Length > 0 ? fullName : e.Username, e.IsClosed);
+            })
+            .ToArray();
+    }
+
     public async Task<EncounterResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var encounter = await dbContext.ClinicalEncounters
