@@ -1,0 +1,37 @@
+@model HospitalMS.Business.Models.ImagingRequestResponse
+@{
+    ViewData["Title"] = "Imaging Report";
+    ViewData["ActivePage"] = "Imaging";
+    var report = Model.Report!;
+}
+<link rel="stylesheet" href="~/css/invoice-print.css" asp-append-version="true" />
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-action="Index" class="pf-breadcrumb-link">Imaging Requests</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <a asp-action="RequestDetail" asp-route-id="@Model.Id" class="pf-breadcrumb-link">@Model.Modality — @Model.PatientName</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="pf-breadcrumb-current">Imaging Report</span>
+        </div>
+        <h1 class="page-header-title">Imaging Report</h1>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="RequestDetail" asp-route-id="@Model.Id" class="pf-back-btn">Back to the request</a>
+        <button type="button" class="btn-primary-dash" data-print>Print</button>
+    </div>
+</div>
+
+<article class="dash-card receipt receipt--wide" aria-label="Imaging Report">
+    <partial name="_DocumentHead" model="@(new DocumentHead("Imaging Report", Model.PatientName, Model.PatientMrn, Model.PatientDateOfBirth))" />
+    <dl class="receipt-lines">
+        <dt>Examination</dt><dd>@Model.Modality @Model.BodyPart</dd>
+        <dt>Requested by</dt><dd>@Model.RequestedByName</dd>
+        <dt>Requested</dt><dd>@Clock.ToLocal(Model.RequestedAtUtc).ToString("d MMMM yyyy")</dd>
+        @if (!string.IsNullOrWhiteSpace(Model.ClinicalIndication)) { <dt>Reason for the examination</dt><dd>@Model.ClinicalIndication</dd> }
+    </dl>
+    <section class="mt-4"><h2 class="h6 fw-bold">Findings</h2><div class="note-text">@report.ReportText</div></section>
+    @if (!string.IsNullOrWhiteSpace(report.Impression)) { <section class="mt-4"><h2 class="h6 fw-bold">Impression</h2><div class="note-text">@report.Impression</div></section> }
+    <p class="mt-4 mb-0">Reported by @report.RadiologyUserName, @Clock.ToLocal(report.ReportedAtUtc).ToString("d MMMM yyyy, HH:mm")</p>
+</article>

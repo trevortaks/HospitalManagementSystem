@@ -28,6 +28,13 @@ public sealed class AuditEntriesController(IAuditService auditService) : Control
         return Ok(entries);
     }
 
+    /// <summary>One page of the log, the latest first.</summary>
+    [HttpGet("search")]
+    public async Task<IActionResult> Search(
+        [FromQuery] AuditEntryFilter filter, CancellationToken cancellationToken, [FromQuery] int page = 1, [FromQuery] int pageSize = 50) =>
+        Ok(await auditService.SearchAsync(
+            filter with { From = QueryDates.ToUtc(filter.From), To = QueryDates.ToUtc(filter.To) }, page, pageSize, cancellationToken));
+
     [HttpGet("entity/{entityType}/{entityId:guid}")]
     public async Task<IActionResult> GetByEntity(string entityType, Guid entityId, CancellationToken cancellationToken)
     {

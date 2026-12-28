@@ -19,3 +19,5 @@
 .receipt-amounts { border-top: 1px solid var(--border-color); padding-top: 1.25rem; font-variant-numeric: tabular-nums; }
 .receipt-lines .receipt-total { font-size: 1.25rem; font-weight: 700; color: var(--navy-700); }
 .receipt--wide { max-width: 860px; }
+.signature-line { width: 260px; max-width: 100%; margin-top: 4rem; padding-top: .35rem; border-top: 1px solid var(--text-primary); font-size: .85rem; }
+.document-void { margin: 1.25rem 0 0; padding: .6rem .9rem; border: 2px solid var(--danger); color: var(--danger); font-weight: 700; }

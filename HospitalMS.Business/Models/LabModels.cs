@@ -46,7 +46,8 @@ public sealed record LabOrderResponse(
     string? Notes,
     IReadOnlyList<LabResultResponse> Results,
     DateTime? ReviewedAtUtc = null,
-    string? ReviewedByName = null);
+    string? ReviewedByName = null,
+    DateTime? PatientDateOfBirth = null);
 
 // Lab Results
 public sealed record AddLabResultRequest(

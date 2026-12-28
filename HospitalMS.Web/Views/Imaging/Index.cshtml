@@ -1,4 +1,4 @@
-@model IReadOnlyList<HospitalMS.Business.Models.ImagingRequestResponse>
+@model ListPage<HospitalMS.Business.Models.ImagingRequestResponse>
 @using HospitalMS.Data.Persistence.Entities
 @{
     ViewData["Title"] = "Imaging Requests";
@@ -12,14 +12,14 @@
         _                               => "appt-badge--scheduled"
     };
 
-    var patientId = ViewBag.PatientId as Guid?;
+    var patientId = Model.Query.PatientId;
 }
 
 <div class="page-header">
     <div>
         <div class="section-label">Imaging</div>
         <h1 class="page-header-title">Imaging Requests</h1>
-        <div class="page-header-subtitle">Total: <strong>@Model.Count</strong></div>
+        <div class="page-header-subtitle">Total: <strong>@Model.Result.Total</strong></div>
     </div>
     <a asp-roles="Admin,Doctor" asp-action="Create" asp-route-patientId="@patientId" class="btn-primary-dash">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -29,12 +29,14 @@
     </a>
 </div>
 
+<partial name="_ListFilter" model="@Model.Filter("Name, MRN or examination…", ImagingRequestStatus.All)" />
+
 <div class="dash-card">
-    @if (!Model.Any())
+    @if (Model.Result.Total == 0)
     {
         <div class="patients-empty">
-            <h3 class="patients-empty-title">No imaging requests</h3>
-            <p class="patients-empty-text">No imaging requests match the current filter.</p>
+            <h3 class="patients-empty-title">@(Model.Filtered ? "No imaging requests match" : "No imaging requests yet")</h3>
+            <p class="patients-empty-text">@(Model.Filtered ? "Change or clear the search." : "Requests appear here once a doctor makes them.")</p>
         </div>
     }
     else
@@ -43,19 +45,19 @@
             <table class="patients-table">
                 <thead>
                     <tr>
-                        <th>Patient</th>
-                        <th>Modality</th>
-                        <th>Body Part</th>
-                        <th>Priority</th>
-                        <th>Requested By</th>
-                        <th>Requested</th>
+                        <th sort-by="patient">Patient</th>
+                        <th sort-by="modality">Modality</th>
+                        <th sort-by="bodypart">Body Part</th>
+                        <th sort-by="priority">Priority</th>
+                        <th sort-by="doctor">Requested By</th>
+                        <th sort-by="date" sort-default="desc">Requested</th>
                         <th>Report</th>
-                        <th>Status</th>
-                        <th class="col-actions"></th>
+                        <th sort-by="status">Status</th>
+                        <th class="col-actions"><span class="visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var r in Model)
+                    @foreach (var r in Model.Result.Items)
                     {
                         <tr>
                             <td>
@@ -121,8 +123,6 @@
                 </tbody>
             </table>
         </div>
-        <div class="patients-table-footer">
-            <span>Showing <strong>@Model.Count</strong> request@(Model.Count == 1 ? "" : "s")</span>
-        </div>
+        <partial name="_Pager" model="@Model.Pager("request", "requests")" />
     }
 </div>

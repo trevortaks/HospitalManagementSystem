@@ -19,6 +19,30 @@ document.addEventListener('click', e => {
 document.querySelectorAll('[data-autosubmit]').forEach(el =>
     el.addEventListener('change', () => el.form.submit()));
 
+// <div data-attention="/attention"> — the bell: loads what waits for the user, and again whenever it is opened.
+document.querySelectorAll('[data-attention]').forEach(bell => {
+    const button = bell.querySelector('button');
+    const badge = bell.querySelector('.attention-badge');
+    const items = bell.querySelector('[data-attention-items]');
+    const load = async () => {
+        try {
+            const response = await fetch(bell.dataset.attention);
+            // Signed out meanwhile: the answer is the sign-in page.
+            if (!response.ok || response.redirected) throw new Error();
+            items.innerHTML = await response.text();
+            const total = Number(items.querySelector('[data-attention-total]').dataset.attentionTotal);
+            badge.hidden = total === 0;
+            badge.textContent = total > 99 ? '99+' : total;
+            button.setAttribute('aria-label', total === 0 ? 'Nothing is waiting for you' : `Waiting for you: ${total}`);
+        } catch {
+            badge.hidden = true;
+            items.innerHTML = '<p class="attention-empty">This could not be loaded. Please try again later.</p>';
+        }
+    };
+    load();
+    button.addEventListener('show.bs.dropdown', load);
+});
+
 // <button data-print> — prints the page.
 document.querySelectorAll('[data-print]').forEach(el =>
     el.addEventListener('click', () => window.print()));

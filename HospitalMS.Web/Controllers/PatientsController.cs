@@ -13,13 +13,8 @@ public sealed class PatientsController(IHttpClientFactory f, HospitalClock clock
 {
 
     [HttpGet]
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
-    {
-        var client = Api();
-        var patients = await client.GetFromJsonAsync<IReadOnlyList<PatientResponse>>(
-            "/api/patients", cancellationToken) ?? [];
-        return View(patients);
-    }
+    public async Task<IActionResult> Index([FromQuery] ListQuery query, CancellationToken cancellationToken) =>
+        View(await GetPageAsync<PatientResponse>(Api(), "/api/patients/page", query, cancellationToken));
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Details(Guid id, CancellationToken cancellationToken)

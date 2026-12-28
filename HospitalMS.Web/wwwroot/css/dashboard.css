@@ -1052,6 +1052,15 @@ select.pf-input {
 .filter-field { flex: 1 1 150px; max-width: 230px; }
 .filter-field--wide { flex-grow: 2; max-width: 340px; }
 .filter-actions { display: flex; gap: .5rem; align-items: center; }
+.sort-link { color: inherit; text-decoration: none; white-space: nowrap; }
+.sort-link:hover, .sort-link:focus-visible { text-decoration: underline; }
+.sort-mark { margin-left: .3rem; font-size: .7em; }
+.attention-btn { position: relative; }
+.attention-badge { position: absolute; top: 2px; right: 0; min-width: 18px; padding: 0 4px; border-radius: 9px; background: var(--gold); color: var(--navy-700); font-size: .7rem; font-weight: 700; line-height: 18px; text-align: center; }
+.attention-badge[hidden] { display: none; }
+.attention-menu { width: min(300px, calc(100vw - 2rem)); }
+.attention-item { display: flex; justify-content: space-between; gap: 1rem; padding: .55rem 1rem; white-space: normal; }
+.attention-empty { margin: 0; padding: .4rem 1rem .6rem; color: var(--text-muted); font-size: .88rem; }
 .pager { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
 
 .view-tabs { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); }

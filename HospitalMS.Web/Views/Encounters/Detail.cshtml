@@ -24,6 +24,7 @@
         {
             <a asp-controller="AppointmentOrders" asp-action="Index" asp-route-id="@Model.AppointmentId" class="pf-back-btn">Notes &amp; Orders</a>
         }
+        <a asp-action="Summary" asp-route-id="@Model.Id" class="pf-back-btn">Summary to print</a>
         @if (ViewBag.AdmissionId is Guid stay)
         {
             <a asp-controller="Inpatients" asp-action="Detail" asp-route-id="@stay" class="btn-primary-dash">Hospital stay</a>

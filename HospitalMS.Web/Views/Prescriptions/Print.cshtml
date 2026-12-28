@@ -1,0 +1,41 @@
+@model HospitalMS.Business.Models.PrescriptionResponse
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = "Prescription";
+    ViewData["ActivePage"] = "Prescriptions";
+}
+<link rel="stylesheet" href="~/css/invoice-print.css" asp-append-version="true" />
+
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-action="Index" class="pf-breadcrumb-link">Prescriptions</a>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="pf-breadcrumb-current">Prescription</span>
+        </div>
+        <h1 class="page-header-title">Prescription</h1>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Index" class="pf-back-btn">All prescriptions</a>
+        <button type="button" class="btn-primary-dash" data-print>Print</button>
+    </div>
+</div>
+
+<article class="dash-card receipt receipt--wide" aria-label="Prescription">
+    <partial name="_DocumentHead" model="@(new DocumentHead("Prescription", Model.PatientName, Model.PatientMrn, Model.PatientDateOfBirth))" />
+    @if (Model.Status != PrescriptionStatus.Active)
+    {
+        <p class="document-void">@Model.Status@(Model.DispensedAtUtc is { } dispensed ? $" on {Clock.ToLocal(dispensed):d MMMM yyyy}" : "") — not valid for dispensing</p>
+    }
+    <dl class="receipt-lines">
+        <dt>Medication</dt><dd><strong>@Model.MedicationGenericName @Model.Strength</strong>@(string.IsNullOrEmpty(Model.MedicationBrandName) ? "" : $" ({Model.MedicationBrandName})")</dd>
+        <dt>Form</dt><dd>@Model.MedicationForm</dd>
+        @if (!string.IsNullOrWhiteSpace(Model.RouteOfAdministration)) { <dt>Route</dt><dd>@Model.RouteOfAdministration</dd> }
+        <dt>Dose</dt><dd>@Model.Dose</dd>
+        <dt>Frequency</dt><dd>@Model.Frequency</dd>
+        @if (Model.DurationDays is { } days) { <dt>Duration</dt><dd>@days day@(days == 1 ? "" : "s")</dd> }
+        @if (!string.IsNullOrWhiteSpace(Model.Instructions)) { <dt>Instructions</dt><dd>@Model.Instructions</dd> }
+    </dl>
+    <p class="mt-4 mb-0">Prescribed by @Model.PrescribedByName, @Clock.ToLocal(Model.PrescribedAtUtc).ToString("d MMMM yyyy")</p>
+    <div class="signature-line">Signature</div>
+</article>

@@ -63,19 +63,44 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
 
     public async Task<IReadOnlyList<InvoiceResponse>> GetAllInvoicesAsync(Guid? patientId = null, string? status = null, CancellationToken cancellationToken = default)
     {
-        var query = dbContext.Invoices
-            .AsNoTracking()
-            .Include(i => i.Patient)
-            .Include(i => i.CreatedByUser)
-            .Include(i => i.LineItems).ThenInclude(li => li.ChargeItem)
-            .Include(i => i.Payments).ThenInclude(p => p.RecordedByUser)
-            .AsQueryable();
+        var query = DetailedInvoices();
 
         if (patientId.HasValue) query = query.Where(i => i.PatientId == patientId.Value);
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(i => i.Status == status);
 
         var invoices = await query.OrderByDescending(i => i.CreatedAtUtc).ToListAsync(cancellationToken);
         return invoices.Select(ToInvoiceResponse).ToArray();
+    }
+
+    private IQueryable<Invoice> DetailedInvoices() => dbContext.Invoices.AsNoTracking()
+            .Include(i => i.Patient)
+            .Include(i => i.CreatedByUser)
+            .Include(i => i.LineItems).ThenInclude(li => li.ChargeItem)
+            .Include(i => i.Payments).ThenInclude(p => p.RecordedByUser);
+
+    public async Task<PagedResult<InvoiceResponse>> SearchInvoicesAsync(ListQuery list, CancellationToken cancellationToken = default)
+    {
+        var query = DetailedInvoices();
+        if (list.PatientId is { } patientId) query = query.Where(x => x.PatientId == patientId);
+        if (!string.IsNullOrWhiteSpace(list.Status)) query = query.Where(x => x.Status == list.Status);
+        foreach (var word in Paging.Words(list.Text))
+            query = query.Where(x =>
+                x.Patient.FirstName.ToLower().Contains(word) || x.Patient.LastName.ToLower().Contains(word)
+                || x.Patient.MedicalRecordNumber.ToLower().Contains(word)
+                || x.InvoiceNumber.ToLower().Contains(word));
+
+        var sorted = list.Sort switch
+        {
+            "patient" => query.By(x => x.Patient.LastName, list.Desc).Then(x => x.Patient.FirstName, list.Desc),
+            "number" => query.By(x => x.InvoiceNumber, list.Desc),
+            "total" => query.By(x => x.TotalAmount, list.Desc),
+            "paid" => query.By(x => x.PaidAmount, list.Desc),
+            "due" => query.By(x => x.DueDate, list.Desc),
+            "status" => query.By(x => x.Status, list.Desc),
+            "date" => query.By(x => x.CreatedAtUtc, list.Desc),
+            _ => query.OrderByDescending(x => x.CreatedAtUtc)
+        };
+        return await sorted.ToPageAsync(list.Page, list.PageSize, ToInvoiceResponse, cancellationToken);
     }
 
     public async Task<InvoiceResponse?> GetInvoiceByIdAsync(Guid id, CancellationToken cancellationToken = default)

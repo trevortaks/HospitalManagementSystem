@@ -4,6 +4,7 @@ namespace HospitalMS.Business.Services;
 
 public interface IPrescriptionService
 {
+    Task<PagedResult<PrescriptionResponse>> SearchAsync(ListQuery list, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PrescriptionResponse>> GetAllAsync(Guid? patientId = null, Guid? encounterId = null, string? status = null, CancellationToken cancellationToken = default);
     Task<PrescriptionResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<PrescriptionResponse> CreateAsync(CreatePrescriptionRequest request, CancellationToken cancellationToken = default);

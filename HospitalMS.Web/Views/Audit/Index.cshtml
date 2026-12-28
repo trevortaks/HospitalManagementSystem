@@ -1,15 +1,11 @@
-@model IReadOnlyList<HospitalMS.Business.Models.AuditEntryResponse>
+@model AuditPage
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Audit Log";
     ViewData["ActivePage"] = "Audit";
-    var currentEntityType = (string?)ViewBag.EntityType;
-    var currentAction     = (string?)ViewBag.Action;
-    var currentUserId     = (Guid?)ViewBag.UserId;
-    var currentFrom       = (DateTime?)ViewBag.From;
-    var currentTo         = (DateTime?)ViewBag.To;
+    var f = Model.Filter;
 
-    var entityTypes = new[] { "Patient", "Invoice", "PurchaseOrder", "Appointment", "Prescription", "BedAllocation", "User" };
+    var entityTypes = new[] { "Admission", "Appointment", "BedAllocation", "ClinicalEncounter", "ImagingRequest", "InventoryItem", "Invoice", "LabOrder", "LeaveRequest", "MedicationDose", "Patient", "Payment", "Prescription", "PurchaseOrder", "User" };
     var actions     = new[] { "Created", "Updated", "Deleted", "StatusChanged", "LoggedIn", "LoggedOut", "Viewed", "Exported" };
 }
 
@@ -18,65 +14,42 @@
         <div class="section-label">Administration</div>
         <h1 class="page-header-title">Audit Log</h1>
     </div>
-    <span class="text-muted small">Showing up to 200 most recent events</span>
 </div>
 
-<form asp-controller="Audit" asp-action="Index" method="get" class="card mb-4">
-    <div class="card-body">
-        <div class="row g-3">
-            <div class="col-md-3">
-                <label class="form-label fw-semibold">Entity Type</label>
-                <select name="entityType" class="form-select form-select-sm">
-                    <option value="">All types</option>
-                    @foreach (var t in entityTypes)
-                    {
-                        if (currentEntityType == t)
-                        {
-                            <option value="@t" selected>@t</option>
-                        }
-                        else
-                        {
-                            <option value="@t">@t</option>
-                        }
-                    }
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label fw-semibold">Action</label>
-                <select name="action" class="form-select form-select-sm">
-                    <option value="">All actions</option>
-                    @foreach (var a in actions)
-                    {
-                        if (currentAction == a)
-                        {
-                            <option value="@a" selected>@a</option>
-                        }
-                        else
-                        {
-                            <option value="@a">@a</option>
-                        }
-                    }
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label fw-semibold">From</label>
-                <input name="from" type="date" class="form-control form-control-sm"
-                       value="@(currentFrom?.ToString("yyyy-MM-dd") ?? "")" />
-            </div>
-            <div class="col-md-2">
-                <label class="form-label fw-semibold">To</label>
-                <input name="to" type="date" class="form-control form-control-sm"
-                       value="@(currentTo?.ToString("yyyy-MM-dd") ?? "")" />
-            </div>
-            <div class="col-md-3 d-flex align-items-end gap-2">
-                <button type="submit" class="btn btn-primary btn-sm">Filter</button>
-                <a asp-controller="Audit" asp-action="Index" class="btn btn-outline-secondary btn-sm">Clear</a>
-            </div>
-        </div>
+<form method="get" class="filter-bar" role="search">
+    <div class="filter-field">
+        <label class="pf-label" for="entityType">Kind of record</label>
+        <select id="entityType" name="entityType" class="pf-input">
+            <option value="">All kinds</option>
+            @foreach (var t in entityTypes) { <option value="@t" selected="@(t == f.EntityType)">@ViewHelpers.Words(t)</option> }
+        </select>
+    </div>
+    <div class="filter-field">
+        <label class="pf-label" for="action">Action</label>
+        <select id="action" name="action" class="pf-input">
+            <option value="">All actions</option>
+            @foreach (var a in actions) { <option value="@a" selected="@(a == f.Action)">@ViewHelpers.Words(a)</option> }
+        </select>
+    </div>
+    <div class="filter-field">
+        <label class="pf-label" for="user">User</label>
+        <input id="user" name="user" type="search" class="pf-input" value="@f.User" maxlength="100" placeholder="Username…" />
+    </div>
+    <div class="filter-field">
+        <label class="pf-label" for="from">From</label>
+        <input id="from" name="from" type="date" class="pf-input" value="@f.From?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="filter-field">
+        <label class="pf-label" for="to">To</label>
+        <input id="to" name="to" type="date" class="pf-input" value="@f.To?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="filter-actions">
+        <button type="submit" class="btn-primary-dash">Filter</button>
+        @if (f != new AuditFilter()) { <a asp-action="Index" class="pf-btn-cancel">Clear</a> }
     </div>
 </form>
 
-@if (!Model.Any())
+@if (Model.Result.Total == 0)
 {
     <div class="alert alert-info">No audit entries match the current filters.</div>
 }
@@ -96,7 +69,7 @@ else
                 </tr>
             </thead>
             <tbody>
-                @foreach (var entry in Model)
+                @foreach (var entry in Model.Result.Items)
                 {
                     var actionClass = entry.Action switch
                     {
@@ -109,7 +82,7 @@ else
                         _               => "bg-secondary"
                     };
                     <tr>
-                        <td class="text-nowrap text-muted small">@Clock.ToLocal(entry.PerformedAtUtc).ToString("dd MMM HH:mm:ss")</td>
+                        <td class="text-nowrap text-muted small">@Clock.ToLocal(entry.PerformedAtUtc).ToString("dd MMM yyyy HH:mm:ss")</td>
                         <td><span class="badge @actionClass">@entry.Action</span></td>
                         <td class="fw-semibold small">@entry.EntityType</td>
                         <td class="font-monospace small text-muted">@(entry.EntityId?.ToString("D")[..8] ?? "—")…</td>
@@ -122,5 +95,5 @@ else
             </tbody>
         </table>
     </div>
-    <p class="text-muted small text-end">@Model.Count entries displayed</p>
+    <partial name="_Pager" model="Model.Pager" />
 }

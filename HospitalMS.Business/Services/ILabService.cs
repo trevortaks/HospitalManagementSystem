@@ -11,6 +11,7 @@ public interface ILabService
     Task<LabOrderPanelResponse> TogglePanelActiveAsync(Guid id, CancellationToken cancellationToken = default);
 
     // Orders
+    Task<PagedResult<LabOrderResponse>> SearchOrdersAsync(ListQuery list, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<LabOrderResponse>> GetAllOrdersAsync(Guid? patientId = null, Guid? encounterId = null, string? status = null, CancellationToken cancellationToken = default);
     Task<LabOrderResponse?> GetOrderByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<LabOrderResponse> CreateOrderAsync(CreateLabOrderRequest request, CancellationToken cancellationToken = default);

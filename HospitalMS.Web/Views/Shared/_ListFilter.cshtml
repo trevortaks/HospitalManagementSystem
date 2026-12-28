@@ -1,0 +1,26 @@
+@model ListFilter
+@{ var q = Model.Query; }
+<form method="get" class="filter-bar" role="search">
+    @if (q.PatientId is not null) { <input type="hidden" name="patientId" value="@q.PatientId" /> }
+    @if (q.EncounterId is not null) { <input type="hidden" name="encounterId" value="@q.EncounterId" /> }
+    @if (!string.IsNullOrEmpty(q.Sort)) { <input type="hidden" name="sort" value="@q.Sort" /> }
+    @if (q.Desc) { <input type="hidden" name="desc" value="true" /> }
+    <div class="filter-field filter-field--wide">
+        <label class="pf-label" for="listText">Search</label>
+        <input id="listText" name="text" type="search" class="pf-input" value="@q.Text" maxlength="100" placeholder="@Model.Placeholder" />
+    </div>
+    @if (Model.Statuses.Count > 0)
+    {
+        <div class="filter-field">
+            <label class="pf-label" for="listStatus">Status</label>
+            <select id="listStatus" name="status" class="pf-input">
+                <option value="">All statuses</option>
+                @foreach (var s in Model.Statuses) { <option value="@s" selected="@(s == q.Status)">@ViewHelpers.Words(s)</option> }
+            </select>
+        </div>
+    }
+    <div class="filter-actions">
+        <button type="submit" class="btn-primary-dash">Search</button>
+        @if (Model.Filtered) { <a href="@ViewHelpers.UrlWith(Context.Request, ("text", null), ("status", null), ("page", null))" class="pf-btn-cancel">Clear</a> }
+    </div>
+</form>

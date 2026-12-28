@@ -82,6 +82,9 @@ public abstract class WebWorkflow(string? timeZone = null) : IAsyncLifetime
         return (record, await SignInAsync(username));
     }
 
+    /// <summary>A service as the API puts it together, for tests that need no signed-in user.</summary>
+    protected T Service<T>() where T : notnull => _api.Services.CreateScope().ServiceProvider.GetRequiredService<T>();
+
     /// <summary>Serves the web app on a free local port, for a real browser, and returns its address.</summary>
     protected string Listen()
     {

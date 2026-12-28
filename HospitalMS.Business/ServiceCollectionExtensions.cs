@@ -63,6 +63,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAppointmentService, AppointmentService>();
         services.AddScoped<IVisitQueueService, VisitQueueService>();
         services.AddScoped<IResultReviewService, ResultReviewService>();
+        services.AddScoped<IAttentionService, AttentionService>();
         services.AddScoped<IPatientTimelineService, PatientTimelineService>();
         services.AddScoped<ICalendarFeedService, CalendarFeedService>();
         services.AddScoped<IEncounterService, EncounterService>();

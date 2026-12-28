@@ -23,6 +23,11 @@ public sealed class ImagingController(IImagingService imagingService) : Controll
         return Ok(requests);
     }
 
+    /// <summary>One page of the list, searched and sorted by the database.</summary>
+    [HttpGet("search")]
+    public async Task<IActionResult> Search([FromQuery] ListQuery query, CancellationToken cancellationToken) =>
+        Ok(await imagingService.SearchAsync(query, cancellationToken));
+
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {

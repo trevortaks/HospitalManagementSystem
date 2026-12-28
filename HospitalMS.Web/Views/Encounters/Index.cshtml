@@ -1,4 +1,4 @@
-@model IReadOnlyList<HospitalMS.Business.Models.EncounterResponse>
+@model ListPage<HospitalMS.Business.Models.EncounterResponse>
 @{
     ViewData["Title"] = "Clinical Encounters";
     ViewData["ActivePage"] = "Encounters";
@@ -22,7 +22,7 @@
             <div class="section-label">Clinic</div>
         }
         <h1 class="page-header-title">Clinical Encounters</h1>
-        <div class="page-header-subtitle">Total: <strong>@Model.Count</strong></div>
+        <div class="page-header-subtitle">Total: <strong>@Model.Result.Total</strong></div>
     </div>
     <a asp-action="Create" asp-route-patientId="@patient?.Id" class="btn-primary-dash">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -32,8 +32,10 @@
     </a>
 </div>
 
+<partial name="_ListFilter" model="@Model.Filter("Name, MRN or complaint…", [HospitalMS.Business.Models.EncounterState.Open, HospitalMS.Business.Models.EncounterState.Closed])" />
+
 <div class="dash-card">
-    @if (!Model.Any())
+    @if (Model.Result.Total == 0)
     {
         <div class="patients-empty">
             <div class="patients-empty-icon">
@@ -41,8 +43,8 @@
                     <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
                 </svg>
             </div>
-            <h3 class="patients-empty-title">No encounters yet</h3>
-            <p class="patients-empty-text">Open the first clinical encounter to start documenting care.</p>
+            <h3 class="patients-empty-title">@(Model.Filtered ? "No encounters match" : "No encounters yet")</h3>
+            <p class="patients-empty-text">@(Model.Filtered ? "Change or clear the search." : "Open the first clinical encounter to start documenting care.")</p>
         </div>
     }
     else
@@ -51,17 +53,17 @@
             <table class="patients-table">
                 <thead>
                     <tr>
-                        <th>Patient</th>
-                        <th>Doctor</th>
-                        <th>Type</th>
-                        <th>Started</th>
+                        <th sort-by="patient">Patient</th>
+                        <th sort-by="doctor">Doctor</th>
+                        <th sort-by="type">Type</th>
+                        <th sort-by="started" sort-default="desc">Started</th>
                         <th>Chief Complaint</th>
-                        <th>Status</th>
-                        <th class="col-actions"></th>
+                        <th sort-by="status">Status</th>
+                        <th class="col-actions"><span class="visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var e in Model)
+                    @foreach (var e in Model.Result.Items)
                     {
                         var initials = e.PatientName.Split(' ') is { Length: >= 2 } p2
                             ? $"{p2[0][0]}{p2[1][0]}".ToUpper()
@@ -107,8 +109,6 @@
                 </tbody>
             </table>
         </div>
-        <div class="patients-table-footer">
-            <span>Showing <strong>@Model.Count</strong> encounter@(Model.Count == 1 ? "" : "s")</span>
-        </div>
+        <partial name="_Pager" model="@Model.Pager("encounter", "encounters")" />
     }
 </div>

@@ -1,3 +1,4 @@
+using HospitalMS.Data.Persistence.Entities;
 using System.Net;
 using HospitalMS.Business.Models;
 using HospitalMS.Common.Constants;
@@ -13,36 +14,22 @@ public sealed class PrescriptionsController(IHttpClientFactory f) : AppControlle
 {
 
     [HttpGet]
-    public async Task<IActionResult> Index(
-        [FromQuery] Guid? patientId,
-        [FromQuery] Guid? encounterId,
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> Index([FromQuery] ListQuery query, CancellationToken cancellationToken)
     {
         var client = Api();
-        var qs = BuildQueryString(("patientId", patientId?.ToString()), ("encounterId", encounterId?.ToString()));
-        var prescriptions = await client.GetFromJsonAsync<IReadOnlyList<PrescriptionResponse>>(
-            $"/api/prescriptions{qs}", cancellationToken) ?? [];
-
-        if (patientId.HasValue)
-        {
-            var patient = await GetIfAllowedAsync<PatientResponse>(client, $"/api/patients/{patientId}", cancellationToken);
-            ViewBag.Patient = patient;
-        }
-
-        ViewBag.PatientId = patientId;
-        ViewBag.EncounterId = encounterId;
-        return View(prescriptions);
+        if (query.PatientId is { } patientId)
+            ViewBag.Patient = await GetIfAllowedAsync<PatientResponse>(client, $"/api/patients/{patientId}", cancellationToken);
+        return View(await GetPageAsync<PrescriptionResponse>(client, "/api/prescriptions/search", query, cancellationToken));
     }
 
     [HttpGet("queue")]
     [RequireSession(UserRoles.Admin, UserRoles.Pharmacist)]
-    public async Task<IActionResult> Queue(CancellationToken cancellationToken)
-    {
-        var client = Api();
-        var prescriptions = await client.GetFromJsonAsync<IReadOnlyList<PrescriptionResponse>>(
-            "/api/prescriptions?status=Active", cancellationToken) ?? [];
-        return View(prescriptions);
-    }
+    public async Task<IActionResult> Queue([FromQuery] ListQuery query, CancellationToken cancellationToken) =>
+        View(await GetPageAsync<PrescriptionResponse>(Api(), "/api/prescriptions/search", query with { Status = PrescriptionStatus.Active }, cancellationToken));
+
+    [HttpGet("{id:guid}/print")]
+    public async Task<IActionResult> Print(Guid id, CancellationToken cancellationToken) =>
+        View(await Api().GetFromJsonAsync<PrescriptionResponse>($"/api/prescriptions/{id}", cancellationToken));
 
     [HttpGet("create")]
     [RequireSession(UserRoles.Admin, UserRoles.Doctor)]

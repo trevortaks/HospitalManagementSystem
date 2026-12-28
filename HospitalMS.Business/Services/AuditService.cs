@@ -27,6 +27,20 @@ public sealed class AuditService(HospitalDbContext dbContext) : IAuditService
     public async Task<IReadOnlyList<AuditEntryResponse>> GetEntriesAsync(
         AuditEntryFilter filter, int limit = 200, CancellationToken cancellationToken = default)
     {
+        var entries = await Filter(filter)
+            .OrderByDescending(a => a.PerformedAtUtc)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+        return entries.Select(ToResponse).ToArray();
+    }
+
+    public Task<PagedResult<AuditEntryResponse>> SearchAsync(
+        AuditEntryFilter filter, int page, int pageSize, CancellationToken cancellationToken = default) =>
+        Filter(filter).OrderByDescending(a => a.PerformedAtUtc).ToPageAsync(page, pageSize, ToResponse, cancellationToken);
+
+    private IQueryable<AuditEntry> Filter(AuditEntryFilter filter)
+    {
         var query = dbContext.AuditEntries.AsNoTracking().AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(filter.EntityType))
@@ -47,12 +61,10 @@ public sealed class AuditService(HospitalDbContext dbContext) : IAuditService
         if (filter.To.HasValue)
             query = query.Where(a => a.PerformedAtUtc <= filter.To.Value);
 
-        var entries = await query
-            .OrderByDescending(a => a.PerformedAtUtc)
-            .Take(limit)
-            .ToListAsync(cancellationToken);
+        foreach (var word in Paging.Words(filter.User))
+            query = query.Where(a => a.PerformedByUsername != null && a.PerformedByUsername.ToLower().Contains(word));
 
-        return entries.Select(ToResponse).ToArray();
+        return query;
     }
 
     public async Task<IReadOnlyList<AuditEntryResponse>> GetEntriesByEntityAsync(

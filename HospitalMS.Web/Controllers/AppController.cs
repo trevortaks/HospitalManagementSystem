@@ -28,6 +28,12 @@ public abstract class AppController(IHttpClientFactory httpClientFactory) : Cont
         return await response.Content.ReadFromJsonAsync<T>(cancellationToken);
     }
 
+    /// <summary>One page of a long list; <paramref name="url"/> is the list's search in the API.</summary>
+    protected static async Task<ListPage<T>> GetPageAsync<T>(HttpClient client, string url, ListQuery query, CancellationToken cancellationToken) =>
+        new((await client.GetFromJsonAsync<PagedResult<T>>(url + BuildQueryString(
+            ("text", query.Text), ("status", query.Status), ("patientId", query.PatientId?.ToString()), ("encounterId", query.EncounterId?.ToString()),
+            ("sort", query.Sort), ("desc", query.Desc ? "true" : null), ("page", query.Page.ToString())), cancellationToken))!, query);
+
     /// <summary>Reads the signed-in patient's own data: null when the account has no patient record yet.</summary>
     protected static async Task<T?> GetLinkedAsync<T>(HttpClient client, string url, CancellationToken cancellationToken) where T : class
     {

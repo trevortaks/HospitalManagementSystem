@@ -12,6 +12,31 @@ public sealed class PatientService(IRepository<Patient> repository) : IPatientSe
         return patients.Select(ToResponse).ToArray();
     }
 
+    public async Task<PagedResult<PatientResponse>> GetPageAsync(ListQuery list, CancellationToken cancellationToken = default)
+    {
+        var page = await repository.PageAsync(query =>
+        {
+            foreach (var word in Paging.Words(list.Text))
+                query = query.Where(p =>
+                    p.FirstName.ToLower().Contains(word) ||
+                    p.LastName.ToLower().Contains(word) ||
+                    p.MedicalRecordNumber.ToLower().Contains(word) ||
+                    p.Email.ToLower().Contains(word) ||
+                    (p.PhoneNumber != null && p.PhoneNumber.Contains(word)));
+
+            return list.Sort switch
+            {
+                "born" => query.By(p => p.DateOfBirth, list.Desc),
+                "email" => query.By(p => p.Email, list.Desc),
+                "mrn" => query.By(p => p.MedicalRecordNumber, list.Desc),
+                "registered" => query.By(p => p.CreatedAtUtc, list.Desc),
+                _ => query.By(p => p.LastName, list.Desc).Then(p => p.FirstName, list.Desc)
+            };
+        }, list.Page, list.PageSize, cancellationToken);
+
+        return new PagedResult<PatientResponse>([.. page.Items.Select(ToResponse)], page.Total, page.Page, page.PageSize);
+    }
+
     private const int MaxSearchResults = 20;
 
     public async Task<IReadOnlyList<PatientSearchResult>> SearchAsync(string? term, CancellationToken cancellationToken = default)

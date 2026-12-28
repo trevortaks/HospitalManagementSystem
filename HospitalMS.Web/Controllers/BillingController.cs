@@ -16,26 +16,8 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
     // ── Invoices ─────────────────────────────────────────────────────────────
 
     [HttpGet("invoices")]
-    public async Task<IActionResult> Invoices([FromQuery] Guid? patientId, [FromQuery] string? status, CancellationToken cancellationToken)
-    {
-        var client = Api();
-        var url = "/api/invoices";
-        var qs = new List<string>();
-        if (patientId.HasValue) qs.Add($"patientId={patientId}");
-        if (!string.IsNullOrWhiteSpace(status)) qs.Add($"status={status}");
-        if (qs.Any()) url += "?" + string.Join("&", qs);
-
-        var response = await client.GetAsync(url, cancellationToken);
-        IReadOnlyList<InvoiceResponse> invoices = [];
-        if (response.IsSuccessStatusCode)
-            invoices = await response.Content.ReadFromJsonAsync<IReadOnlyList<InvoiceResponse>>(cancellationToken) ?? [];
-
-        ViewBag.PatientId = patientId;
-        ViewBag.Status = status;
-        ViewData["Title"] = "Invoices";
-        ViewData["ActivePage"] = "Billing";
-        return View(invoices);
-    }
+    public async Task<IActionResult> Invoices([FromQuery] ListQuery query, CancellationToken cancellationToken) =>
+        View(await GetPageAsync<InvoiceResponse>(Api(), "/api/invoices/search", query, cancellationToken));
 
     [HttpGet("invoices/{id:guid}")]
     public async Task<IActionResult> InvoiceDetail(Guid id, CancellationToken cancellationToken)

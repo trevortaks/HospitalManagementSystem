@@ -170,4 +170,61 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
         }
         AssertNone(_problems.Concat(tooWide));
     }
+
+    [BrowserFact]
+    public async Task Lists_Documents_AndTheBell()
+    {
+        var doctor = await AddStaffAsync("dr.banda", UserRoles.Doctor);
+        await AddStaffAsync("pharmacist", UserRoles.Pharmacist);
+        var medication = await AddAsync(TestFixtures.CreateMedication());
+        var panel = await AddAsync(TestFixtures.CreateLabOrderPanel());
+        var jane = await AddAsync(TestFixtures.CreatePatient(firstName: "Jane"));
+        for (var i = 0; i < 27; i++) await AddAsync(TestFixtures.CreatePatient(firstName: "Common"));
+        var encounter = await AddAsync(TestFixtures.CreateEncounter(patientId: jane.Id, attendingDoctorId: doctor.Id));
+        var prescription = await AddAsync(TestFixtures.CreatePrescription(encounterId: encounter.Id, patientId: jane.Id, prescribedByUserId: doctor.Id, medicationId: medication.Id));
+        var lab = await AddAsync(TestFixtures.CreateLabOrder(encounterId: encounter.Id, patientId: jane.Id, orderedByUserId: doctor.Id, panelId: panel.Id));
+        await AddAsync(TestFixtures.CreateLabResult(orderId: lab.Id, recordedByUserId: doctor.Id));
+        var imaging = await AddAsync(TestFixtures.CreateImagingRequest(encounterId: encounter.Id, patientId: jane.Id, requestedByUserId: doctor.Id));
+        await AddAsync(TestFixtures.CreateImagingReport(requestId: imaging.Id, radiologyUserId: doctor.Id));
+
+        // Searching, sorting and paging go together.
+        var banda = await SignInPageAsync("dr.banda");
+        await banda.GotoAsync("/patients");
+        await banda.FillAsync("#listText", "common");
+        await banda.GetByRole(AriaRole.Button, new() { Name = "Search", Exact = true }).ClickAsync();
+        await banda.GetByRole(AriaRole.Link, new() { Name = "MRN" }).ClickAsync();
+        await Expect(banda.Locator("th[aria-sort=ascending]")).ToContainTextAsync("MRN");
+        await banda.GetByRole(AriaRole.Link, new() { Name = "Next" }).ClickAsync();
+        await Expect(banda.Locator("tbody tr")).ToHaveCountAsync(2);
+        await Expect(banda.Locator("#listText")).ToHaveValueAsync("common");
+
+        // A new encounter asks for the patient by name, and lists that patient's appointments.
+        await banda.GotoAsync("/encounters/create");
+        await banda.Locator("#PatientSearch").PressSequentiallyAsync("Jane");
+        await banda.Locator("[role=listbox] [role=option]").First.ClickAsync();
+        await Expect(banda.GetByText("No appointments found for this patient.")).ToBeAttachedAsync();
+        await banda.SelectOptionAsync("#AttendingDoctorId", doctor.Id.ToString());
+        await banda.Locator("main button[type=submit]").ClickAsync();
+        await Expect(banda.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Clinical Encounter");
+
+        var pharmacist = await SignInPageAsync("pharmacist", phone: true);
+        await Expect(pharmacist.Locator(".attention-badge")).ToHaveTextAsync("1");
+        await pharmacist.Locator(".attention-btn").ClickAsync();
+        Assert.False(await IsTooWideAsync(pharmacist));
+        await pharmacist.GetByRole(AriaRole.Link, new() { Name = "Prescriptions to dispense" }).ClickAsync();
+        await Expect(pharmacist.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Dispense Queue");
+
+        var problems = new List<string>();
+        await banda.SetViewportSizeAsync(390, 844);
+        foreach (var url in new[]
+                 {
+                     "/patients?text=common", $"/lab/orders/{lab.Id}", $"/lab/orders/{lab.Id}/report", $"/imaging/{imaging.Id}", $"/imaging/{imaging.Id}/report",
+                     $"/prescriptions/{prescription.Id}/print", $"/encounters/{encounter.Id}", $"/encounters/{encounter.Id}/summary", "/encounters/create"
+                 })
+        {
+            await banda.GotoAsync(url);
+            if (await IsTooWideAsync(banda)) problems.Add($"{url} scrolls sideways on a phone");
+        }
+        AssertNone(_problems.Concat(problems));
+    }
 }

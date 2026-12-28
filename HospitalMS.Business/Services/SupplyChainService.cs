@@ -52,14 +52,34 @@ public sealed class SupplyChainService(HospitalDbContext dbContext) : ISupplyCha
 
     public async Task<IReadOnlyList<PurchaseOrderResponse>> GetAllPurchaseOrdersAsync(string? status = null, CancellationToken cancellationToken = default)
     {
-        var query = dbContext.PurchaseOrders.AsNoTracking()
-            .Include(p => p.Supplier)
-            .Include(p => p.OrderedByUser)
-            .Include(p => p.Lines).ThenInclude(l => l.InventoryItem)
-            .AsQueryable();
+        var query = DetailedPurchaseOrders();
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(p => p.Status == status);
         var orders = await query.OrderByDescending(p => p.CreatedAtUtc).ToListAsync(cancellationToken);
         return orders.Select(ToPurchaseOrderResponse).ToArray();
+    }
+
+    private IQueryable<PurchaseOrder> DetailedPurchaseOrders() => dbContext.PurchaseOrders.AsNoTracking()
+            .Include(p => p.Supplier)
+            .Include(p => p.OrderedByUser)
+            .Include(p => p.Lines).ThenInclude(l => l.InventoryItem);
+
+    public async Task<PagedResult<PurchaseOrderResponse>> SearchPurchaseOrdersAsync(ListQuery list, CancellationToken cancellationToken = default)
+    {
+        var query = DetailedPurchaseOrders();
+        if (!string.IsNullOrWhiteSpace(list.Status)) query = query.Where(x => x.Status == list.Status);
+        foreach (var word in Paging.Words(list.Text))
+            query = query.Where(x => x.OrderNumber.ToLower().Contains(word) || x.Supplier.Name.ToLower().Contains(word));
+
+        var sorted = list.Sort switch
+        {
+            "number" => query.By(x => x.OrderNumber, list.Desc),
+            "supplier" => query.By(x => x.Supplier.Name, list.Desc),
+            "status" => query.By(x => x.Status, list.Desc),
+            "expected" => query.By(x => x.ExpectedDeliveryDate, list.Desc),
+            "date" => query.By(x => x.CreatedAtUtc, list.Desc),
+            _ => query.OrderByDescending(x => x.CreatedAtUtc)
+        };
+        return await sorted.ToPageAsync(list.Page, list.PageSize, ToPurchaseOrderResponse, cancellationToken);
     }
 
     public async Task<PurchaseOrderResponse?> GetPurchaseOrderByIdAsync(Guid id, CancellationToken cancellationToken = default)
