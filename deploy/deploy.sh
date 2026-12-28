@@ -72,7 +72,16 @@ server {
 EOF
 }
 
+# True once the first Admin account exists. Any doubt counts as no.
+admin_exists() {
+  [ "$(docker exec hospitalms-postgres-1 psql -U hospitalms -d hospitalms -tAc \
+    "SELECT EXISTS (SELECT 1 FROM \"Users\" WHERE \"Role\" = 'Admin')" 2>/dev/null)" = t ]
+}
+
+# Unless the second argument is "open", the browser asks for a password before showing anything.
 write_site_https() {
+  local gate=""
+  [ "$2" = open ] || gate="auth_basic \"HospitalMS\"; auth_basic_user_file $GATE_FILE;"
   cat <<EOF
 
 server {
@@ -87,10 +96,7 @@ server {
 $(printf '    set_real_ip_from %s;\n' $CLOUDFLARE_RANGES)
     real_ip_header CF-Connecting-IP;
 
-    # On a new database the first visitor to /auth/register becomes the Admin,
-    # so keep this password at least until that account exists.
-    auth_basic "HospitalMS";
-    auth_basic_user_file $GATE_FILE;
+    $gate
 
     location / {
         proxy_pass http://127.0.0.1:15001;
@@ -132,7 +138,7 @@ install_site() {
 }
 
 configure_nginx() {
-  local site=$1 user=$2 password=$3 hash config worker
+  local site=$1 user=$2 password=$3 hash config worker access=gated
   hash=$(printf '%s\n' "$password" | openssl passwd -6 -stdin)
   config=$(nginx -T 2>/dev/null) || die "The server's nginx configuration has errors; run: nginx -t"
   worker=$(awk '$1 == "user" && !n++ { sub(/;$/, "", $2); print $2 }' <<<"$config")
@@ -148,7 +154,15 @@ configure_nginx() {
       --register-unsafely-without-email --deploy-hook "nginx -s reload" </dev/null ||
       die "No HTTPS certificate for $site. Check that its DNS A record points to this server."
   fi
-  { write_site_http "$site"; write_site_https "$site"; } | install_site
+  # On a new database the first visitor to /auth/register becomes the Admin,
+  # so the site only opens to everyone once that account exists.
+  if admin_exists; then
+    access=open
+    echo "The site is open to everyone."
+  else
+    echo "No Admin account yet: the browser password prompt stays on."
+  fi
+  { write_site_http "$site"; write_site_https "$site" "$access"; } | install_site
 }
 
 release() {
