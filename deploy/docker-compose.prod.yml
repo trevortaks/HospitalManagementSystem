@@ -1,5 +1,5 @@
 # Production stack. Runs on the server from /opt/hospitalms; see DEPLOYMENT.md.
-# Only Caddy is published. The API, web app and database stay on the internal network.
+# Only the web app is published, and only to the server itself, where nginx serves it.
 name: hospitalms
 
 x-app: &app
@@ -59,6 +59,8 @@ services:
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       ApiBaseUrl: http://api:5002
       FileStorage__BasePath: /data/files
+    ports:
+      - "127.0.0.1:15001:5001"
     volumes:
       - uploads:/data/files
     healthcheck:
@@ -67,20 +69,6 @@ services:
       timeout: 5s
       retries: 18
 
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:?}
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./caddy:/etc/caddy:ro
-      - caddy-data:/data
-    logging: *logging
-
 volumes:
   postgres-data:
   uploads:
-  caddy-data:

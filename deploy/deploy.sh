@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs on the server as root, called by .github/workflows/deploy.yml.
-#   deploy.sh prepare                      install Docker, check ports, open firewall
+#   deploy.sh prepare <site>               check nginx and DNS, install what is missing
 #   deploy.sh release <tag> <site> <user>  start the loaded images; gate password on stdin
 #
 # Output ends up in the GitHub Actions log, which is public for a public
@@ -12,7 +12,34 @@ umask 077
 compose() { docker compose -f docker-compose.prod.yml "$@"; }
 die() { echo "ERROR: $*" >&2; exit 1; }
 
+# The server's own nginx also serves other sites. We only ever write these two files.
+SITE_CONF=/etc/nginx/conf.d/hospitalms.conf
+GATE_FILE=/etc/nginx/hospitalms.htpasswd
+ACME_ROOT=/var/www/hospitalms-acme
+
 prepare() {
+  local site=$1 config
+  command -v nginx >/dev/null || die "nginx is not installed on this server."
+  config=$(nginx -T 2>/dev/null) || die "The server's nginx configuration already has errors; run: nginx -t"
+  grep -E '^[[:space:]]*include[[:space:]]+/etc/nginx/conf\.d/\*\.conf;' <<<"$config" >/dev/null ||
+    die "nginx does not load /etc/nginx/conf.d/*.conf."
+  # Another site must not already use this name.
+  awk -v own="$SITE_CONF:" -v site="$site" '
+    /^# configuration file / { file = $4 }
+    /^[[:space:]]*#/ || file == own { next }
+    {
+      gsub(/[{};]/, " & ")
+      for (i = 1; i <= NF; i++) {
+        if ($i == "server_name") names = 1
+        else if ($i == ";") names = 0
+        else if (names && $i == site) found = 1
+      }
+    }
+    END { exit found }' <<<"$config" || die "Another nginx site already uses $site."
+  getent ahostsv4 "$site" >/dev/null ||
+    die "$site has no DNS record yet. Add an A record for it that points to this server, then run the deploy again."
+
+  command -v certbot >/dev/null || { apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get install -yq certbot; }
   if ! command -v docker >/dev/null; then
     echo "Installing Docker..."
     command -v curl >/dev/null || { apt-get update -q && apt-get install -yq curl; }
@@ -22,23 +49,83 @@ prepare() {
   fi
   systemctl enable --now docker 2>/dev/null || true
   docker compose version >/dev/null || die "The Docker Compose v2 plugin is missing on this server."
+}
 
-  # Never displace something else that already serves web traffic here.
-  if command -v ss >/dev/null && [ -z "$(docker ps -q --filter name='^hospitalms-caddy-1$')" ]; then
-    local busy
-    busy=$(ss -Hltnp '( sport = :80 or sport = :443 )')
-    [ -z "$busy" ] || die "Port 80 or 443 is already used by another program:"$'\n'"$busy"
-  fi
+write_site_http() {
+  cat <<EOF
+# Written by /opt/hospitalms/deploy.sh; changes here are overwritten on deploy.
+server {
+    listen 80;
+    server_name $1;
+    location ^~ /.well-known/acme-challenge/ { root $ACME_ROOT; }
+    location / { return 301 https://\$host\$request_uri; }
+}
+EOF
+}
 
-  if command -v ufw >/dev/null && [[ "$(ufw status)" == *"Status: active"* ]]; then
-    ufw allow 80/tcp; ufw allow 443/tcp
-  elif command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
-    firewall-cmd --permanent --add-service=http --add-service=https; firewall-cmd --reload
+write_site_https() {
+  cat <<EOF
+
+server {
+    listen 443 ssl;
+    server_name $1;
+    ssl_certificate /etc/letsencrypt/live/$1/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/$1/privkey.pem;
+    client_max_body_size 30m;
+
+    # Keep this password while /auth/register lets anonymous visitors create
+    # accounts with any role, including Admin.
+    auth_basic "HospitalMS";
+    auth_basic_user_file $GATE_FILE;
+
+    location / {
+        proxy_pass http://127.0.0.1:15001;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-For \$remote_addr;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header Authorization "";
+    }
+}
+EOF
+}
+
+# Install the site file from stdin. If nginx rejects it, restore what was there,
+# so the server's other sites are never affected.
+install_site() {
+  local old=""
+  [ ! -f "$SITE_CONF" ] || old=$(cat "$SITE_CONF")
+  cat > "$SITE_CONF"
+  if ! nginx -t 2>/dev/null; then
+    nginx -t 2>&1 | tail -5 || true
+    if [ -n "$old" ]; then printf '%s\n' "$old" > "$SITE_CONF"; else rm -f "$SITE_CONF"; fi
+    die "nginx rejected the new site file; it was undone and nginx was not reloaded."
   fi
+  nginx -s reload
+}
+
+configure_nginx() {
+  local site=$1 user=$2 password=$3 hash config worker
+  hash=$(printf '%s\n' "$password" | openssl passwd -6 -stdin)
+  config=$(nginx -T 2>/dev/null) || die "The server's nginx configuration has errors; run: nginx -t"
+  worker=$(awk '$1 == "user" && !n++ { sub(/;$/, "", $2); print $2 }' <<<"$config")
+  printf '%s:%s\n' "$user" "$hash" > "$GATE_FILE"
+  chown "root:$(id -gn "${worker:-nobody}")" "$GATE_FILE"
+  chmod 640 "$GATE_FILE"
+
+  if [ ! -f "/etc/letsencrypt/live/$site/fullchain.pem" ]; then
+    install -d -m 755 "$ACME_ROOT"
+    write_site_http "$site" | install_site
+    sleep 2
+    certbot certonly --webroot -w "$ACME_ROOT" -d "$site" --non-interactive --agree-tos \
+      --register-unsafely-without-email --deploy-hook "nginx -s reload" </dev/null ||
+      die "No HTTPS certificate for $site. Check that its DNS A record points to this server."
+  fi
+  { write_site_http "$site"; write_site_https "$site"; } | install_site
 }
 
 release() {
-  local tag=$1 site=$2 user=$3 password hash previous=""
+  local tag=$1 site=$2 user=$3 password previous=""
   IFS= read -r password || true
   [ -n "$password" ] || die "No site password received."
 
@@ -48,9 +135,6 @@ release() {
       die "/opt/hospitalms/.env is missing but a database already exists. Restore .env first."
     printf 'POSTGRES_PASSWORD=%s\nJWT_SECRET=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 48)" > .env
   fi
-
-  hash=$(printf '%s\n' "$password" | docker run --rm -i caddy:2-alpine caddy hash-password)
-  printf 'basic_auth {\n\t%s %s\n}\n' "$user" "$hash" > caddy/gate.caddy
 
   [ ! -f .release ] || previous=$(cat .release)
   export SITE_ADDRESS=$site IMAGE_TAG=$tag
@@ -66,17 +150,16 @@ release() {
   fi
 
   echo "Starting release $tag..."
-  if ! compose up -d --wait --wait-timeout 180; then
+  if ! compose up -d --remove-orphans --wait --wait-timeout 180; then
     compose ps
     if [ -n "$previous" ] && [ "$previous" != "$tag" ]; then
       echo "Rolling back to $previous..."
-      IMAGE_TAG=$previous compose up -d --wait --wait-timeout 180 || true
+      IMAGE_TAG=$previous compose up -d --remove-orphans --wait --wait-timeout 180 || true
     fi
     die "Release $tag did not become healthy. On the server, run: docker logs hospitalms-api-1"
   fi
-  compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile </dev/null 2>/dev/null ||
-    die "Caddy rejected its configuration."
   echo "$tag" > .release
+  configure_nginx "$site" "$user" "$password"
 
   # Keep this release and the one before it.
   docker images --format '{{.Repository}}:{{.Tag}}' |
@@ -86,7 +169,7 @@ release() {
 }
 
 case "${1:-}" in
-  prepare) prepare ;;
+  prepare) [ $# -eq 2 ] || die "usage: prepare <site>"; prepare "$2" ;;
   release) [ $# -eq 4 ] || die "usage: release <tag> <site> <user>"; release "$2" "$3" "$4" ;;
-  *) die "usage: deploy.sh prepare | release <tag> <site> <user>" ;;
+  *) die "usage: deploy.sh prepare <site> | release <tag> <site> <user>" ;;
 esac
