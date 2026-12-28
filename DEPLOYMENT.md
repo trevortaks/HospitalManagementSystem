@@ -12,7 +12,7 @@ In GitHub, open **Settings → Secrets and variables → Actions**.
 | Kind | Name | Value |
 | --- | --- | --- |
 | Secret | `SERVER_PASSWORD` | SSH password of the server |
-| Secret | `SITE_PASSWORD` | A password you choose. The browser asks for it before showing the site. No `"` or `\`. |
+| Secret | `SITE_PASSWORD` | A password you choose. The browser asks for it until the first Admin account exists. No `"` or `\`. |
 | Secret, optional | `SERVER_SSH_KEY` | Private key to use instead of the password (recommended) |
 | Variable, recommended | `SERVER_KNOWN_HOSTS` | Server identity, printed as a warning by the first run |
 | Variable, optional | `SERVER_HOST`, `SERVER_USER` | Default `139.84.232.29`, `root` |
@@ -27,14 +27,17 @@ Ports 22, 80 and 443 must be open in the hosting provider's firewall.
 
 ## First login
 
-Open the site, pass the browser prompt, and create the first Admin account at
-`/auth/register`.
+Until the first Admin account exists, the browser asks for `SITE_USER` and `SITE_PASSWORD` before
+showing the site.
+
+1. Open the site, pass the browser prompt, and create the first Admin account at `/auth/register`.
+2. Run **Actions → Deploy → Run workflow** again. That deploy sees the account and removes the prompt.
 
 That page works without signing in only until the first Admin exists. After that, an Admin adds every
 other account from **Add account** in the menu.
 
-The browser prompt is a second layer in front of the whole site. To drop it, remove the `auth_basic`
-lines from `deploy/deploy.sh`, but only once the first Admin account exists.
+From then on anyone can open the home page and the sign-in page; everything else needs an account.
+The database and the API are not reachable from the internet, with or without the prompt.
 
 ## On the server
 

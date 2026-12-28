@@ -111,7 +111,11 @@ jobs:
           done
           [ "$code" = 200 ] || { echo "::error::$url answered $code"; exit 1; }
           open=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$url")
-          [ "$open" = 401 ] || { echo "::error::Password gate is not active (got $open)"; exit 1; }
+          case "$open" in
+            200) ;;
+            401) echo "::warning::The browser password prompt is still on because no Admin account was found. Create it at https://$SITE_ADDRESS/auth/register, then run this workflow again." ;;
+            *) echo "::error::$url answered $open without the site password"; exit 1 ;;
+          esac
           echo "Live at https://$SITE_ADDRESS" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Disconnect
