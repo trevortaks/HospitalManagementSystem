@@ -1,0 +1,98 @@
+@model MessageSettingsPage
+@using HospitalMS.Business.Models
+@using HospitalMS.Business.Services
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = "What is sent";
+    ViewData["ActivePage"] = "Settings";
+    var saved = Model.Saved;
+    var kinds = MessageTexts.KindsFor(MessageChannel.Email);
+    var texts = MessageTexts.KindsFor(MessageChannel.Sms);
+}
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb"><a asp-controller="Settings" asp-action="Index" class="pf-breadcrumb-link">Settings</a></div>
+        <h1 class="page-header-title">Emails and text messages</h1>
+        <div class="page-header-subtitle">What the hospital sends to patients, and in which words</div>
+    </div>
+    <a asp-action="Index" class="pf-back-btn">Sent and failed</a>
+</div>
+<div class="row"><div class="col-lg-8">
+    @if (!saved.EmailReady) { <div class="alert alert-info">Email is not set up on this server, so no emails are sent. Whoever looks after the server can set it up.</div> }
+    <form method="post" asp-action="Settings" class="dash-card mb-4" aria-labelledby="whatTitle">
+        <div class="dash-card-header"><h2 class="dash-card-title" id="whatTitle">What is sent</h2></div>
+        <div class="pf-body">
+            @if (Model.Error is not null) { <div class="alert alert-danger" role="alert">@Model.Error</div> }
+            @foreach (var k in saved.Choices.Email) { <input type="hidden" name="Previous.Email" value="@k" /> }
+            @foreach (var k in saved.Choices.Sms) { <input type="hidden" name="Previous.Sms" value="@k" /> }
+            <input type="hidden" name="Previous.ReminderHours" value="@saved.Choices.ReminderHours" />
+            <table class="patients-table message-choices">
+                <thead><tr><th scope="col">When</th><th scope="col">Email</th><th scope="col">Text message</th></tr></thead>
+                <tbody>
+                    @foreach (var kind in kinds)
+                    {
+                        <tr>
+                            <th scope="row">@NotificationText.Message(kind)</th>
+                            <td><input type="checkbox" class="form-check-input" name="Form.Email" value="@kind" checked="@Model.Form.Email.Contains(kind)" disabled="@(!saved.EmailReady && !saved.Choices.Email.Contains(kind))" aria-label="@NotificationText.Message(kind): email" /></td>
+                            <td>
+                                @if (texts.Contains(kind)) { <input type="checkbox" class="form-check-input" name="Form.Sms" value="@kind" checked="@Model.Form.Sms.Contains(kind)" disabled="@(!saved.SmsReady && !saved.Choices.Sms.Contains(kind))" aria-label="@NotificationText.Message(kind): text message" /> }
+                                else { <span class="text-muted">—</span> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            @if (!saved.SmsReady) { <p class="pf-hint mt-2 mb-0">Text messages need a provider, and none is connected.</p> }
+            <div class="pf-field mt-4">
+                <label class="pf-label" for="hours">Remind this many hours before an appointment</label>
+                <input id="hours" name="Form.ReminderHours" type="number" min="@MessageChoices.MinReminderHours" max="@MessageChoices.MaxReminderHours" step="1" value="@Model.Form.ReminderHours" class="pf-input amount-input" required aria-describedby="hoursHint" />
+                <div class="pf-hint" id="hoursHint">Also counts for the reminder that patients with an account see here.</div>
+            </div>
+            <p class="pf-hint mt-3 mb-0">
+                Patients who do not want messages get none; that is on their record. Emails about passwords do not depend on these choices.
+                Make sure that your patients have agreed to be contacted like this.
+            </p>
+        </div>
+        <div class="pf-footer"><button type="submit" class="btn-primary-dash">Save choices</button></div>
+    </form>
+
+    <section class="dash-card" aria-labelledby="wordsTitle">
+        <div class="dash-card-header"><h2 class="dash-card-title" id="wordsTitle">Words</h2></div>
+        <div class="pf-body">
+            <p>Messages can be read by others, so they never name the patient, the doctor or the reason. Lines with a telephone number or link are left out while the hospital has none.</p>
+            @foreach (var t in saved.Templates)
+            {
+                var id = $"{t.Channel}-{t.Kind}";
+                var typed = Model.Template is { } f && f.Channel == t.Channel && f.Kind == t.Kind ? Model.Template : null;
+                <details class="message-words" open="@(typed is not null)">
+                    <summary>@NotificationText.Message(t.Kind) <span class="text-muted">· @NotificationText.Channel(t.Channel)@(t.IsBuiltIn ? "" : " · own words")</span></summary>
+                    <form method="post" asp-action="Words" class="mt-3">
+                        @if (typed is not null) { <div class="alert alert-danger" role="alert">@Model.TemplateError</div> }
+                        <input type="hidden" name="Channel" value="@t.Channel" />
+                        <input type="hidden" name="Kind" value="@t.Kind" />
+                        <input type="hidden" name="PreviousSubject" value="@t.Subject" />
+                        <input type="hidden" name="PreviousText" value="@t.Text" />
+                        @if (t.Channel == MessageChannel.Email)
+                        {
+                            <div class="pf-field mb-3">
+                                <label class="pf-label" for="subject-@id">Subject</label>
+                                <input id="subject-@id" name="Subject" class="pf-input" maxlength="@MessageTexts.MaxSubject" value="@(typed is null ? t.Subject : typed.Subject)" required />
+                            </div>
+                        }
+                        <div class="pf-field mb-3">
+                            <label class="pf-label" for="text-@id">Text</label>
+                            <textarea id="text-@id" name="Text" class="pf-input" rows="@(t.Channel == MessageChannel.Email ? 9 : 3)" maxlength="@(t.Channel == MessageChannel.Email ? MessageTexts.MaxEmail : MessageTexts.MaxSms)" required aria-describedby="hint-@id">@(typed is null ? t.Text : typed.Text)</textarea>
+                            <div class="pf-hint" id="hint-@id">Filled in: @string.Join(", ", MessageTexts.PlaceholdersFor(t.Kind).Select(p => $"{{{p}}}"))</div>
+                        </div>
+                        <div class="pf-label">For example, as it is now</div>
+                        <div class="message-sample mb-3">@t.Sample</div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="submit" class="btn-primary-dash">Save words</button>
+                            @if (!t.IsBuiltIn) { <button type="submit" name="builtIn" value="true" formnovalidate class="pf-back-btn">Use the built-in words</button> }
+                        </div>
+                    </form>
+                </details>
+            }
+        </div>
+    </section>
+</div></div>

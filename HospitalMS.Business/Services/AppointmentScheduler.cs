@@ -1,3 +1,4 @@
+using HospitalMS.Business.Models;
 using HospitalMS.Common.Constants;
 using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence;
@@ -12,6 +13,9 @@ public sealed record SchedulingPolicy(int MinMinutes, int MaxMinutes, int? MaxDa
 {
     public static readonly SchedulingPolicy Staff = new(5, 480, null, ForPatient: false);
     public static readonly SchedulingPolicy Portal = new(5, 120, 180, ForPatient: true);
+
+    /// <summary>How far ahead patients may book is the hospital's choice.</summary>
+    public static SchedulingPolicy ForPatients(AppointmentPolicy rules) => Portal with { MaxDaysAhead = rules.BookingHorizonDays };
 
     /// <summary>
     /// The patient is already here and is seen when the doctor gets to them, so the working hours do not
@@ -164,5 +168,5 @@ public sealed class AppointmentScheduler(
     }
 
     private string Describe(DateTime startUtc, int minutes) =>
-        $"from {clock.ToLocal(startUtc):HH:mm} to {clock.ToLocal(startUtc.AddMinutes(minutes)):HH:mm} ({clock.ZoneName})";
+        $"from {clock.ToLocal(startUtc).ToString(clock.TimeFormat)} to {clock.ToLocal(startUtc.AddMinutes(minutes)).ToString(clock.TimeFormat)} ({clock.ZoneName})";
 }

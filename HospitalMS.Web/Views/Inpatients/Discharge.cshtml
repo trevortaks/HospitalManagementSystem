@@ -17,7 +17,7 @@
             <span class="pf-breadcrumb-current">Discharge Summary</span>
         </div>
         <h1 class="page-header-title">Discharge Summary</h1>
-        <div class="page-header-subtitle">@s.PatientName · @s.PatientMrn · admitted @Clock.ToLocal(s.AdmittedAtUtc).ToString("d MMM yyyy") for @s.Reason</div>
+        <div class="page-header-subtitle">@s.PatientName · @s.PatientMrn · admitted @Clock.ToLocal(s.AdmittedAtUtc).ToString(Clock.DateFormat) for @s.Reason</div>
     </div>
     <a asp-action="Detail" asp-route-id="@s.Id" class="pf-back-btn">Back to the stay</a>
 </div>

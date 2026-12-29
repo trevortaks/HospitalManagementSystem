@@ -55,6 +55,10 @@ public sealed class AuditService(HospitalDbContext dbContext) : IAuditService
         if (filter.PerformedByUserId.HasValue)
             query = query.Where(a => a.PerformedByUserId == filter.PerformedByUserId);
 
+        // The history of an account: what was done to it and what it did.
+        if (filter.AccountId is { } account)
+            query = query.Where(a => a.PerformedByUserId == account || (a.EntityType == nameof(User) && a.EntityId == account));
+
         if (filter.From.HasValue)
             query = query.Where(a => a.PerformedAtUtc >= filter.From.Value);
 

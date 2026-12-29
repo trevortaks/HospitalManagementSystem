@@ -91,7 +91,9 @@ public sealed class PatientService(IRepository<Patient> repository) : IPatientSe
             EmergencyContactEmail = request.EmergencyContactEmail,
             Allergies = request.Allergies,
             ChronicConditions = request.ChronicConditions,
-            Notes = request.Notes
+            Notes = request.Notes,
+            NoEmails = request.EmailsAllowed == false,
+            NoSms = request.SmsAllowed == false
         };
         await repository.AddAsync(patient, cancellationToken);
         return ToResponse(patient);
@@ -122,6 +124,8 @@ public sealed class PatientService(IRepository<Patient> repository) : IPatientSe
         patient.Allergies = request.Allergies;
         patient.ChronicConditions = request.ChronicConditions;
         patient.Notes = request.Notes;
+        if (request.EmailsAllowed is { } emails) patient.NoEmails = !emails;
+        if (request.SmsAllowed is { } sms) patient.NoSms = !sms;
         patient.UpdatedAtUtc = DateTime.UtcNow;
 
         await repository.UpdateAsync(patient, cancellationToken);
@@ -159,5 +163,7 @@ public sealed class PatientService(IRepository<Patient> repository) : IPatientSe
         p.ChronicConditions,
         p.Notes,
         p.CreatedAtUtc,
-        p.UpdatedAtUtc);
+        p.UpdatedAtUtc,
+        !p.NoEmails,
+        !p.NoSms);
 }

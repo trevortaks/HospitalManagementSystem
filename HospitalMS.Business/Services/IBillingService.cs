@@ -4,6 +4,7 @@ namespace HospitalMS.Business.Services;
 
 public interface IBillingService
 {
+    Task<PagedResult<ChargeItemResponse>> SearchChargeItemsAsync(ListQuery list, CancellationToken cancellationToken = default);
     // Charge items
     Task<IReadOnlyList<ChargeItemResponse>> GetAllChargeItemsAsync(bool? activeOnly = null, CancellationToken cancellationToken = default);
     Task<ChargeItemResponse?> GetChargeItemByIdAsync(Guid id, CancellationToken cancellationToken = default);

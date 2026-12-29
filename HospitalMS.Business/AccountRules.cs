@@ -22,9 +22,18 @@ public static class AccountRules
         if (username is null || username.Length is < MinUsernameLength or > MaxUsernameLength || username.Any(char.IsWhiteSpace))
             throw new ArgumentException($"The username must be {MinUsernameLength} to {MaxUsernameLength} characters long, without spaces.");
 
+        CheckEmail(email);
+        CheckPassword(username, password);
+    }
+
+    public static void CheckEmail(string? email)
+    {
         if (string.IsNullOrWhiteSpace(email) || email.Length > MaxEmailLength || !EmailFormat.IsValid(email))
             throw new ArgumentException("Enter a valid email address.");
+    }
 
+    public static void CheckPassword(string username, string? password)
+    {
         if (string.IsNullOrWhiteSpace(password) || password.Length < MinPasswordLength)
             throw new ArgumentException($"The password must be at least {MinPasswordLength} characters long.");
         if (Encoding.UTF8.GetByteCount(password) > MaxPasswordBytes)

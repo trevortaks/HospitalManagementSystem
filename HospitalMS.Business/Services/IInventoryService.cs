@@ -4,6 +4,9 @@ namespace HospitalMS.Business.Services;
 
 public interface IInventoryService
 {
+    Task<PagedResult<InventoryItemResponse>> SearchItemsAsync(ListQuery list, Guid? categoryId = null, bool lowStockOnly = false, CancellationToken cancellationToken = default);
+    /// <summary>What went in and out of an item, the latest first.</summary>
+    Task<PagedResult<StockTransactionResponse>> SearchTransactionsAsync(Guid itemId, ListQuery list, CancellationToken cancellationToken = default);
     // Categories
     Task<IReadOnlyList<InventoryCategoryResponse>> GetAllCategoriesAsync(bool? activeOnly = null, CancellationToken cancellationToken = default);
     Task<InventoryCategoryResponse?> GetCategoryByIdAsync(Guid id, CancellationToken cancellationToken = default);

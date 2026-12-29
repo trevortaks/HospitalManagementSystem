@@ -1,0 +1,40 @@
+@model ListPage<HospitalMS.Business.Models.RefundResponse>
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = "Refunds";
+    ViewData["ActivePage"] = "Refunds";
+}
+<div class="page-header">
+    <div>
+        <div class="section-label">Finance</div>
+        <h1 class="page-header-title">Refunds and reversals</h1>
+        <div class="page-header-subtitle">Asked for from the payment on its invoice, and approved by someone else</div>
+    </div>
+    <a asp-action="CreditNotes" class="pf-back-btn">Credit notes</a>
+</div>
+<partial name="_StatusFilter" model="(Model.Query.Status, RefundStatus.All)" />
+<div class="dash-card">
+    @if (Model.Result.Total == 0) { <div class="dash-card-note">There are none@(string.IsNullOrEmpty(Model.Query.Status) ? " yet" : " with this status").</div> }
+    else
+    {
+        <div class="table-responsive">
+            <table class="dash-table">
+                <thead><tr><th>Number</th><th>Patient</th><th>Invoice</th><th class="text-end">Amount</th><th>Status</th><th>Asked for</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Result.Items)
+                    {
+                        <tr>
+                            <td><a asp-action="Refund" asp-route-id="@r.Id">@r.Number</a><div class="patient-mrn">@r.Kind</div></td>
+                            <td><span class="patient-name">@r.PatientName</span><div class="patient-mrn">@r.PatientMrn</div></td>
+                            <td><a asp-controller="Billing" asp-action="InvoiceDetail" asp-route-id="@r.InvoiceId">@r.InvoiceNumber</a></td>
+                            <td class="text-end">@Hospital.Money(r.Amount)</td>
+                            <td><partial name="_Status" model="r.Status" />@if (r.CanDecide) { <div class="patient-mrn">Waits for your decision</div> } else if (r.CanClose) { <div class="patient-mrn">Money still to go back</div> }</td>
+                            <td>@Clock.ToLocal(r.RequestedAtUtc).ToString(Clock.DateTimeFormat)<div class="patient-mrn">@r.RequestedBy</div></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_Pager" model="@Model.Pager("refund", "refunds")" />
+    }
+</div>

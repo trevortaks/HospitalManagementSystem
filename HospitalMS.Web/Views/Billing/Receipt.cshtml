@@ -24,12 +24,16 @@
 
 <article class="dash-card receipt" aria-label="Payment receipt">
     <header class="print-brand">
-        <div><div class="print-brand-name">Hospital Management System</div><div class="patient-mrn">Payment receipt</div></div>
-        <div class="text-end"><strong>@Model.ReceiptNumber</strong><div class="patient-mrn">@Clock.ToLocal(Model.PaidAtUtc).ToString("d MMM yyyy, HH:mm")</div></div>
+        <partial name="_DocumentBrand" model="@(new DocumentBrand(Model.Issuer, "Payment receipt"))" />
+        <div class="text-end"><strong>@Model.ReceiptNumber</strong><div class="patient-mrn">@Clock.ToLocal(Model.PaidAtUtc).ToString(Clock.DateTimeFormat)</div></div>
     </header>
     @if (Model.InvoiceVoided)
     {
         <div class="alert alert-warning mt-3 mb-0">This invoice has been voided since.</div>
+    }
+    @if (Model.TakenBack > 0)
+    {
+        <div class="alert alert-warning mt-3 mb-0">@Model.Issuer.Money(Model.TakenBack) of this payment was refunded or reversed later.</div>
     }
     <dl class="receipt-lines">
         <dt>Received from</dt><dd>@Model.PatientName (@Model.PatientMrn)</dd>
@@ -38,9 +42,11 @@
         <dt>Received by</dt><dd>@Model.ReceivedByName</dd>
     </dl>
     <dl class="receipt-lines receipt-amounts">
-        <dt>Invoice total</dt><dd>@Model.InvoiceTotal.ToString("N2")</dd>
-        <dt>Paid before</dt><dd>@Model.PaidBefore.ToString("N2")</dd>
-        <dt class="receipt-total">This payment</dt><dd class="receipt-total">@Model.Amount.ToString("N2")</dd>
-        <dt>Still to be paid</dt><dd>@Model.BalanceAfter.ToString("N2")</dd>
+        <dt>Invoice total</dt><dd>@Model.Issuer.Money(Model.InvoiceTotal)</dd>
+        @if (Model.CreditedBefore > 0) { <dt>Credited before</dt><dd>@Model.Issuer.Money(Model.CreditedBefore)</dd> }
+        <dt>Paid before</dt><dd>@Model.Issuer.Money(Model.PaidBefore)</dd>
+        <dt class="receipt-total">This payment</dt><dd class="receipt-total">@Model.Issuer.Money(Model.Amount)</dd>
+        <dt>Still to be paid</dt><dd>@Model.Issuer.Money(Model.BalanceAfter)</dd>
     </dl>
+    <partial name="_DocumentFoot" model="Model.Issuer" />
 </article>

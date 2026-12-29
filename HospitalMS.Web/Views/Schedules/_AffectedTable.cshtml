@@ -6,7 +6,7 @@
             @foreach (var a in Model)
             {
                 <tr>
-                    <td class="fw-semibold text-nowrap"><a asp-controller="Appointments" asp-action="Details" asp-route-id="@a.Id">@Clock.ToLocal(a.ScheduledAtUtc).ToString("ddd d MMM yyyy, HH:mm")</a><div class="patient-mrn">@a.DurationMinutes min</div></td>
+                    <td class="fw-semibold text-nowrap"><a asp-controller="Appointments" asp-action="Details" asp-route-id="@a.Id">@Clock.ToLocal(a.ScheduledAtUtc).ToString($"ddd {Clock.DateTimeFormat}")</a><div class="patient-mrn">@a.DurationMinutes min</div></td>
                     <td><span class="patient-name">@a.PatientName</span><div class="patient-mrn">@a.PatientMrn@(a.PatientPhone is null ? "" : $" · {a.PatientPhone}")</div></td>
                     <td>@a.DoctorName</td>
                     <td>@a.Problem</td>

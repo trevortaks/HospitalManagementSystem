@@ -29,7 +29,7 @@
 <article class="dash-card receipt receipt--wide" aria-label="Visit Summary">
     <partial name="_DocumentHead" model="@(new DocumentHead("Visit Summary", Model.PatientName, Model.PatientMrn, Model.PatientDateOfBirth))" />
     <dl class="receipt-lines">
-        <dt>Date</dt><dd>@Clock.ToLocal(Model.StartedAtUtc).ToString("d MMMM yyyy")</dd>
+        <dt>Date</dt><dd>@Clock.ToLocal(Model.StartedAtUtc).ToString(Clock.LongDateFormat)</dd>
         <dt>Doctor</dt><dd>@Model.AttendingDoctorName</dd>
         @if (!Model.IsClosed) { <dt>Status</dt><dd>Not finished yet — this may still change</dd> }
     </dl>
@@ -38,4 +38,5 @@
         <section class="mt-4"><h2 class="h6 fw-bold">@p.Title</h2><div class="note-text">@p.Text</div></section>
     }
     @if (parts.All(p => string.IsNullOrWhiteSpace(p.Text))) { <p class="mt-4 mb-0">Nothing has been written down for this visit yet.</p> }
+    <partial name="_DocumentFoot" model="Hospital" />
 </article>

@@ -24,6 +24,11 @@ public sealed class Patient
     public string? Allergies { get; set; }
     public string? ChronicConditions { get; set; }
     public string? Notes { get; set; }
+
+    /// <summary>The patient does not want emails or text messages about appointments.</summary>
+    public bool NoEmails { get; set; }
+    public bool NoSms { get; set; }
+
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAtUtc { get; set; }
 }

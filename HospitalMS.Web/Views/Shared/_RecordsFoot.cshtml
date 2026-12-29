@@ -1,0 +1,6 @@
+@model (int Shown, int Total, string All)
+@* Under the latest few of a long list. *@
+<div class="patients-table-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span>@(Model.Shown < Model.Total ? $"The latest {Model.Shown} of {Model.Total}" : $"{Model.Total} in all")</span>
+    <a href="@Model.All" class="pf-back-btn">@(Model.Shown < Model.Total ? "See all" : "Open the list")</a>
+</div>

@@ -30,6 +30,13 @@ internal static class AdvisoryLocks
         }
     }
 
+    /// <summary>As <see cref="LockAsync"/>, but holders of this one only keep out who wants the lock alone.</summary>
+    public static async Task LockSharedAsync(this HospitalDbContext dbContext, string key, CancellationToken cancellationToken)
+    {
+        if (dbContext.Database.IsRelational())
+            await dbContext.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock_shared(hashtextextended({key}, 0))", cancellationToken);
+    }
+
     /// <summary>One more lock in the running transaction.</summary>
     public static async Task LockAsync(this HospitalDbContext dbContext, string key, CancellationToken cancellationToken)
     {

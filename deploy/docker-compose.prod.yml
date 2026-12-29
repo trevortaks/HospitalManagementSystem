@@ -47,8 +47,23 @@ services:
       # Needed to create the first Admin; empty (a start by hand) means that is refused.
       Setup__AdminToken: ${SETUP_TOKEN:-}
       FileStorage__BasePath: /data/files
+      Backup__StatusPath: /backup-status
+      # Accounts and email. All optional; see "Accounts and email" in DEPLOYMENT.md.
+      Accounts__SiteUrl: https://${SITE_ADDRESS:?}
+      Accounts__ResetMinutes: ${PASSWORD_RESET_MINUTES:-}
+      Accounts__EmailVerification: ${EMAIL_VERIFICATION:-}
+      Accounts__MfaKey: ${MFA_KEY:-}
+      Email__Provider: ${EMAIL_PROVIDER:-}
+      Email__From: ${EMAIL_FROM:-}
+      Email__Host: ${EMAIL_HOST:-}
+      Email__Port: ${EMAIL_PORT:-}
+      Email__Security: ${EMAIL_SECURITY:-}
+      Email__Username: ${EMAIL_USERNAME:-}
+      Email__Password: ${EMAIL_PASSWORD:-}
     volumes:
       - uploads:/data/files
+      # Times and sizes only, written by backup/backup.sh. The backups themselves and their keys are not here.
+      - ${BACKUP_STATUS_DIR:-/var/lib/hospitalms-backup/status}:/backup-status:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:5002/health"]
       interval: 5s
@@ -66,10 +81,15 @@ services:
       ForwardedHeaders__TrustedProxy: gateway
       ApiBaseUrl: http://api:5002
       FileStorage__BasePath: /data/files
+      # "Database" keeps people signed in when the web app restarts; see DEPLOYMENT.md.
+      Sessions__Store: ${SESSION_STORE:-}
+      Sessions__KeysPath: /data/keys
     ports:
       - "127.0.0.1:15001:5001"
     volumes:
       - uploads:/data/files
+      # Only this container gets the keys. They are not in the backups: without them, stored sessions cannot be read.
+      - web-keys:/data/keys
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:5001/health"]
       interval: 5s
@@ -79,3 +99,4 @@ services:
 volumes:
   postgres-data:
   uploads:
+  web-keys:

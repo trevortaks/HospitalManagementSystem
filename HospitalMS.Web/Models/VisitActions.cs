@@ -23,7 +23,7 @@ public static class VisitActions
             r.To == AppointmentStatus.Completed ? "Complete this visit? Its encounter will be closed too, which cannot be undone." : null))];
 
     /// <summary>The next step of a visit that goes as usual; null when there is none for this role.</summary>
-    public static VisitAction? Main(IReadOnlyList<VisitAction> actions) =>
+    public static VisitAction? NextStep(IReadOnlyList<VisitAction> actions) =>
         Steps.Select(step => actions.FirstOrDefault(a => a.Target == step && !a.NeedsReason)).FirstOrDefault(a => a is not null);
 
     private static string Label(string from, string to) => (from, to) switch

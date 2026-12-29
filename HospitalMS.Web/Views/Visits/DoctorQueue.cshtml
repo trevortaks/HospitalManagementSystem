@@ -18,7 +18,7 @@
     <div>
         <div class="section-label">Consultations</div>
         <h1 class="page-header-title">@(isDoctor ? "My Queue" : "Doctor Queue")</h1>
-        <div class="page-header-subtitle">@(isDoctor || Model.Doctor is null ? "" : $"{Model.Doctor.Name} · ")@board.Date.ToString("dddd d MMMM yyyy") · Times in @Clock.ZoneName</div>
+        <div class="page-header-subtitle">@(isDoctor || Model.Doctor is null ? "" : $"{Model.Doctor.Name} · ")@board.Date.ToString($"dddd {Clock.LongDateFormat}") · Times in @Clock.ZoneName</div>
     </div>
     <form method="get" class="d-flex flex-wrap gap-2 align-items-center">
         @if (!isDoctor)
@@ -77,7 +77,7 @@
                     @foreach (var a in Model.FollowUps)
                     {
                         <tr>
-                            <td class="fw-semibold text-nowrap"><a asp-controller="Appointments" asp-action="Details" asp-route-id="@a.Id">@Clock.ToLocal(a.ScheduledAtUtc).ToString("ddd d MMM, HH:mm")</a></td>
+                            <td class="fw-semibold text-nowrap"><a asp-controller="Appointments" asp-action="Details" asp-route-id="@a.Id">@Clock.ToLocal(a.ScheduledAtUtc).ToString($"ddd d MMM, {Clock.TimeFormat}")</a></td>
                             <td><span class="patient-name">@a.PatientName</span><div class="patient-mrn">@a.PatientMrn</div></td>
                             <td>@(a.Reason ?? "—")</td>
                             <td><partial name="_StatusBadge" model="a.Status" /></td>

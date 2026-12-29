@@ -4,8 +4,8 @@
     var o = Model.Overview;
     ViewData["Title"] = "Doctor Schedule";
     ViewData["ActivePage"] = "Schedules";
-    string Time(TimeOnly t, bool end = false) => end && t == TimeOnly.MinValue ? "24:00" : t.ToString("HH:mm");
-    string Dates(DateOnly a, DateOnly? b) => b is null ? $"From {a:d MMM yyyy}" : a == b ? $"{a:ddd d MMM yyyy}" : $"{a:d MMM yyyy} – {b:d MMM yyyy}";
+    string Time(TimeOnly t, bool end = false) => end && t == TimeOnly.MinValue ? "24:00" : t.ToString(Clock.TimeFormat);
+    string Dates(DateOnly a, DateOnly? b) => b is null ? $"From {a.ToString(Clock.DateFormat)}" : a == b ? a.ToString($"ddd {Clock.DateFormat}") : $"{a.ToString(Clock.DateFormat)} – {b.Value.ToString(Clock.DateFormat)}";
 }
 
 <div class="page-header">
@@ -38,7 +38,7 @@
 {
     <div class="dash-card mb-4">
         <div class="dash-card-header">
-            <h2 class="dash-card-title">Week of @Model.Monday.ToString("d MMMM yyyy")</h2>
+            <h2 class="dash-card-title">Week of @Model.Monday.ToString(Clock.LongDateFormat)</h2>
             <span class="d-flex gap-2">
                 <a asp-action="Doctor" asp-route-doctorId="@o.DoctorUserId" asp-route-week="@Model.Monday.AddDays(-7).ToString("yyyy-MM-dd")" class="pf-back-btn" aria-label="Week before">‹</a>
                 <a asp-action="Doctor" asp-route-doctorId="@o.DoctorUserId" class="pf-back-btn">This week</a>
@@ -60,7 +60,7 @@
                     }
                     else
                     {
-                        foreach (var work in day.Work) { <div class="week-work">@Clock.ToLocal(work.StartUtc).ToString("HH:mm")–@(Clock.LocalDate(work.EndUtc) > day.Date ? "24:00" : Clock.ToLocal(work.EndUtc).ToString("HH:mm"))</div> }
+                        foreach (var work in day.Work) { <div class="week-work">@Clock.ToLocal(work.StartUtc).ToString(Clock.TimeFormat)–@(Clock.LocalDate(work.EndUtc) > day.Date ? "24:00" : Clock.ToLocal(work.EndUtc).ToString(Clock.TimeFormat))</div> }
                     }
                 </div>
             }

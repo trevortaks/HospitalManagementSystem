@@ -32,7 +32,7 @@
                     {
                         <tr>
                             <td class="pt-fullname">@r.FirstName @r.LastName</td>
-                            <td>@r.DateOfBirth.ToString("MMM d, yyyy")</td>
+                            <td>@r.DateOfBirth.ToString(Clock.DateFormat)</td>
                             <td>@(r.MedicalRecordNumber ?? "—")</td>
                             <td>@r.Username</td>
                             <td><partial name="_LocalTime" model="r.RequestedAtUtc" /></td>

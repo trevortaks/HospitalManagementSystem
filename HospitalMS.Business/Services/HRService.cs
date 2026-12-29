@@ -1,4 +1,6 @@
+using System.Linq.Expressions;
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Constants;
 using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
@@ -33,14 +35,7 @@ public sealed class HRService(HospitalDbContext dbContext, HospitalClock clock) 
 
     public async Task<IReadOnlyList<DepartmentResponse>> GetDepartmentsAsync(CancellationToken ct = default)
     {
-        var depts = await dbContext.Departments
-            .Include(d => d.HeadUser)
-            .Include(d => d.Employees)
-            .AsNoTracking()
-            .OrderBy(d => d.Name)
-            .ToListAsync(ct);
-
-        return depts.Select(ToDeptResponse).ToArray();
+        return await dbContext.Departments.OrderBy(d => d.Name).Select(ToDeptResponse).ToArrayAsync(ct);
     }
 
     public async Task<DepartmentResponse> ToggleDepartmentActiveAsync(Guid id, CancellationToken ct = default)
@@ -102,6 +97,33 @@ public sealed class HRService(HospitalDbContext dbContext, HospitalClock clock) 
         var list = await query.OrderBy(e => e.EmployeeNumber).ToListAsync(ct);
         return list.Select(ToEmpResponse).ToArray();
     }
+
+    public async Task<PagedResult<EmployeeRecordResponse>> SearchEmployeesAsync(ListQuery list, Guid? departmentId = null, CancellationToken ct = default)
+    {
+        IQueryable<EmployeeRecord> query = dbContext.EmployeeRecords.AsNoTracking().Include(e => e.User).Include(e => e.Department);
+        if (list.Status == EmployeeFilter.Current) query = query.Where(x => x.Status != EmployeeStatus.Terminated);
+        else if (!string.IsNullOrEmpty(list.Status)) query = query.Where(x => x.Status == list.Status);
+        if (departmentId is { } department) query = query.Where(x => x.DepartmentId == department);
+        foreach (var word in Paging.Words(list.Text))
+            query = query.Where(x => x.EmployeeNumber.ToLower().Contains(word) || x.JobTitle.ToLower().Contains(word) || x.User.Username.ToLower().Contains(word)
+                || (x.User.FirstName != null && x.User.FirstName.ToLower().Contains(word)) || (x.User.LastName != null && x.User.LastName.ToLower().Contains(word)));
+
+        var sorted = list.Sort switch
+        {
+            "username" => query.By(x => x.User.Username, list.Desc),
+            "job" => query.By(x => x.JobTitle, list.Desc),
+            "department" => query.By(x => x.Department!.Name, list.Desc),
+            "status" => query.By(x => x.Status, list.Desc),
+            "hired" => query.By(x => x.HiredAtUtc, list.Desc),
+            _ => query.By(x => x.EmployeeNumber, list.Desc)
+        };
+        return await sorted.ToPageAsync(list.Page, list.PageSize, ToEmpResponse, ct);
+    }
+
+    public async Task<IReadOnlyList<StaffMember>> GetStaffWithoutRecordAsync(CancellationToken ct = default) =>
+        [.. (await dbContext.Users.AsNoTracking()
+                .Where(u => u.IsActive && u.Role != UserRoles.Patient && !dbContext.EmployeeRecords.Any(e => e.UserId == u.Id)).ToListAsync(ct))
+            .Select(u => new StaffMember(u.Id, PersonName.Of(u), u.Role)).OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)];
 
     public async Task<EmployeeRecordResponse> GetEmployeeByIdAsync(Guid id, CancellationToken ct = default)
     {
@@ -172,6 +194,29 @@ public sealed class HRService(HospitalDbContext dbContext, HospitalClock clock) 
         return list.Select(ToLeaveResponse).ToArray();
     }
 
+    public async Task<PagedResult<LeaveRequestResponse>> SearchLeaveRequestsAsync(ListQuery list, Guid? employeeRecordId = null, CancellationToken ct = default)
+    {
+        IQueryable<LeaveRequest> query = dbContext.LeaveRequests.AsNoTracking()
+            .Include(l => l.EmployeeRecord).ThenInclude(e => e.User).Include(l => l.ReviewedByUser);
+        if (!string.IsNullOrEmpty(list.Status)) query = query.Where(x => x.Status == list.Status);
+        if (employeeRecordId is { } employee) query = query.Where(x => x.EmployeeRecordId == employee);
+        foreach (var word in Paging.Words(list.Text))
+            query = query.Where(x => x.EmployeeRecord.EmployeeNumber.ToLower().Contains(word) || x.EmployeeRecord.User.Username.ToLower().Contains(word)
+                || (x.EmployeeRecord.User.FirstName != null && x.EmployeeRecord.User.FirstName.ToLower().Contains(word))
+                || (x.EmployeeRecord.User.LastName != null && x.EmployeeRecord.User.LastName.ToLower().Contains(word)));
+
+        var sorted = list.Sort switch
+        {
+            "employee" => query.By(x => x.EmployeeRecord.User.Username, list.Desc),
+            "type" => query.By(x => x.LeaveType, list.Desc),
+            "from" => query.By(x => x.StartDate, list.Desc),
+            "status" => query.By(x => x.Status, list.Desc),
+            "requested" => query.By(x => x.RequestedAtUtc, list.Desc),
+            _ => query.OrderByDescending(x => x.RequestedAtUtc)
+        };
+        return await sorted.ToPageAsync(list.Page, list.PageSize, ToLeaveResponse, ct);
+    }
+
     public async Task<LeaveRequestResponse> ReviewLeaveRequestAsync(
         Guid id, Guid reviewerUserId, ReviewLeaveRequestRequest request, CancellationToken ct = default)
     {
@@ -191,6 +236,9 @@ public sealed class HRService(HospitalDbContext dbContext, HospitalClock clock) 
             var emp = await dbContext.EmployeeRecords.FindAsync([leave.EmployeeRecordId], ct);
             if (emp is not null) emp.Status = EmployeeStatus.OnLeave;
         }
+        var employee = await dbContext.EmployeeRecords.Where(e => e.Id == leave.EmployeeRecordId).Select(e => e.UserId).ToListAsync(ct);
+        await dbContext.NotifyAsync(NotificationKind.LeaveDecided, $"{NotificationKind.LeaveDecided}:{leave.Id:N}", employee, reviewerUserId, DateTime.UtcNow, ct, leave.Id,
+            outcome: request.Approved ? NotificationOutcome.Approved : NotificationOutcome.Declined);
 
         await dbContext.SaveChangesAsync(ct);
         var response = await GetLeaveResponse(id, ct);
@@ -214,32 +262,20 @@ public sealed class HRService(HospitalDbContext dbContext, HospitalClock clock) 
 
     public async Task<HRSummary> GetSummaryAsync(CancellationToken ct = default)
     {
-        var employees = await dbContext.EmployeeRecords
-            .Include(e => e.Department)
-            .AsNoTracking()
+        var groups = await dbContext.EmployeeRecords
+            .GroupBy(e => new { Department = e.Department == null ? null : e.Department.Name, e.EmploymentType, e.Status })
+            .Select(g => new { g.Key.Department, g.Key.EmploymentType, g.Key.Status, Count = g.Count() })
             .ToListAsync(ct);
-
         var totalDepts    = await dbContext.Departments.CountAsync(d => d.IsActive, ct);
-        var pendingLeaves = await dbContext.LeaveRequests
-            .CountAsync(l => l.Status == LeaveRequestStatus.Pending, ct);
+        var pendingLeaves = await dbContext.LeaveRequests.CountAsync(l => l.Status == LeaveRequestStatus.Pending, ct);
 
-        var byDept = employees
-            .GroupBy(e => e.Department?.Name ?? "Unassigned")
-            .Select(g => new LabelCount(g.Key, g.Count()))
-            .OrderByDescending(x => x.Count)
-            .ToArray();
-
-        var byType = employees
-            .GroupBy(e => e.EmploymentType)
-            .Select(g => new LabelCount(g.Key, g.Count()))
-            .OrderByDescending(x => x.Count)
-            .ToArray();
-
+        LabelCount[] By(Func<(string? Department, string Type), string> label) =>
+            [.. groups.GroupBy(g => label((g.Department, g.EmploymentType))).Select(g => new LabelCount(g.Key, g.Sum(x => x.Count))).OrderByDescending(x => x.Count).ThenBy(x => x.Label)];
         return new HRSummary(
-            employees.Count,
-            employees.Count(e => e.Status == EmployeeStatus.Active),
-            employees.Count(e => e.Status == EmployeeStatus.OnLeave),
-            pendingLeaves, totalDepts, byDept, byType);
+            groups.Sum(g => g.Count),
+            groups.Where(g => g.Status == EmployeeStatus.Active).Sum(g => g.Count),
+            groups.Where(g => g.Status == EmployeeStatus.OnLeave).Sum(g => g.Count),
+            pendingLeaves, totalDepts, By(g => g.Department ?? "Unassigned"), By(g => g.Type));
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────
@@ -259,12 +295,7 @@ public sealed class HRService(HospitalDbContext dbContext, HospitalClock clock) 
 
     private async Task<DepartmentResponse> GetDeptResponse(Guid id, CancellationToken ct)
     {
-        var dept = await dbContext.Departments
-            .Include(d => d.HeadUser)
-            .Include(d => d.Employees)
-            .AsNoTracking()
-            .FirstAsync(d => d.Id == id, ct);
-        return ToDeptResponse(dept);
+        return await dbContext.Departments.Where(d => d.Id == id).Select(ToDeptResponse).FirstAsync(ct);
     }
 
     /// <summary>Upcoming appointments with this employee during the leave. They stay booked until someone reschedules them.</summary>
@@ -290,9 +321,10 @@ public sealed class HRService(HospitalDbContext dbContext, HospitalClock clock) 
         return ToLeaveResponse(leave);
     }
 
-    private static DepartmentResponse ToDeptResponse(Department d) => new(
+    // An expression, so that the database counts the employees.
+    private static readonly Expression<Func<Department, DepartmentResponse>> ToDeptResponse = d => new(
         d.Id, d.Name, d.Description,
-        d.HeadUserId, d.HeadUser?.Username,
+        d.HeadUserId, d.HeadUser == null ? null : d.HeadUser.Username,
         d.IsActive, d.Employees.Count, d.CreatedAtUtc);
 
     private static EmployeeRecordResponse ToEmpResponse(EmployeeRecord e) => new(

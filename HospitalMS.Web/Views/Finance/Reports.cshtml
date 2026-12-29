@@ -1,0 +1,154 @@
+@model FinanceReportPage
+@using HospitalMS.Business.Models
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = "Financial reports";
+    ViewData["ActivePage"] = "FinanceReports";
+    string Day(DateOnly d) => d.ToString(Clock.DateFormat);
+    string M(decimal amount) => Hospital.Money(amount);
+}
+<link rel="stylesheet" href="~/css/invoice-print.css" asp-append-version="true" />
+<div class="page-header">
+    <div>
+        <div class="section-label">Finance</div>
+        <h1 class="page-header-title">Financial reports</h1>
+    </div>
+    <button type="button" class="pf-back-btn" data-print>Print</button>
+</div>
+
+<form method="get" class="filter-bar no-print">
+    <div class="filter-field">
+        <label class="pf-label" for="name">Report</label>
+        <select id="name" name="name" class="pf-input">
+            @foreach (var r in FinanceReportPage.All) { <option value="@r.Name" selected="@(r.Name == Model.Name)">@r.Title</option> }
+        </select>
+    </div>
+    <div class="filter-field"><label class="pf-label" for="from">From</label><input id="from" name="from" type="date" class="pf-input" value="@Model.From.ToString("yyyy-MM-dd")" /></div>
+    <div class="filter-field"><label class="pf-label" for="to">To</label><input id="to" name="to" type="date" class="pf-input" value="@Model.To.ToString("yyyy-MM-dd")" /></div>
+    <div class="filter-actions"><button type="submit" class="btn-primary-dash">Show</button></div>
+</form>
+
+@if (Model.Error is not null) { <div class="alert alert-danger" role="alert">@Model.Error</div> }
+@if (Model.Differences.Count > 0)
+{
+    <div class="alert alert-warning" role="alert">
+        <strong>The totals of @Model.Differences.Count invoice@(Model.Differences.Count == 1 ? " does" : "s do") not agree with their records.</strong> Have this looked into before you rely on these reports.
+        <ul class="mb-0">
+            @foreach (var d in Model.Differences.Take(10))
+            {
+                <li><a asp-controller="Billing" asp-action="InvoiceDetail" asp-route-id="@d.InvoiceId">@d.InvoiceNumber</a>: paid @M(d.Paid), by its records @M(d.PaidByRecords); credited @M(d.Credited), by its records @M(d.CreditedByRecords)</li>
+            }
+        </ul>
+    </div>
+}
+
+@if (Model.Data is not null)
+{
+<article class="dash-card receipt finance-report" aria-label="@Model.Title">
+    <header class="print-brand mb-3">
+        <partial name="_DocumentBrand" model="@(new DocumentBrand(Hospital, Model.Title))" />
+        <div class="text-end"><strong>@(Model.Data is BalancesReport today ? Day(today.Day) : $"{Day(Model.From)} – {Day(Model.To)}")</strong></div>
+    </header>
+    @switch (Model.Data)
+    {
+        case CollectionsReport c:
+            <p class="pf-hint">Payments count on the day they were recorded; refunds and reversals on the day they were approved, under the method of the payment.</p>
+            <partial name="_MethodTable" model="c.Methods" />
+            <dl class="receipt-lines">
+                <dt>Refunds of these days that nobody has confirmed as given back yet</dt><dd>@M(c.WaitingToGoBack)</dd>
+                <dt>Cash received outside a cashier shift</dt><dd>@M(c.OutsideShifts)</dd>
+            </dl>
+            @foreach (var d in c.Days)
+            {
+                <h2 class="dash-card-title mt-4">@d.Day.ToString("ddd") @Day(d.Day)</h2>
+                <partial name="_MethodTable" model="d.Methods" />
+            }
+            break;
+        case RevenueBreakdown r:
+            <p class="pf-hint">
+                @r.Invoices issued invoice@(r.Invoices == 1 ? "" : "s") and @r.CreditNotes approved credit note@(r.CreditNotes == 1 ? "" : "s") of these days, paid or not. Drafts and voided invoices are left out.
+                The department is the one the attending doctor was in.
+            </p>
+            @foreach (var (title, rows) in new[] { ("Department", r.ByDepartment), ("Service", r.ByService) })
+            {
+                <h2 class="dash-card-title mt-4">By @title.ToLowerInvariant()</h2>
+                <div class="table-responsive">
+                    <table class="dash-table">
+                        <thead><tr><th>@title</th><th class="text-end">Invoiced</th><th class="text-end">Credited</th><th class="text-end">Revenue</th></tr></thead>
+                        <tbody>@foreach (var row in rows) { <tr><td>@row.Name</td><td class="text-end">@M(row.Invoiced)</td><td class="text-end">@M(row.Credited)</td><td class="text-end">@M(row.Net)</td></tr> }</tbody>
+                        <tfoot><tr><th>Total</th><th class="text-end">@M(rows.Sum(x => x.Invoiced))</th><th class="text-end">@M(rows.Sum(x => x.Credited))</th><th class="text-end">@M(rows.Sum(x => x.Net))</th></tr></tfoot>
+                    </table>
+                </div>
+            }
+            break;
+        case BalancesReport b:
+            var all = Context.Request.Query["all"] == "true";
+            <p class="pf-hint">What is owed today on issued invoices. Ages count from the @(b.FromDueDate ? "due date where an invoice has one, and otherwise from the day of issue" : "day of issue").</p>
+            <dl class="receipt-lines">
+                <dt class="receipt-total">Owed in total</dt><dd class="receipt-total">@M(b.Total)</dd>
+                <dt>By patients</dt><dd>@M(b.Patients.Sum(p => p.Patient))</dd>
+                <dt>Approved by insurers</dt><dd>@M(b.Patients.Sum(p => p.Insurer))</dd>
+                <dt>With insurers, not decided</dt><dd>@M(b.Patients.Sum(p => p.Undecided))</dd>
+                @if (b.CreditBalances > 0) { <dt>Paid too much, to be refunded (not taken off above)</dt><dd>@M(b.CreditBalances)</dd> }
+                @if (b.OnVoided > 0) { <dt>Paid on invoices that were voided later (not taken off above)</dt><dd>@M(b.OnVoided)</dd> }
+            </dl>
+            @if (b.Insurers.Count > 0)
+            {
+                <h2 class="dash-card-title mt-4">Insurers</h2>
+                <div class="table-responsive"><table class="dash-table">
+                    <thead><tr><th>Insurer</th><th class="text-end">Claims</th><th class="text-end">Approved</th><th class="text-end">Not decided</th></tr></thead>
+                    <tbody>@foreach (var i in b.Insurers) { <tr><td>@i.Insurer</td><td class="text-end">@i.Claims</td><td class="text-end">@M(i.Approved)</td><td class="text-end">@M(i.Undecided)</td></tr> }</tbody>
+                </table></div>
+            }
+            <h2 class="dash-card-title mt-4">Patients and age of the debt</h2>
+            @if (!all && b.Patients.Count > 100) { <p class="pf-hint">The 100 who owe the most, of @b.Patients.Count. The totals have everyone. <a href="@ViewHelpers.UrlWith(Context.Request, ("all", "true"))" class="no-print">Show everyone</a></p> }
+            <div class="table-responsive"><table class="dash-table">
+                <thead><tr><th>Patient</th>@foreach (var g in b.AgeGroups) { <th class="text-end">@g</th> }<th class="text-end">Owed</th><th class="text-end">Of it by insurers</th></tr></thead>
+                <tbody>
+                    @foreach (var p in all ? b.Patients : b.Patients.Take(100))
+                    {
+                        <tr><td><a href="/billing/invoices?patientId=@p.PatientId">@p.PatientName</a><div class="patient-mrn">@p.PatientMrn</div></td>@foreach (var a in p.Ages) { <td class="text-end">@M(a)</td> }<td class="text-end"><strong>@M(p.Balance)</strong></td><td class="text-end">@M(p.Insurer + p.Undecided)</td></tr>
+                    }
+                </tbody>
+                <tfoot><tr><th>Total</th>@for (var i = 0; i < b.AgeGroups.Count; i++) { var n = i; <th class="text-end">@M(b.Patients.Sum(p => p.Ages[n]))</th> }<th class="text-end">@M(b.Total)</th><th class="text-end">@M(b.Patients.Sum(p => p.Insurer + p.Undecided))</th></tr></tfoot>
+            </table></div>
+            break;
+        case CorrectionsReport k:
+            <p class="pf-hint">What was approved on these days.</p>
+            <h2 class="dash-card-title">Refunds and reversals</h2>
+            <div class="table-responsive"><table class="dash-table">
+                <thead><tr><th>Number</th><th>Approved</th><th>Invoice</th><th>Reason</th><th class="text-end">Amount</th></tr></thead>
+                <tbody>
+                    @foreach (var a in k.Adjustments)
+                    {
+                        <tr><td><a asp-action="Refund" asp-route-id="@a.RefundId">@a.Number</a><div class="patient-mrn">@ViewHelpers.Words(a.Kind) · @ViewHelpers.Method(a.Method)@(a.Kind == AdjustmentKind.Refund && a.Status == RefundStatus.Approved ? " · not given back yet" : "")</div></td>
+                            <td>@Clock.ToLocal(a.AtUtc).ToString(Clock.DateTimeFormat)<div class="patient-mrn">@a.ApprovedBy</div></td><td>@a.InvoiceNumber<div class="patient-mrn">@a.PatientName</div></td><td>@a.Reason</td><td class="text-end">@M(-a.Amount)</td></tr>
+                    }
+                </tbody>
+                <tfoot><tr><th colspan="4">Total</th><th class="text-end">@M(-k.Adjustments.Sum(a => a.Amount))</th></tr></tfoot>
+            </table></div>
+            <h2 class="dash-card-title mt-4">Credit notes</h2>
+            <div class="table-responsive"><table class="dash-table">
+                <thead><tr><th>Number</th><th>Approved</th><th>Invoice</th><th>Reason</th><th class="text-end">Amount</th></tr></thead>
+                <tbody>
+                    @foreach (var n in k.Credits)
+                    {
+                        <tr><td><a asp-action="CreditNote" asp-route-id="@n.CreditNoteId">@n.Number</a><div class="patient-mrn">@ViewHelpers.Words(n.Cause)</div></td>
+                            <td>@Clock.ToLocal(n.AtUtc).ToString(Clock.DateTimeFormat)<div class="patient-mrn">@n.ApprovedBy</div></td><td>@n.InvoiceNumber<div class="patient-mrn">@n.PatientName</div></td><td>@n.Reason</td><td class="text-end">@M(n.Amount)</td></tr>
+                    }
+                </tbody>
+                <tfoot><tr><th colspan="4">Total</th><th class="text-end">@M(k.Credits.Sum(n => n.Amount))</th></tr></tfoot>
+            </table></div>
+            break;
+        case ShiftsReport t:
+            <p class="pf-hint">Shifts that were opened on these days.</p>
+            <partial name="_ShiftTable" model="t.Shifts" />
+            <dl class="receipt-lines">
+                <dt>Missing in counted drawers</dt><dd>@M(-t.Shifts.Where(s => s.Variance < 0).Sum(s => s.Variance ?? 0))</dd>
+                <dt>Too much in counted drawers</dt><dd>@M(t.Shifts.Where(s => s.Variance > 0).Sum(s => s.Variance ?? 0))</dd>
+            </dl>
+            break;
+    }
+    <partial name="_DocumentFoot" model="Hospital" />
+</article>
+}

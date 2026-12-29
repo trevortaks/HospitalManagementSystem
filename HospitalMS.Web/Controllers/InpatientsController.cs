@@ -90,7 +90,7 @@ public sealed class InpatientsController(IHttpClientFactory f, HospitalClock clo
         if (row.AdmissionId is { } id) return RedirectToAction(nameof(Detail), new { id });
         return View("Admit", new AdmitPage(new PatientPicker(row.PatientId, $"{row.PatientName} ({row.PatientMrn})"), [],
             await GetStaffAsync(client, cancellationToken, UserRoles.Doctor), null, DefaultDoctor(doctorUserId), reason, error,
-            allocationId, $"{row.WardName}, bed {row.BedNumber}, since {clock.ToLocal(row.AdmittedAtUtc):d MMM yyyy, HH:mm}"));
+            allocationId, $"{row.WardName}, bed {row.BedNumber}, since {clock.ToLocal(row.AdmittedAtUtc).ToString(clock.DateTimeFormat)}"));
     }
 
     private sealed record NewStay(Guid Id);

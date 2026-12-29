@@ -13,6 +13,7 @@
         </div>
         <h1 class="page-header-title">My Profile</h1>
     </div>
+    <a asp-controller="Notifications" asp-action="Preferences" class="pf-back-btn ms-auto">Emails and notifications</a>
     <a asp-action="Index" class="pf-back-btn">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
@@ -53,7 +54,7 @@
                 </div>
                 <div class="pf-field mb-3">
                     <div class="pf-label">Date of Birth</div>
-                    <div class="pt-fullname">@Model.DateOfBirth.ToString("MMMM d, yyyy")</div>
+                    <div class="pt-fullname">@Model.DateOfBirth.ToString(Clock.LongDateFormat)</div>
                 </div>
                 <div class="pf-field">
                     <div class="pf-label">Email</div>

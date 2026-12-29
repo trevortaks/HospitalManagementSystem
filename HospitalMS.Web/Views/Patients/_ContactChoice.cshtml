@@ -1,0 +1,9 @@
+@model (bool Emails, bool Sms)
+@* Without a tick the hidden field is what the form sends. *@
+<fieldset class="mb-4">
+    <legend class="pf-label">Messages about appointments may go to the patient</legend>
+    <label class="form-check"><input type="checkbox" class="form-check-input" name="EmailsAllowed" value="true" checked="@Model.Emails" /> By email</label>
+    <input type="hidden" name="EmailsAllowed" value="false" />
+    <label class="form-check"><input type="checkbox" class="form-check-input" name="SmsAllowed" value="true" checked="@Model.Sms" /> By text message</label>
+    <input type="hidden" name="SmsAllowed" value="false" />
+</fieldset>

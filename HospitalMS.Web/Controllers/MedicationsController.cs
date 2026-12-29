@@ -12,13 +12,8 @@ public sealed class MedicationsController(IHttpClientFactory f) : AppController(
 {
 
     [HttpGet]
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
-    {
-        var client = Api();
-        var meds = await client.GetFromJsonAsync<IReadOnlyList<MedicationResponse>>(
-            "/api/medications", cancellationToken) ?? [];
-        return View(meds);
-    }
+    public async Task<IActionResult> Index([FromQuery] ListQuery query, CancellationToken cancellationToken) =>
+        View(await GetPageAsync<MedicationResponse>(Api(), "/api/medications/search", query, cancellationToken));
 
     [HttpGet("create")]
     [RequireSession(UserRoles.Admin, UserRoles.Doctor)]
@@ -80,9 +75,7 @@ public sealed class MedicationsController(IHttpClientFactory f) : AppController(
         var client = Api();
         using var response = await client.GetAsync($"/api/medications/{id}", cancellationToken);
         if (!response.IsSuccessStatusCode) return NotFound();
-        var medication = (await response.Content.ReadFromJsonAsync<MedicationResponse>(cancellationToken))!;
-        var items = await client.GetFromJsonAsync<IReadOnlyList<InventoryItemResponse>>("/api/inventory/items", cancellationToken) ?? [];
-        return View(new MedicationStockPage(medication, [.. items.Where(i => i.IsActive || i.Id == medication.InventoryItemId)]));
+        return View(await response.Content.ReadFromJsonAsync<MedicationResponse>(cancellationToken));
     }
 
     [HttpPost("{id:guid}/stock")]

@@ -16,7 +16,7 @@
             <span class="pf-breadcrumb-current">Details</span>
         </div>
         <h1 class="page-header-title">@a.PatientName</h1>
-        <div class="page-header-subtitle">@a.PatientMrn · @Clock.ToLocal(a.ScheduledAtUtc).ToString("dddd d MMMM yyyy, HH:mm")–@Clock.ToLocal(a.EndsAtUtc).ToString("HH:mm") (@Clock.ZoneName)</div>
+        <div class="page-header-subtitle">@a.PatientMrn · @Clock.ToLocal(a.ScheduledAtUtc).ToString($"dddd {Clock.LongDateFormat}, {Clock.TimeFormat}")–@Clock.ToLocal(a.EndsAtUtc).ToString(Clock.TimeFormat) (@Clock.ZoneName)</div>
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center">
         @if (a.Status is AppointmentStatus.Scheduled or AppointmentStatus.Confirmed)
@@ -35,7 +35,7 @@
                 <dt>Doctor</dt><dd>@a.DoctorName</dd>
                 <dt>Type</dt><dd>@AppointmentType.Label(a.Type)@(a.IsWalkIn ? " · Walk-in" : "")</dd>
                 <dt>Duration</dt><dd>@a.DurationMinutes minutes</dd>
-                @if (a.ArrivedAtUtc is { } arrived) { <dt>Arrived</dt><dd>@Clock.ToLocal(arrived).ToString("d MMM yyyy, HH:mm")@(a.QueueNumber is { } n ? $" · Queue number {n}" : "")</dd> }
+                @if (a.ArrivedAtUtc is { } arrived) { <dt>Arrived</dt><dd>@Clock.ToLocal(arrived).ToString(Clock.DateTimeFormat)@(a.QueueNumber is { } n ? $" · Queue number {n}" : "")</dd> }
                 <dt>Reason</dt><dd>@(string.IsNullOrWhiteSpace(a.Reason) ? "—" : a.Reason)</dd>
                 <dt>Notes</dt><dd>@(string.IsNullOrWhiteSpace(a.Notes) ? "—" : a.Notes)</dd>
                 @if (a.CancelledReason is not null) { <dt>Cancelled because</dt><dd>@a.CancelledReason</dd> }
@@ -74,7 +74,7 @@
                                     : h.FromStatus == h.ToStatus ? "Changed"
                                     : $"{AppointmentLifecycle.Label(h.FromStatus)} → {AppointmentLifecycle.Label(h.ToStatus)}")
                             </div>
-                            <div class="patient-mrn">@Clock.ToLocal(h.ChangedAtUtc).ToString("d MMM yyyy, HH:mm") · @h.ChangedByName</div>
+                            <div class="patient-mrn">@Clock.ToLocal(h.ChangedAtUtc).ToString(Clock.DateTimeFormat) · @h.ChangedByName</div>
                             @if (h.Reason is not null) { <div class="small">@h.Reason</div> }
                         </li>
                     }

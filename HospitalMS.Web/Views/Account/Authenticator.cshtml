@@ -1,0 +1,26 @@
+@model AuthenticatorPage
+@{
+    ViewData["Title"] = "Set up the authenticator app";
+    ViewData["ActivePage"] = "Account";
+}
+
+<div class="page-header"><h1 class="page-header-title">Set up the authenticator app</h1></div>
+
+<div class="dash-card">
+    <div class="pf-body">
+        @if (Model.Problem is not null) { <div class="alert alert-danger" role="alert">@Model.Problem</div> }
+        <p>1. Scan this with the app on your phone.</p>
+        <div class="qr-code mb-3" role="img" aria-label="QR code for the authenticator app">@Html.Raw(Model.QrCode)</div>
+        <p>Cannot scan it? Type this key into the app: <span class="secret-text">@Model.Secret</span></p>
+        <form asp-action="Confirm" method="post">
+            <input type="hidden" name="secret" value="@Model.Secret" />
+            <input type="hidden" name="uri" value="@ViewData["Uri"]" />
+            <div class="pf-field mb-3">
+                <label for="code" class="pf-label">2. Enter the code the app shows</label>
+                <input id="code" name="code" class="pf-input" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required />
+            </div>
+            <a asp-action="Index" class="pf-btn-cancel">Cancel</a>
+            <button type="submit" class="btn-primary-dash">Switch on</button>
+        </form>
+    </div>
+</div>

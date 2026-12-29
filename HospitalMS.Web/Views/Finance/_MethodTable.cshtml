@@ -1,0 +1,19 @@
+@model IReadOnlyList<HospitalMS.Business.Models.MethodTotals>
+@if (Model.Count == 0) { <p>Nothing was recorded.</p> }
+else
+{
+    <div class="table-responsive">
+        <table class="dash-table">
+            <thead><tr><th>Method</th><th class="text-end">Received</th><th class="text-end">Refunded</th><th class="text-end">Reversed</th><th class="text-end">Net</th></tr></thead>
+            <tbody>
+                @foreach (var m in Model)
+                {
+                    <tr><td>@ViewHelpers.Method(m.Method)</td><td class="text-end">@Hospital.Money(m.Received)</td><td class="text-end">@Hospital.Money(m.Refunded)</td><td class="text-end">@Hospital.Money(m.Reversed)</td><td class="text-end"><strong>@Hospital.Money(m.Net)</strong></td></tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr><th>Total</th><th class="text-end">@Hospital.Money(Model.Sum(m => m.Received))</th><th class="text-end">@Hospital.Money(Model.Sum(m => m.Refunded))</th><th class="text-end">@Hospital.Money(Model.Sum(m => m.Reversed))</th><th class="text-end">@Hospital.Money(Model.Sum(m => m.Net))</th></tr>
+            </tfoot>
+        </table>
+    </div>
+}

@@ -21,4 +21,22 @@ public sealed class SettingsController(IHospitalSettingsService settings) : Cont
     [HttpPut("time-zone")]
     public async Task<IActionResult> SetTimeZone([FromBody] UpdateTimeZoneRequest request, CancellationToken cancellationToken) =>
         Ok(await settings.SetTimeZoneAsync(request, cancellationToken));
+
+    [HttpGet("profile")]
+    public async Task<IActionResult> GetProfile(CancellationToken cancellationToken) =>
+        Ok(await settings.GetProfileAsync(cancellationToken));
+
+    /// <summary>The logo travels inside the request, so that the details and the logo are saved together or not at all.</summary>
+    [HttpPut("profile")]
+    [RequestSizeLimit(2 * 1024 * 1024)]
+    public async Task<IActionResult> SetProfile([FromBody] UpdateHospitalProfileRequest request, CancellationToken cancellationToken) =>
+        Ok(await settings.SetProfileAsync(request, cancellationToken));
+
+    [HttpGet("appointments")]
+    public async Task<IActionResult> GetAppointmentPolicy(CancellationToken cancellationToken) =>
+        Ok(await settings.GetAppointmentPolicyAsync(cancellationToken));
+
+    [HttpPut("appointments")]
+    public async Task<IActionResult> SetAppointmentPolicy([FromBody] UpdateAppointmentPolicyRequest request, CancellationToken cancellationToken) =>
+        Ok(await settings.SetAppointmentPolicyAsync(request, cancellationToken));
 }

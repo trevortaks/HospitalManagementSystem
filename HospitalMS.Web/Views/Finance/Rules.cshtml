@@ -1,0 +1,53 @@
+@model FinanceRulesPage
+@{
+    ViewData["Title"] = "Rules for money";
+    ViewData["ActivePage"] = "Settings";
+    var f = Model.Form;
+}
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb"><a asp-controller="Settings" asp-action="Index" class="pf-breadcrumb-link">Settings</a></div>
+        <h1 class="page-header-title">Rules for money</h1>
+        <div class="page-header-subtitle">Decisions of the hospital about refunds, credit notes and cash</div>
+    </div>
+</div>
+<div class="row"><div class="col-lg-8">
+    <form method="post" asp-action="Rules" class="dash-card">
+        <div class="pf-body">
+            @if (Model.Error is not null) { <div class="alert alert-danger" role="alert">@Model.Error</div> }
+            <input type="hidden" name="previous" value="@Model.Previous" />
+            <div class="pf-field">
+                <label class="pf-label" for="limit">Accounts managers approve refunds and credit notes up to</label>
+                <input id="limit" name="ManagerApprovalLimit" type="number" step="0.01" min="0.01" class="pf-input amount-input" value="@(f.ManagerApprovalLimit?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))" aria-describedby="limitHint" />
+                <div class="pf-hint" id="limitHint">Empty: only administrators approve. Administrators have no limit.</div>
+            </div>
+            <div class="form-check mt-3">
+                <input class="form-check-input" type="checkbox" id="own" name="AllowOwnApproval" value="true" checked="@f.AllowOwnApproval" />
+                <label class="form-check-label" for="own">People may approve what they asked for, and review their own shift</label>
+            </div>
+            <div class="form-check mt-2">
+                <input class="form-check-input" type="checkbox" id="ownCash" name="RefundOwnCash" value="true" checked="@f.RefundOwnCash" />
+                <label class="form-check-label" for="ownCash">People may give back cash that they took themselves, once the refund is approved</label>
+            </div>
+            <div class="form-check mt-2">
+                <input class="form-check-input" type="checkbox" id="needsShift" name="CashNeedsShift" value="true" checked="@f.CashNeedsShift" />
+                <label class="form-check-label" for="needsShift">Cash is only taken and given back in an open cashier shift</label>
+            </div>
+            <div class="pf-field mt-4">
+                <label class="pf-label" for="debtDays">Age groups of debts, in days</label>
+                <input id="debtDays" name="DebtDays" class="pf-input" value="@f.DebtDays" required aria-describedby="debtHint" />
+                <div class="pf-hint" id="debtHint">With 30, 60, 90 the report shows 0–30, 31–60, 61–90 and over 90 days.</div>
+            </div>
+            <div class="form-check mt-2">
+                <input class="form-check-input" type="checkbox" id="due" name="DebtFromDueDate" value="true" checked="@f.DebtFromDueDate" />
+                <label class="form-check-label" for="due">Count from the due date of an invoice where it has one, instead of the day it was issued</label>
+            </div>
+            <div class="pf-field mt-4">
+                <label class="pf-label" for="methods">Payment methods, one on each line</label>
+                <textarea id="methods" name="PaymentMethods" class="pf-input" rows="7" required aria-describedby="methodsHint">@f.PaymentMethods</textarea>
+                <div class="pf-hint" id="methodsHint">Only "Cash" counts for the cash drawer. Earlier payments keep their method when you remove it here.</div>
+            </div>
+        </div>
+        <div class="pf-footer"><button type="submit" class="btn-primary-dash">Save rules</button></div>
+    </form>
+</div></div>

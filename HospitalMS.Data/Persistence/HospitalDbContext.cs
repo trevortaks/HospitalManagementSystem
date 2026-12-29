@@ -31,6 +31,9 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
 
     public DbSet<Patient> Patients => Set<Patient>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<AccountToken> AccountTokens => Set<AccountToken>();
+    public DbSet<UserAuthenticator> UserAuthenticators => Set<UserAuthenticator>();
+    public DbSet<WebSession> WebSessions => Set<WebSession>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<AppointmentVitals> AppointmentVitals => Set<AppointmentVitals>();
     public DbSet<ClinicalEncounter> ClinicalEncounters => Set<ClinicalEncounter>();
@@ -53,6 +56,11 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
     public DbSet<AutomaticPrice> AutomaticPrices => Set<AutomaticPrice>();
     public DbSet<VisitCharge> VisitCharges => Set<VisitCharge>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Refund> Refunds => Set<Refund>();
+    public DbSet<PaymentAdjustment> PaymentAdjustments => Set<PaymentAdjustment>();
+    public DbSet<CreditNote> CreditNotes => Set<CreditNote>();
+    public DbSet<CreditNoteLine> CreditNoteLines => Set<CreditNoteLine>();
+    public DbSet<CashierShift> CashierShifts => Set<CashierShift>();
     public DbSet<InsuranceClaim> InsuranceClaims => Set<InsuranceClaim>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
@@ -84,6 +92,12 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
     public DbSet<DoctorSchedule> DoctorSchedules => Set<DoctorSchedule>();
     public DbSet<DoctorDateChange> DoctorDateChanges => Set<DoctorDateChange>();
     public DbSet<HospitalSetting> HospitalSettings => Set<HospitalSetting>();
+    public DbSet<HospitalProfile> HospitalProfiles => Set<HospitalProfile>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<NotificationMute> NotificationMutes => Set<NotificationMute>();
+    public DbSet<AppointmentReminder> AppointmentReminders => Set<AppointmentReminder>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<MessageTemplate> MessageTemplates => Set<MessageTemplate>();
 
     /// <summary>
     /// Called by <see cref="AuditInterceptor"/> while a save is starting: adds one AuditEntries row per
@@ -169,6 +183,31 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.HasIndex(u => u.LinkedPatientId, "IX_Users_LinkedPatientId").HasFilter("\"LinkedPatientId\" IS NOT NULL");
         });
 
+        modelBuilder.Entity<AccountToken>(entity =>
+        {
+            entity.HasKey(t => t.Id);
+            entity.Property(t => t.Purpose).HasMaxLength(30).IsRequired();
+            entity.Property(t => t.TokenHash).HasMaxLength(64).IsRequired();
+            entity.Property(t => t.Email).HasMaxLength(256);
+            entity.HasIndex(t => t.TokenHash).IsUnique();
+            entity.HasIndex(t => new { t.UserId, t.Purpose, t.CreatedAtUtc });
+            entity.HasOne(t => t.User).WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserAuthenticator>(entity =>
+        {
+            entity.HasKey(a => a.UserId);
+            entity.Property(a => a.Secret).HasMaxLength(200).IsRequired();
+            entity.HasOne(a => a.User).WithOne().HasForeignKey<UserAuthenticator>(a => a.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<WebSession>(entity =>
+        {
+            entity.HasKey(s => s.Id);
+            entity.Property(s => s.Id).HasMaxLength(64);
+            entity.HasIndex(s => s.ExpiresAtUtc);
+        });
+
         modelBuilder.Entity<Appointment>(entity =>
         {
             entity.HasKey(a => a.Id);
@@ -250,6 +289,57 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.HasIndex(c => new { c.DoctorUserId, c.StartDate });
         });
 
+        modelBuilder.Entity<Notification>(entity =>
+        {
+            entity.HasKey(n => n.Id);
+            entity.Property(n => n.Kind).HasMaxLength(40).IsRequired();
+            entity.Property(n => n.Outcome).HasMaxLength(20);
+            entity.Property(n => n.EventKey).HasMaxLength(100).IsRequired();
+            entity.HasOne(n => n.User).WithMany().HasForeignKey(n => n.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(n => new { n.UserId, n.EventKey }, "UX_Notifications_Event").IsUnique();
+            entity.HasIndex(n => new { n.UserId, n.CreatedAtUtc });
+            entity.HasIndex(n => n.UserId, "IX_Notifications_Unread").HasFilter("\"ReadAtUtc\" IS NULL");
+        });
+
+        modelBuilder.Entity<NotificationMute>(entity =>
+        {
+            entity.HasKey(m => new { m.UserId, m.Kind });
+            entity.Property(m => m.Kind).HasMaxLength(40);
+            entity.HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AppointmentReminder>(entity =>
+        {
+            entity.HasKey(r => new { r.AppointmentId, r.StartsAtUtc });
+            entity.HasOne(r => r.Appointment).WithMany().HasForeignKey(r => r.AppointmentId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OutboxMessage>(entity =>
+        {
+            entity.HasKey(m => m.Id);
+            entity.Property(m => m.Version).IsRowVersion();
+            entity.Property(m => m.Channel).HasMaxLength(10).IsRequired();
+            entity.Property(m => m.Kind).HasMaxLength(40).IsRequired();
+            entity.Property(m => m.EventKey).HasMaxLength(100).IsRequired();
+            entity.Property(m => m.Status).HasMaxLength(20).IsRequired();
+            entity.Property(m => m.Problem).HasMaxLength(200);
+            entity.HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(m => m.Patient).WithMany().HasForeignKey(m => m.PatientId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(m => new { m.EventKey, m.Channel }, "UX_OutboxMessages_Event").IsUnique();
+            entity.HasIndex(m => m.NextAttemptAtUtc, "IX_OutboxMessages_Waiting").HasFilter("\"Status\" = 'Waiting'");
+            entity.HasIndex(m => m.CreatedAtUtc);
+        });
+
+        modelBuilder.Entity<MessageTemplate>(entity =>
+        {
+            entity.HasKey(t => new { t.Kind, t.Channel });
+            entity.Property(t => t.Kind).HasMaxLength(40);
+            entity.Property(t => t.Channel).HasMaxLength(10);
+            entity.Property(t => t.Subject).HasMaxLength(150);
+            entity.Property(t => t.Text).HasMaxLength(2000).IsRequired();
+            entity.HasOne(t => t.UpdatedByUser).WithMany().HasForeignKey(t => t.UpdatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<HospitalSetting>(entity =>
         {
             entity.HasKey(s => s.Key);
@@ -257,6 +347,29 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.Property(s => s.Value).HasMaxLength(200);
             entity.HasOne(s => s.UpdatedByUser).WithMany().HasForeignKey(s => s.UpdatedByUserId).OnDelete(DeleteBehavior.Restrict);
         });
+
+        modelBuilder.Entity<HospitalProfile>(entity =>
+        {
+            entity.HasKey(p => p.Id);
+            entity.Property(p => p.Name).HasMaxLength(150);
+            entity.Property(p => p.TradingName).HasMaxLength(150);
+            entity.Property(p => p.PhysicalAddress).HasMaxLength(300);
+            entity.Property(p => p.PostalAddress).HasMaxLength(300);
+            entity.Property(p => p.Phone).HasMaxLength(50);
+            entity.Property(p => p.Email).HasMaxLength(200);
+            entity.Property(p => p.Website).HasMaxLength(200);
+            entity.Property(p => p.RegistrationNumber).HasMaxLength(50);
+            entity.Property(p => p.TaxNumber).HasMaxLength(50);
+            entity.Property(p => p.DocumentFooter).HasMaxLength(500);
+            entity.Property(p => p.Currency).HasMaxLength(3);
+            entity.Property(p => p.DateFormat).HasMaxLength(20);
+            entity.Property(p => p.TimeFormat).HasMaxLength(20);
+            entity.Property(p => p.LogoFile).HasMaxLength(100);
+            entity.Property(p => p.LogoContentType).HasMaxLength(50);
+            entity.HasOne(p => p.CreatedByUser).WithMany().HasForeignKey(p => p.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<Invoice>().HasOne(i => i.Profile).WithMany().HasForeignKey(i => i.ProfileId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<Payment>().HasOne(p => p.Profile).WithMany().HasForeignKey(p => p.ProfileId).OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<AppointmentVitals>(entity =>
         {
@@ -306,6 +419,8 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .HasForeignKey(e => e.AttendingDoctorId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            // The lists open with the newest first: without these they sort the whole table for one page.
+            entity.HasIndex(e => e.StartedAtUtc);
             entity.HasIndex(e => e.PatientId);
             entity.HasIndex(e => e.AppointmentId, "IX_ClinicalEncounters_AppointmentId");
             entity.HasIndex(e => e.AppointmentId, "UX_ClinicalEncounters_OpenAppointment").IsUnique()
@@ -396,6 +511,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .HasForeignKey(p => p.DispensedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            entity.HasIndex(p => p.PrescribedAtUtc);
             entity.HasIndex(p => p.PatientId);
             entity.HasIndex(p => p.EncounterId);
             entity.HasIndex(p => p.Status);
@@ -494,6 +610,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .HasForeignKey(o => o.PanelId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            entity.HasIndex(o => o.OrderedAtUtc);
             entity.HasIndex(o => o.PatientId);
             entity.HasIndex(o => o.EncounterId);
             entity.HasIndex(o => o.Status);
@@ -550,6 +667,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .HasForeignKey(r => r.ReviewedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            entity.HasIndex(r => r.RequestedAtUtc);
             entity.HasIndex(r => r.PatientId);
             entity.HasIndex(r => r.EncounterId);
             entity.HasIndex(r => r.Status);
@@ -623,6 +741,8 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.Property(i => i.TaxAmount).HasPrecision(18, 2);
             entity.Property(i => i.TotalAmount).HasPrecision(18, 2);
             entity.Property(i => i.PaidAmount).HasPrecision(18, 2);
+            entity.Property(i => i.CreditedAmount).HasPrecision(18, 2).HasDefaultValue(0m); // an earlier release does not know it
+            entity.HasOne(i => i.Department).WithMany().HasForeignKey(i => i.DepartmentId).OnDelete(DeleteBehavior.Restrict);
             entity.Property(i => i.Notes).HasMaxLength(1000);
             entity.HasIndex(i => i.InvoiceNumber).IsUnique();
 
@@ -641,6 +761,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .HasForeignKey(i => i.CreatedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            entity.HasIndex(i => i.CreatedAtUtc);
             entity.HasIndex(i => i.PatientId);
             entity.HasIndex(i => i.Status);
         });
@@ -711,7 +832,98 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
                 .HasForeignKey(p => p.RecordedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            entity.HasOne(p => p.Shift).WithMany().HasForeignKey(p => p.ShiftId).OnDelete(DeleteBehavior.Restrict);
+
             entity.HasIndex(p => p.InvoiceId);
+            entity.HasIndex(p => p.PaidAtUtc);
+        });
+
+        modelBuilder.Entity<Refund>(entity =>
+        {
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Id).ValueGeneratedNever();
+            entity.Property(r => r.Version).IsRowVersion();
+            entity.Property(r => r.Number).HasMaxLength(30);
+            entity.Property(r => r.Kind).HasMaxLength(20);
+            entity.Property(r => r.Status).HasMaxLength(20);
+            entity.Property(r => r.Amount).HasPrecision(18, 2);
+            entity.Property(r => r.Reason).HasMaxLength(500);
+            entity.Property(r => r.DecisionNote).HasMaxLength(500);
+            entity.Property(r => r.ReturnMethod).HasMaxLength(30);
+            entity.Property(r => r.ReturnReference).HasMaxLength(100);
+            entity.Property(r => r.CloseNote).HasMaxLength(500);
+            entity.HasOne(r => r.Invoice).WithMany(i => i.Refunds).HasForeignKey(r => r.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(r => r.Payment).WithMany().HasForeignKey(r => r.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(r => r.RequestedByUser).WithMany().HasForeignKey(r => r.RequestedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(r => r.DecidedByUser).WithMany().HasForeignKey(r => r.DecidedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(r => r.ClosedByUser).WithMany().HasForeignKey(r => r.ClosedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(r => r.Shift).WithMany().HasForeignKey(r => r.ShiftId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(r => r.Profile).WithMany().HasForeignKey(r => r.ProfileId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(r => r.Number).IsUnique();
+            entity.HasIndex(r => new { r.Status, r.RequestedAtUtc });
+            entity.ToTable(t => t.HasCheckConstraint("CK_Refunds_Amount", "\"Amount\" > 0"));
+        });
+
+        modelBuilder.Entity<PaymentAdjustment>(entity =>
+        {
+            entity.HasKey(a => a.Id);
+            entity.Property(a => a.Kind).HasMaxLength(20);
+            entity.Property(a => a.Amount).HasPrecision(18, 2);
+            entity.HasOne(a => a.Payment).WithMany(p => p.Adjustments).HasForeignKey(a => a.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(a => a.Invoice).WithMany(i => i.Adjustments).HasForeignKey(a => a.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(a => a.Refund).WithMany().HasForeignKey(a => a.RefundId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(a => a.Shift).WithMany().HasForeignKey(a => a.ShiftId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(a => a.CreatedByUser).WithMany().HasForeignKey(a => a.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(a => new { a.RefundId, a.Kind }).IsUnique(); // a refund can never count twice
+            entity.HasIndex(a => a.CreatedAtUtc);
+        });
+
+        modelBuilder.Entity<CreditNote>(entity =>
+        {
+            entity.HasKey(n => n.Id);
+            entity.Property(n => n.Id).ValueGeneratedNever();
+            entity.Property(n => n.Version).IsRowVersion();
+            entity.Property(n => n.Number).HasMaxLength(30);
+            entity.Property(n => n.Cause).HasMaxLength(30);
+            entity.Property(n => n.Reason).HasMaxLength(500);
+            entity.Property(n => n.Status).HasMaxLength(20);
+            entity.Property(n => n.DecisionNote).HasMaxLength(500);
+            entity.Property(n => n.Amount).HasPrecision(18, 2);
+            entity.HasOne(n => n.Invoice).WithMany(i => i.CreditNotes).HasForeignKey(n => n.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(n => n.RequestedByUser).WithMany().HasForeignKey(n => n.RequestedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(n => n.DecidedByUser).WithMany().HasForeignKey(n => n.DecidedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(n => n.Profile).WithMany().HasForeignKey(n => n.ProfileId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(n => n.Number).IsUnique();
+            entity.HasIndex(n => new { n.Status, n.RequestedAtUtc });
+            entity.ToTable(t => t.HasCheckConstraint("CK_CreditNotes_Amount", "\"Amount\" > 0"));
+        });
+
+        modelBuilder.Entity<CreditNoteLine>(entity =>
+        {
+            entity.HasKey(l => l.Id);
+            entity.Property(l => l.Id).ValueGeneratedNever();
+            entity.Property(l => l.Amount).HasPrecision(18, 2);
+            entity.HasOne(l => l.CreditNote).WithMany(n => n.Lines).HasForeignKey(l => l.CreditNoteId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(l => l.InvoiceLineItem).WithMany().HasForeignKey(l => l.InvoiceLineItemId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(l => new { l.CreditNoteId, l.InvoiceLineItemId }).IsUnique();
+            entity.ToTable(t => t.HasCheckConstraint("CK_CreditNoteLines_Amount", "\"Amount\" > 0"));
+        });
+
+        modelBuilder.Entity<CashierShift>(entity =>
+        {
+            entity.HasKey(s => s.Id);
+            entity.Property(s => s.Id).ValueGeneratedNever();
+            entity.Property(s => s.Version).IsRowVersion();
+            entity.Property(s => s.Status).HasMaxLength(20);
+            entity.Property(s => s.OpeningCash).HasPrecision(18, 2);
+            entity.Property(s => s.ExpectedCash).HasPrecision(18, 2);
+            entity.Property(s => s.CountedCash).HasPrecision(18, 2);
+            entity.Property(s => s.VarianceExplanation).HasMaxLength(500);
+            entity.Property(s => s.ReviewNote).HasMaxLength(500);
+            entity.HasOne(s => s.User).WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(s => s.ReviewedByUser).WithMany().HasForeignKey(s => s.ReviewedByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(s => s.UserId, "UX_CashierShifts_OneOpen").IsUnique().HasFilter("\"Status\" = 'Open'");
+            entity.HasIndex(s => s.OpenedAtUtc);
         });
 
         modelBuilder.Entity<InsuranceClaim>(entity =>

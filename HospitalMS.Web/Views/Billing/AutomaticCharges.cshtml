@@ -60,7 +60,7 @@
             <input type="hidden" name="text" value="@Model.Text" />
             <input type="hidden" name="page" value="@list.Page" />
             <datalist id="chargeItems">
-                @foreach (var c in Model.ChargeItems) { <option value="@c.Code">@c.Description · @c.UnitPrice.ToString("N2")</option> }
+                @foreach (var c in Model.ChargeItems) { <option value="@c.Code">@c.Description · @Hospital.Money(c.UnitPrice)</option> }
             </datalist>
             <div class="table-responsive">
                 <table class="dash-table">
@@ -82,7 +82,7 @@
                                 <td>
                                     @if (r.UnitPrice is { } price)
                                     {
-                                        <strong>@price.ToString("N2")</strong> <span class="patient-mrn">@r.ChargeItemDescription</span>
+                                        <strong>@Hospital.Money(price)</strong> <span class="patient-mrn">@r.ChargeItemDescription</span>
                                         if (!r.ChargeItemActive) { <div class="text-danger small">This charge item is inactive, so nothing is charged.</div> }
                                     }
                                     else { <text>—</text> }

@@ -34,7 +34,7 @@
                     {
                         <tr>
                             <td><a asp-action="Detail" asp-route-id="@p.AdmissionId" class="patient-name">@p.PatientName</a><div class="patient-mrn">@p.PatientMrn</div></td>
-                            <td>@Clock.ToLocal(p.AdmittedAtUtc).ToString("d MMM yyyy")</td>
+                            <td>@Clock.ToLocal(p.AdmittedAtUtc).ToString(Clock.DateFormat)</td>
                             <td class="text-break" style="min-width:9rem">@p.Reason<div class="patient-mrn">@p.DoctorName</div></td>
                             <td>@p.WardName, @p.BedNumber</td>
                             <td>@p.Status</td>

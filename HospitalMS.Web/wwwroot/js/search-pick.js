@@ -3,8 +3,9 @@
 const SEARCH_DELAY_MS = 300;
 
 // <div data-search-pick="/url" data-min-length="2"> — searches once typing pauses, and
-// puts the id of the chosen result in the hidden input that the form submits.
-document.querySelectorAll('[data-search-pick]').forEach(pick => {
+// puts the id of the chosen result in the hidden input that the form submits. What else the page needs to
+// know about the choice (`data` in the result) is in that input's data-choice when it changes.
+function startSearchPick(pick) {
     const input  = pick.querySelector('[role="combobox"]');
     const idInput = pick.querySelector('input[type="hidden"]');
     const list   = pick.querySelector('[role="listbox"]');
@@ -13,7 +14,8 @@ document.querySelectorAll('[data-search-pick]').forEach(pick => {
     let timer, request, active = -1;
 
     // Lists that depend on the choice listen for this.
-    const setId = id => {
+    const setId = (id, data) => {
+        idInput.dataset.choice = data ?? '{}';
         if (idInput.value === id) return;
         idInput.value = id;
         idInput.dispatchEvent(new Event('change', { bubbles: true }));
@@ -44,7 +46,7 @@ document.querySelectorAll('[data-search-pick]').forEach(pick => {
 
     const choose = option => {
         input.value = option.dataset.label;
-        setId(option.dataset.id);
+        setId(option.dataset.id, option.dataset.choice);
         pick.parentElement.querySelector('.pf-error').textContent = '';
         close();
     };
@@ -62,6 +64,7 @@ document.querySelectorAll('[data-search-pick]').forEach(pick => {
             option.setAttribute('aria-selected', 'false');
             option.dataset.id = r.id;
             option.dataset.label = option.textContent = r.label;
+            option.dataset.choice = JSON.stringify(r.data ?? {});
             if (r.detail) {
                 const detail = document.createElement('small');
                 detail.textContent = r.detail;
@@ -116,7 +119,8 @@ document.querySelectorAll('[data-search-pick]').forEach(pick => {
         const option = e.target.closest('[role="option"]');
         if (option) choose(option);
     });
-});
+}
+document.querySelectorAll('[data-search-pick]').forEach(startSearchPick);
 
 // <select data-options-url="/url" data-depends-on="PatientId" data-empty="No … found."> — lists the
 // choices that belong to the patient chosen in the same form.
@@ -157,12 +161,14 @@ document.querySelectorAll('select[data-options-url]').forEach(select => {
 });
 
 // data-required="message" on either of the above: stop the form until something is chosen.
+// Text in a search box that names nothing stops it too, or it would be left out without a word.
 document.querySelectorAll('form').forEach(form => {
-    const required = [...form.querySelectorAll('[data-required]')];
-    if (required.length === 0) return;
+    if (!form.querySelector('[data-required], [data-search-pick]')) return;
     form.addEventListener('submit', e => {
-        const missing = required.filter(el => !(el.matches('select') ? el : el.querySelector('input[type="hidden"]')).value);
-        missing.forEach(el => { el.parentElement.querySelector('.pf-error').textContent = el.dataset.required; });
+        const missing = [...form.querySelectorAll('[data-required], [data-search-pick]')].filter(el => el.matches('select')
+            ? !el.value
+            : !el.querySelector('input[type="hidden"]').value && (el.dataset.required || el.querySelector('[role="combobox"]').value.trim()));
+        missing.forEach(el => { el.parentElement.querySelector('.pf-error').textContent = el.dataset.required || 'Choose one from the list, or empty the box.'; });
         if (missing.length === 0) return;
         e.preventDefault();
         (missing[0].matches('select') ? missing[0] : missing[0].querySelector('[role="combobox"]')).focus();

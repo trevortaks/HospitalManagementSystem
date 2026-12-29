@@ -1,4 +1,5 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Constants;
 using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
@@ -177,6 +178,7 @@ public sealed class PrescriptionService(HospitalDbContext dbContext, HospitalClo
             CreatedByUserId = request.DispensedByUserId,
             CreatedAtUtc = clock.UtcNow
         });
+        await dbContext.NotifyRoleAsync(NotificationKind.StockShortage, $"{NotificationKind.StockShortage}:{prescription.Id:N}", UserRoles.Pharmacist, request.DispensedByUserId, clock.UtcNow, cancellationToken, itemId);
     }
 
     public async Task<PrescriptionResponse> CancelAsync(Guid id, CancellationToken cancellationToken = default)

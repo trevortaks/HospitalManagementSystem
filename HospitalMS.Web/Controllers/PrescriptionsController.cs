@@ -39,12 +39,7 @@ public sealed class PrescriptionsController(IHttpClientFactory f) : AppControlle
         CancellationToken cancellationToken)
     {
         var client = Api();
-        var meds = await client.GetFromJsonAsync<IReadOnlyList<MedicationResponse>>(
-            "/api/medications?activeOnly=true", cancellationToken) ?? [];
-        var users = await GetStaffAsync(client, cancellationToken);
-
-        ViewBag.Medications = meds;
-        ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
+        ViewBag.Doctors = await GetStaffAsync(client, cancellationToken, UserRoles.Doctor);
         ViewBag.PatientPicker = await GetPatientPickerAsync(client, patientId, cancellationToken);
 
         return View(new CreatePrescriptionRequest(
@@ -65,10 +60,10 @@ public sealed class PrescriptionsController(IHttpClientFactory f) : AppControlle
         {
             ModelState.AddModelError(string.Empty, "Failed to create prescription.");
             ViewBag.PatientPicker = await GetPatientPickerAsync(client, request.PatientId, cancellationToken);
-            var meds = await client.GetFromJsonAsync<IReadOnlyList<MedicationResponse>>("/api/medications?activeOnly=true", cancellationToken) ?? [];
-            var users = await GetStaffAsync(client, cancellationToken);
-            ViewBag.Medications = meds;
-            ViewBag.Doctors = users.Where(u => u.Role == "Doctor").ToList();
+            using var medication = await client.GetAsync($"/api/medications/{request.MedicationId}", cancellationToken);
+            if (medication.IsSuccessStatusCode) ViewBag.MedicationName = MedicationLabel((await medication.Content.ReadFromJsonAsync<MedicationResponse>(cancellationToken))!);
+            else request = request with { MedicationId = Guid.Empty };
+            ViewBag.Doctors = await GetStaffAsync(client, cancellationToken, UserRoles.Doctor);
             return View(request);
         }
 

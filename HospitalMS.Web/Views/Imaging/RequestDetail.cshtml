@@ -55,7 +55,7 @@
             </div>
             <div>
                 <div class="pf-section-title">Radiology Report</div>
-                <div class="pf-section-subtitle">Filed by @Model.Report.RadiologyUserName on @Clock.ToLocal(Model.Report.ReportedAtUtc).ToString("MMM d, yyyy HH:mm")</div>
+                <div class="pf-section-subtitle">Filed by @Model.Report.RadiologyUserName on @Clock.ToLocal(Model.Report.ReportedAtUtc).ToString(Clock.DateTimeFormat)</div>
             </div>
             <div class="ms-auto"><partial name="_ReviewCell" model="@(new ResultReview("Imaging", Model.Id, true, Model.ReviewedAtUtc, Model.ReviewedByName))" /></div>
         </div>

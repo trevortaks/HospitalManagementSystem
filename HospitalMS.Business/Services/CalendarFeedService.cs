@@ -1,6 +1,3 @@
-using System.Buffers.Text;
-using System.Security.Cryptography;
-using System.Text;
 using HospitalMS.Common.Constants;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
@@ -10,7 +7,6 @@ namespace HospitalMS.Business.Services;
 
 public sealed class CalendarFeedService(HospitalDbContext dbContext, IAppointmentService appointmentService) : ICalendarFeedService
 {
-    private const int TokenBytes = 32;
     private const int PastDays = 30;
 
     public Task<bool> IsEnabledAsync(Guid doctorUserId, CancellationToken cancellationToken = default) =>
@@ -18,7 +14,7 @@ public sealed class CalendarFeedService(HospitalDbContext dbContext, IAppointmen
 
     public async Task<string> CreateTokenAsync(Guid doctorUserId, CancellationToken cancellationToken = default)
     {
-        var token = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(TokenBytes));
+        var token = OneTimeSecret.Create();
         await SetHashAsync(doctorUserId, Hash(token), cancellationToken);
         return token;
     }
@@ -48,6 +44,5 @@ public sealed class CalendarFeedService(HospitalDbContext dbContext, IAppointmen
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    // The token is random and long, so a plain hash is enough: there is nothing to guess.
-    private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+    private static string Hash(string token) => OneTimeSecret.Hash(token);
 }

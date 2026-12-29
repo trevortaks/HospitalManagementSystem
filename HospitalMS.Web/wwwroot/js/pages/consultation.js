@@ -8,7 +8,7 @@ if (notesForm) {
     window.addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
 
     document.querySelectorAll('[data-order-form]').forEach(form => form.addEventListener('submit', async e => {
-        if (!dirty) return;
+        if (!dirty || e.defaultPrevented) return; // search-pick.js, which comes first, stops an order without a medication
         e.preventDefault();
         if (saving) return;
         saving = true;

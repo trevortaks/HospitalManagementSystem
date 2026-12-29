@@ -1,0 +1,92 @@
+@model HospitalMS.Business.Models.MyAccount
+@using HospitalMS.Business
+@{
+    ViewData["Title"] = "My account";
+    ViewData["ActivePage"] = "Account";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-header-title">My account</h1>
+        <div class="page-header-subtitle">@Model.Username · @ViewHelpers.Words(Model.Role)</div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <section class="dash-card mb-4" aria-labelledby="email">
+            <div class="dash-card-header"><h2 class="dash-card-title" id="email">Email address</h2></div>
+            <div class="pf-body">
+                <p class="text-break">@Model.Email@(Model.EmailVerifiedAtUtc is not null ? " (confirmed)" : "")</p>
+                @if (Model.CanVerifyEmail)
+                {
+                    <p>@(Model.MustVerifyEmail ? "Confirm this address before you ask to be connected to your patient record." : "Please confirm that this address reaches you.")</p>
+                    <form asp-action="SendVerification" method="post"><button type="submit" class="pf-back-btn">Send me the link</button></form>
+                }
+                <p class="pf-hint mb-0">Is the address wrong? An administrator can change it.</p>
+            </div>
+        </section>
+        <section class="dash-card" aria-labelledby="password">
+            <div class="dash-card-header"><h2 class="dash-card-title" id="password">Password</h2></div>
+            <div class="pf-body">
+                <form asp-action="ChangePassword" method="post">
+                    <div class="pf-field mb-3">
+                        <label for="currentPassword" class="pf-label">Present password</label>
+                        <input id="currentPassword" name="currentPassword" type="password" class="pf-input" autocomplete="current-password" required />
+                    </div>
+                    <div class="pf-field mb-3">
+                        <label for="newPassword" class="pf-label">New password (at least @AccountRules.MinPasswordLength characters)</label>
+                        <input id="newPassword" name="newPassword" type="password" class="pf-input" autocomplete="new-password" required />
+                    </div>
+                    <div class="pf-field mb-3">
+                        <label for="repeat" class="pf-label">New password again</label>
+                        <input id="repeat" name="repeat" type="password" class="pf-input" autocomplete="new-password" required />
+                    </div>
+                    <button type="submit" class="btn-primary-dash">Change password</button>
+                </form>
+            </div>
+        </section>
+    </div>
+    @if (Model.SecondFactorOffered || Model.SecondFactorSinceUtc is not null)
+    {
+    <div class="col-lg-6">
+        <section class="dash-card" aria-labelledby="app">
+            <div class="dash-card-header">
+                <h2 class="dash-card-title" id="app">Authenticator app</h2>
+                @if (Model.SecondFactorSinceUtc is not null) { <span class="appt-status-badge appt-badge--completed">On</span> }
+            </div>
+            <div class="pf-body">
+                @if (Model.SecondFactorSinceUtc is { } since)
+                {
+                    <p>Since @Clock.ToLocal(since).ToString(Clock.DateFormat), signing in also needs a code of your app. You have <strong>@Model.RecoveryCodesLeft</strong> unused recovery codes.</p>
+                    <form asp-action="RecoveryCodes" method="post">
+                    <div class="pf-field mb-3">
+                        <label for="codesPassword" class="pf-label">Password</label>
+                        <input id="codesPassword" name="password" type="password" class="pf-input" autocomplete="current-password" required />
+                    </div>
+                    <div class="pf-field mb-3">
+                        <label for="codesCode" class="pf-label">Code of the app, or a recovery code</label>
+                        <input id="codesCode" name="code" class="pf-input" autocomplete="one-time-code" maxlength="40" required />
+                    </div>
+                        <div class="account-actions">
+                            <button type="submit" class="btn-primary-dash">New recovery codes</button>
+                            <button type="submit" asp-action="Disable" class="btn btn-outline-danger btn-sm" data-confirm="Switch the app off? Your password alone is then enough to sign in.">Switch the app off</button>
+                        </div>
+                    </form>
+                }
+                else
+                {
+                    <p>Protect your account with a code from an app on your phone. Someone who learns your password then still cannot sign in. Any app for one-time codes works.</p>
+                    <form asp-action="Start" method="post">
+                    <div class="pf-field mb-3">
+                        <label for="startPassword" class="pf-label">Your password</label>
+                        <input id="startPassword" name="password" type="password" class="pf-input" autocomplete="current-password" required />
+                    </div>
+                        <button type="submit" class="btn-primary-dash">Set up</button>
+                    </form>
+                }
+            </div>
+        </section>
+    </div>
+    }
+</div>

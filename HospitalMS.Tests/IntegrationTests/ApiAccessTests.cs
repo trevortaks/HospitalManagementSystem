@@ -28,7 +28,7 @@ public sealed class ApiAccessTests : IDisposable
     public ApiAccessTests()
     {
         var users = new Mock<IUserService>();
-        users.Setup(s => s.IsActiveInRoleAsync(ActiveUser, It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        users.Setup(s => s.IsCurrentAsync(ActiveUser, It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         _api = new WebApplicationFactory<AuthController>().WithWebHostBuilder(host => host.ConfigureTestServices(services =>
         {
@@ -56,16 +56,40 @@ public sealed class ApiAccessTests : IDisposable
 
     private static readonly string[] ExpectedOpen =
     [
+        "Auth.ForgotPassword", // always the same answer
         "Auth.Login",
+        "Auth.Options", // whether passwords can be replaced by email
         "Auth.Register", // needs the setup password, and only until the first Admin exists
+        "Auth.ResetPassword", // the secret of a link is the key
+        "Auth.SecondFactor", // needs the secret of the first step
         "Auth.SetupRequired",
         "Auth.SignUp",
+        "Auth.VerifyEmail", // the secret of a link is the key
         "CalendarFeed.Events" // the secret in the address is the key
     ];
 
     [Theory]
     [InlineData("GET", "/api/users")]
     [InlineData("POST", "/api/users")]
+    [InlineData("GET", "/api/users/search")]
+    [InlineData("GET", "/api/users/0b8f7a52-5a3c-4f0e-9d43-0c3b8b1b7a10/activity")]
+    [InlineData("PUT", "/api/users/0b8f7a52-5a3c-4f0e-9d43-0c3b8b1b7a10/active")]
+    [InlineData("POST", "/api/users/0b8f7a52-5a3c-4f0e-9d43-0c3b8b1b7a10/reset-password")]
+    [InlineData("POST", "/api/users/0b8f7a52-5a3c-4f0e-9d43-0c3b8b1b7a10/reset-second-factor")]
+    [InlineData("GET", "/api/attention")]
+    [InlineData("GET", "/api/messages")]
+    [InlineData("GET", "/api/messages/settings")]
+    [InlineData("PUT", "/api/messages/settings")]
+    [InlineData("PUT", "/api/messages/templates/Email/AppointmentBooked")]
+    [InlineData("POST", "/api/messages/0b8f7a52-5a3c-4f0e-9d43-0c3b8b1b7a10/retry")]
+    [InlineData("POST", "/api/messages/set-aside")]
+    [InlineData("GET", "/api/finance/refunds")]
+    [InlineData("POST", "/api/finance/refunds")]
+    [InlineData("POST", "/api/finance/refunds/0b8f7a52-5a3c-4f0e-9d43-0c3b8b1b7a10/approve")]
+    [InlineData("POST", "/api/finance/credit-notes/0b8f7a52-5a3c-4f0e-9d43-0c3b8b1b7a10/approve")]
+    [InlineData("GET", "/api/finance/shifts")]
+    [InlineData("GET", "/api/finance/reports/balances")]
+    [InlineData("PUT", "/api/finance/rules")]
     [InlineData("GET", "/api/patients")]
     [InlineData("GET", "/api/appointments")]
     [InlineData("POST", "/api/appointments")]
@@ -83,8 +107,21 @@ public sealed class ApiAccessTests : IDisposable
     [InlineData(UserRoles.Nurse)]
     [InlineData(UserRoles.Receptionist)]
     [InlineData(UserRoles.HRManager)]
-    public async Task OnlyAdmins_ManageAccounts(string role) =>
+    public async Task OnlyAdmins_ManageAccounts_AndMessages(string role)
+    {
         Assert.Equal(HttpStatusCode.Forbidden, await SendAsync("POST", "/api/users", role));
+        Assert.Equal(HttpStatusCode.Forbidden, await SendAsync("PUT", "/api/messages/settings", role));
+        Assert.Equal(HttpStatusCode.Forbidden, await SendAsync("GET", "/api/messages", role));
+    }
+
+    [Theory]
+    [InlineData(null, HttpStatusCode.Unauthorized)]
+    [InlineData(UserRoles.Doctor, HttpStatusCode.Forbidden)]
+    [InlineData(UserRoles.AccountsManager, HttpStatusCode.Forbidden)]
+    [InlineData(UserRoles.Patient, HttpStatusCode.Forbidden)]
+    [InlineData(UserRoles.Admin, HttpStatusCode.OK)]
+    public async Task OnlyAdmins_SeeTheStateOfTheBackups(string? role, HttpStatusCode expected) =>
+        Assert.Equal(expected, await SendAsync("GET", "/diagnostics/backups", role));
 
     [Theory]
     [InlineData(UserRoles.Doctor)]

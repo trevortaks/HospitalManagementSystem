@@ -78,7 +78,7 @@ public sealed class InsuranceServiceTests : IntegrationTestBase
         Assert.True(result.IsPrimary);
 
         var coverage = await svc.GetPatientInsuranceAsync(_patientId);
-        Assert.Single(coverage.Where(c => c.IsPrimary));
+        Assert.Single(coverage, c => c.IsPrimary);
         Assert.Equal(pi2.Id, coverage.First(c => c.IsPrimary).Id);
     }
 

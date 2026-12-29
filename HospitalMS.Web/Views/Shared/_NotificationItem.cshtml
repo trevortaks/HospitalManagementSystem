@@ -1,0 +1,11 @@
+@model HospitalMS.Business.Models.NotificationResponse
+@* One notification as a button: opening it marks it as read. *@
+@{
+    var (text, _) = NotificationText.Show(Model, Context.Session.GetString("role"), Clock);
+}
+<form asp-controller="Notifications" asp-action="Open" asp-route-id="@Model.Id" method="post" class="notification-form">
+    <button type="submit" class="notification-item @(Model.ReadAtUtc is null ? "notification-item--unread" : "")">
+        <span>@if (Model.ReadAtUtc is null) { <span class="visually-hidden">Unread: </span> }@text</span>
+        <small><partial name="_LocalTime" model="Model.CreatedAtUtc" /></small>
+    </button>
+</form>

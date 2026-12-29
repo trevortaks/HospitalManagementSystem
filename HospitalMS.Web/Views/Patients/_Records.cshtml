@@ -1,0 +1,237 @@
+@model PatientRecords
+@using HospitalMS.Data.Persistence.Entities
+@using HospitalMS.Business.Models
+@{
+    // Each list has the search and the pages for everything that is older.
+    var all = Model.Part switch
+    {
+        PatientRecordPart.Appointments => "/appointments",
+        PatientRecordPart.LabOrders => "/lab/orders",
+        PatientRecordPart.Invoices => "/billing/invoices",
+        _ => $"/{Model.Part}"
+    } + $"?patientId={Model.PatientId}";
+
+    string RxStatusColor(string s) => s switch
+    {
+        "Active"    => "bg-success",
+        "Dispensed" => "bg-primary",
+        "Cancelled" => "bg-danger",
+        _           => "bg-secondary"
+    };
+    string InvStatusColor(string s) => s switch
+    {
+        "Paid"           => "bg-success",
+        "PartiallyPaid"  => "bg-warning",
+        "Overdue"        => "bg-danger",
+        _                => "bg-secondary"
+    };
+}
+@switch (Model.Data)
+{
+    case PagedResult<AppointmentResponse> { Total: 0 }:
+        <div class="p-4 text-center text-muted small">No appointments recorded.</div>
+        break;
+    case PagedResult<AppointmentResponse> page:
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Date</th>
+                        <th>Type</th>
+                        <th>Doctor</th>
+                        <th>Duration</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in page.Items)
+                    {
+                        <tr>
+                            <td>@Clock.ToLocal(a.ScheduledAtUtc).ToString(Clock.DateTimeFormat)</td>
+                            <td>@AppointmentType.Label(a.Type)</td>
+                            <td class="text-muted">@a.DoctorName</td>
+                            <td>@a.DurationMinutes min</td>
+                            <td><partial name="_StatusBadge" model="a.Status" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_RecordsFoot" model="(page.Items.Count, page.Total, all)" />
+        break;
+    case PagedResult<EncounterResponse> { Total: 0 }:
+        <div class="p-4 text-center text-muted small">No encounters recorded.</div>
+        break;
+    case PagedResult<EncounterResponse> page:
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Date</th>
+                        <th>Type</th>
+                        <th>Doctor</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var e in page.Items)
+                    {
+                        <tr>
+                            <td>@Clock.ToLocal(e.CreatedAtUtc).ToString(Clock.DateFormat)</td>
+                            <td>@e.EncounterType</td>
+                            <td class="text-muted">@e.AttendingDoctorName</td>
+                            <td>
+                                <span class="badge @(e.IsClosed ? "bg-secondary" : "bg-success")">
+                                    @(e.IsClosed ? "Closed" : "Open")
+                                </span>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_RecordsFoot" model="(page.Items.Count, page.Total, all)" />
+        break;
+    case PagedResult<PrescriptionResponse> { Total: 0 }:
+        <div class="p-4 text-center text-muted small">No prescriptions recorded.</div>
+        break;
+    case PagedResult<PrescriptionResponse> page:
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Medication</th>
+                        <th>Dose / Freq</th>
+                        <th>Prescribed By</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var rx in page.Items)
+                    {
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">@rx.MedicationGenericName</div>
+                                @if (!string.IsNullOrWhiteSpace(rx.MedicationBrandName))
+                                {
+                                    <div class="text-muted">@rx.MedicationBrandName (@rx.Strength)</div>
+                                }
+                            </td>
+                            <td>@rx.Dose · @rx.Frequency</td>
+                            <td class="text-muted">@rx.PrescribedByName</td>
+                            <td><span class="badge @RxStatusColor(rx.Status)">@rx.Status</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_RecordsFoot" model="(page.Items.Count, page.Total, all)" />
+        break;
+    case PagedResult<LabOrderResponse> { Total: 0 }:
+        <div class="p-4 text-center text-muted small">No lab orders recorded.</div>
+        break;
+    case PagedResult<LabOrderResponse> page:
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Date</th>
+                        <th>Panel</th>
+                        <th>Ordered By</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var lab in page.Items)
+                    {
+                        <tr>
+                            <td>@Clock.ToLocal(lab.OrderedAtUtc).ToString(Clock.DateFormat)</td>
+                            <td>@lab.PanelName</td>
+                            <td class="text-muted">@lab.OrderedByName</td>
+                            <td>
+                                <span class="badge @(lab.Priority == "Urgent" || lab.Priority == "STAT" ? "bg-danger" : "bg-secondary")">
+                                    @lab.Priority
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge @(lab.Status == "Completed" ? "bg-success" : lab.Status == "Cancelled" ? "bg-danger" : "bg-warning text-dark")">
+                                    @lab.Status
+                                </span>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_RecordsFoot" model="(page.Items.Count, page.Total, all)" />
+        break;
+    case PagedResult<ImagingRequestResponse> { Total: 0 }:
+        <div class="p-4 text-center text-muted small">No imaging requests recorded.</div>
+        break;
+    case PagedResult<ImagingRequestResponse> page:
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Date</th>
+                        <th>Modality</th>
+                        <th>Body Part</th>
+                        <th>Requested By</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var img in page.Items)
+                    {
+                        <tr>
+                            <td>@Clock.ToLocal(img.RequestedAtUtc).ToString(Clock.DateFormat)</td>
+                            <td class="fw-semibold">@img.Modality</td>
+                            <td class="text-muted">@(img.BodyPart ?? "—")</td>
+                            <td class="text-muted">@img.RequestedByName</td>
+                            <td>
+                                <span class="badge @(img.Status == "Reported" ? "bg-success" : img.Status == "Cancelled" ? "bg-danger" : "bg-warning text-dark")">
+                                    @img.Status
+                                </span>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_RecordsFoot" model="(page.Items.Count, page.Total, all)" />
+        break;
+    case PagedResult<InvoiceResponse> { Total: 0 }:
+        <div class="p-4 text-center text-muted small">No invoices recorded.</div>
+        break;
+    case PagedResult<InvoiceResponse> page:
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Invoice #</th>
+                        <th>Total</th>
+                        <th>Paid</th>
+                        <th>Balance</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var inv in page.Items)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@inv.InvoiceNumber</td>
+                            <td>@Hospital.Money(inv.TotalAmount)</td>
+                            <td>@Hospital.Money(inv.PaidAmount)</td>
+                            <td class="@(inv.BalanceDue > 0 ? "text-danger fw-semibold" : "text-success")">
+                                @Hospital.Money(inv.BalanceDue)
+                            </td>
+                            <td><span class="badge @InvStatusColor(inv.Status)">@inv.Status</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_RecordsFoot" model="(page.Items.Count, page.Total, all)" />
+        break;
+}

@@ -83,10 +83,10 @@
                             <td>@(rx.DurationDays.HasValue ? $"{rx.DurationDays} days" : "—")</td>
                             <td>@(rx.RouteOfAdministration ?? "—")</td>
                             <td>
-                                <div class="pt-fullname">@Clock.ToLocal(rx.PrescribedAtUtc).ToString("MMM d, yyyy")</div>
+                                <div class="pt-fullname">@Clock.ToLocal(rx.PrescribedAtUtc).ToString(Clock.DateFormat)</div>
                                 @if (rx.DispensedAtUtc.HasValue)
                                 {
-                                    <div class="pt-mrn-sub">Dispensed @Clock.ToLocal(rx.DispensedAtUtc.Value).ToString("MMM d")</div>
+                                    <div class="pt-mrn-sub">Dispensed @Clock.ToLocal(rx.DispensedAtUtc.Value).ToString("d MMM")</div>
                                 }
                             </td>
                             <td><span class="appt-status-badge @StatusClass(rx.Status)">@rx.Status</span></td>

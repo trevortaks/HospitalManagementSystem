@@ -20,6 +20,10 @@ public sealed class MedicationsController(IMedicationService medicationService) 
         return Ok(meds);
     }
 
+    [HttpGet("search")]
+    public async Task<IActionResult> Search([FromQuery] ListQuery query, CancellationToken cancellationToken) =>
+        Ok(await medicationService.SearchAsync(query, cancellationToken));
+
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {

@@ -1,5 +1,7 @@
+using HospitalMS.Business.Email;
 using HospitalMS.Business.Repositories;
 using HospitalMS.Business.Services;
+using HospitalMS.Business.Sms;
 using HospitalMS.Common.Audit;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Storage;
@@ -8,7 +10,9 @@ using HospitalMS.Data.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace HospitalMS.Business;
@@ -46,15 +50,33 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddHospitalBusinessServices(this IServiceCollection services)
     {
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
-        services.AddSingleton<HospitalTimeZone>();
-        services.AddScoped(sp => sp.GetRequiredService<HospitalTimeZone>().Clock);
+        services.AddSingleton<HospitalConfig>();
+        services.AddScoped(sp => sp.GetRequiredService<HospitalConfig>().Clock);
+        services.AddScoped(sp => sp.GetRequiredService<HospitalConfig>().Identity);
+        services.AddScoped(sp => sp.GetRequiredService<HospitalConfig>().Policy);
         services.AddScoped<IHospitalSettingsService, HospitalSettingsService>();
         services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
         services.AddScoped<IPatientService, PatientService>();
+        services.AddScoped<IPatientRecordService, PatientRecordService>();
         services.AddScoped<IAdmissionService, AdmissionService>();
         services.AddScoped<IMedicationRoundService, MedicationRoundService>();
         services.AddScoped<IVisitChargeService, VisitChargeService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddSingleton(sp => EmailOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<IHostEnvironment>()));
+        services.AddSingleton(sp => AccountOptions.FromConfiguration(
+            sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<IHostEnvironment>(), sp.GetRequiredService<EmailOptions>()));
+        services.AddSingleton<IEmailSender, EmailSender>();
+        services.AddSingleton<AccountMailQueue>();
+        services.AddSingleton(sp => SmsOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<IHostEnvironment>()));
+        services.TryAddSingleton<ISmsSender, SmsSender>(); // unless a provider was registered before
+        services.AddSingleton<MessageSignal>();
+        services.AddScoped<IMessageDeliveryService, MessageDeliveryService>();
+        services.AddScoped<IAppointmentReminderService, AppointmentReminderService>();
+        services.AddScoped<IMessageAdminService, MessageAdminService>();
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<IAccountRecoveryService, AccountRecoveryService>();
+        services.AddScoped<ISecondFactorService, SecondFactorService>();
+        services.AddScoped<IAccountAdminService, AccountAdminService>();
         services.AddSingleton(sp => SchedulingOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>()));
         services.AddScoped<IAvailabilityService, AvailabilityService>();
         services.AddScoped<IDoctorScheduleService, DoctorScheduleService>();
@@ -63,6 +85,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAppointmentService, AppointmentService>();
         services.AddScoped<IVisitQueueService, VisitQueueService>();
         services.AddScoped<IResultReviewService, ResultReviewService>();
+        services.AddSingleton<IBackupStatusService, BackupStatusService>();
         services.AddScoped<IAttentionService, AttentionService>();
         services.AddScoped<IPatientTimelineService, PatientTimelineService>();
         services.AddScoped<ICalendarFeedService, CalendarFeedService>();
@@ -74,6 +97,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ILabService, LabService>();
         services.AddScoped<IImagingService, ImagingService>();
         services.AddScoped<IBillingService, BillingService>();
+        services.AddScoped<IRefundService, RefundService>();
+        services.AddScoped<ICreditNoteService, CreditNoteService>();
+        services.AddScoped<ICashierService, CashierService>();
+        services.AddScoped<IFinancialReportService, FinancialReportService>();
         services.AddScoped<IInsuranceService, InsuranceService>();
         services.AddScoped<IBedManagementService, BedManagementService>();
         services.AddScoped<IInventoryService, InventoryService>();

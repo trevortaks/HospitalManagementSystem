@@ -48,6 +48,26 @@ public sealed class QualityService(HospitalDbContext dbContext) : IQualityServic
         return list.Select(ToResponse).ToArray();
     }
 
+    public async Task<PagedResult<QualityIncidentResponse>> SearchIncidentsAsync(ListQuery list, string? severity = null, CancellationToken ct = default)
+    {
+        IQueryable<QualityIncident> query = dbContext.QualityIncidents.AsNoTracking()
+            .Include(q => q.ReportedByUser).Include(q => q.AssignedToUser).Include(q => q.Patient);
+        if (!string.IsNullOrEmpty(list.Status)) query = query.Where(x => x.Status == list.Status);
+        if (!string.IsNullOrEmpty(severity)) query = query.Where(x => x.Severity == severity);
+        foreach (var word in Paging.Words(list.Text))
+            query = query.Where(x => x.Title.ToLower().Contains(word) || x.IncidentType.ToLower().Contains(word) || (x.Location != null && x.Location.ToLower().Contains(word)));
+
+        var sorted = list.Sort switch
+        {
+            "title" => query.By(x => x.Title, list.Desc),
+            "type" => query.By(x => x.IncidentType, list.Desc),
+            "status" => query.By(x => x.Status, list.Desc),
+            "occurred" => query.By(x => x.OccurredAtUtc, list.Desc),
+            _ => query.OrderByDescending(x => x.OccurredAtUtc)
+        };
+        return await sorted.ToPageAsync(list.Page, list.PageSize, ToResponse, ct);
+    }
+
     public async Task<QualityIncidentResponse> GetIncidentByIdAsync(Guid id, CancellationToken ct = default)
     {
         var incident = await dbContext.QualityIncidents
@@ -161,36 +181,44 @@ public sealed class QualityService(HospitalDbContext dbContext) : IQualityServic
         return list.Select(f => ToFeedbackResponse(f, f.Patient)).ToArray();
     }
 
+    public async Task<PagedResult<PatientFeedbackResponse>> SearchFeedbackAsync(ListQuery list, CancellationToken ct = default)
+    {
+        IQueryable<PatientFeedback> query = dbContext.PatientFeedback.AsNoTracking().Include(f => f.Patient);
+        if (list.PatientId is { } patientId) query = query.Where(x => x.PatientId == patientId);
+        foreach (var word in Paging.Words(list.Text))
+            query = query.Where(x => x.Patient.FirstName.ToLower().Contains(word) || x.Patient.LastName.ToLower().Contains(word)
+                || (x.Comments != null && x.Comments.ToLower().Contains(word)));
+
+        var sorted = list.Sort switch
+        {
+            "patient" => query.By(x => x.Patient.LastName, list.Desc).Then(x => x.Patient.FirstName, list.Desc),
+            "overall" => query.By(x => x.OverallRating, list.Desc),
+            "submitted" => query.By(x => x.SubmittedAtUtc, list.Desc),
+            _ => query.OrderByDescending(x => x.SubmittedAtUtc)
+        };
+        return await sorted.ToPageAsync(list.Page, list.PageSize, f => ToFeedbackResponse(f, f.Patient), ct);
+    }
+
     public async Task<QualitySummary> GetSummaryAsync(CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
         var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
-        var incidents = await dbContext.QualityIncidents.AsNoTracking().ToListAsync(ct);
-        var feedback  = await dbContext.PatientFeedback.AsNoTracking().ToListAsync(ct);
+        var incidents = await dbContext.QualityIncidents
+            .GroupBy(i => new { i.IncidentType, i.Severity, i.Status })
+            .Select(g => new { g.Key.IncidentType, g.Key.Severity, g.Key.Status, Count = g.Count(), ThisMonth = g.Count(i => i.ResolvedAtUtc >= monthStart) })
+            .ToListAsync(ct);
+        var ratings = await dbContext.PatientFeedback.GroupBy(f => f.OverallRating).Select(g => new { Rating = g.Key, Count = g.Count() }).ToListAsync(ct);
 
-        var open             = incidents.Count(i => i.Status == QualityIncidentStatus.Open);
-        var underInv         = incidents.Count(i => i.Status == QualityIncidentStatus.UnderInvestigation);
-        var resolvedThisMonth = incidents.Count(i =>
-            (i.Status == QualityIncidentStatus.Resolved || i.Status == QualityIncidentStatus.Closed)
-            && i.ResolvedAtUtc >= monthStart);
-
-        var avgRating = feedback.Count > 0 ? feedback.Average(f => (double)f.OverallRating) : 0.0;
-
-        var byType = incidents
-            .GroupBy(i => i.IncidentType)
-            .Select(g => new LabelCount(g.Key, g.Count()))
-            .OrderByDescending(x => x.Count)
-            .ToArray();
-
-        var bySeverity = incidents
-            .GroupBy(i => i.Severity)
-            .Select(g => new LabelCount(g.Key, g.Count()))
-            .OrderByDescending(x => x.Count)
-            .ToArray();
-
-        return new QualitySummary(open, underInv, resolvedThisMonth,
-            feedback.Count, Math.Round(avgRating, 1), byType, bySeverity);
+        var responses = ratings.Sum(r => r.Count);
+        var average = responses > 0 ? (double)ratings.Sum(r => r.Rating * r.Count) / responses : 0.0;
+        return new QualitySummary(
+            incidents.Where(i => i.Status == QualityIncidentStatus.Open).Sum(i => i.Count),
+            incidents.Where(i => i.Status == QualityIncidentStatus.UnderInvestigation).Sum(i => i.Count),
+            incidents.Where(i => i.Status is QualityIncidentStatus.Resolved or QualityIncidentStatus.Closed).Sum(i => i.ThisMonth),
+            responses, Math.Round(average, 1),
+            [.. incidents.GroupBy(i => i.IncidentType).Select(g => new LabelCount(g.Key, g.Sum(i => i.Count))).OrderByDescending(x => x.Count).ThenBy(x => x.Label)],
+            [.. incidents.GroupBy(i => i.Severity).Select(g => new LabelCount(g.Key, g.Sum(i => i.Count))).OrderByDescending(x => x.Count).ThenBy(x => x.Label)]);
     }
 
     private static QualityIncidentResponse ToResponse(QualityIncident q) => new(

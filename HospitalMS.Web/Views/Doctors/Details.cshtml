@@ -115,7 +115,7 @@
                         }
                         <div class="d-flex justify-content-between">
                             <span class="text-muted small">Joined</span>
-                            <span class="small fw-semibold">@Clock.ToLocal(s.CreatedAtUtc).ToString("dd MMM yyyy")</span>
+                            <span class="small fw-semibold">@Clock.ToLocal(s.CreatedAtUtc).ToString(Clock.DateFormat)</span>
                         </div>
                     </div>
                 </div>
@@ -182,7 +182,7 @@
                         </div>
                         <div class="d-flex justify-content-between">
                             <span class="text-muted small">Hired</span>
-                            <span class="small fw-semibold">@emp.HiredAtUtc.ToString("dd MMM yyyy")</span>
+                            <span class="small fw-semibold">@emp.HiredAtUtc.ToString(Clock.DateFormat)</span>
                         </div>
                     </div>
                 </div>
@@ -220,9 +220,9 @@
                             <button class="nav-link active px-3 py-2" id="tab-appt" data-bs-toggle="tab"
                                     data-bs-target="#pane-appt" type="button">
                                 Appointments
-                                @if (Model.Appointments.Any())
+                                @if (Model.Appointments?.Total > 0)
                                 {
-                                    <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@Model.Appointments.Count</span>
+                                    <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@Model.Appointments.Total</span>
                                 }
                             </button>
                         </li>
@@ -230,9 +230,9 @@
                             <button class="nav-link px-3 py-2" id="tab-enc" data-bs-toggle="tab"
                                     data-bs-target="#pane-enc" type="button">
                                 Encounters
-                                @if (Model.Encounters.Any())
+                                @if (Model.Encounters.Total > 0)
                                 {
-                                    <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@Model.Encounters.Count</span>
+                                    <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@Model.Encounters.Total</span>
                                 }
                             </button>
                         </li>
@@ -242,9 +242,9 @@
                                 <button class="nav-link px-3 py-2" id="tab-leave" data-bs-toggle="tab"
                                         data-bs-target="#pane-leave" type="button">
                                     Leave Requests
-                                    @if (Model.LeaveRequests.Any())
+                                    @if (Model.LeaveRequests?.Total > 0)
                                     {
-                                        <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@Model.LeaveRequests.Count</span>
+                                        <span class="badge bg-primary bg-opacity-15 text-primary ms-1" style="font-size:.72rem">@Model.LeaveRequests.Total</span>
                                     }
                                 </button>
                             </li>
@@ -256,7 +256,7 @@
 
                     <!-- Appointments -->
                     <div class="tab-pane fade show active" id="pane-appt" role="tabpanel">
-                        @if (!Model.Appointments.Any())
+                        @if (Model.Appointments is not { Total: > 0 } appointments)
                         {
                             <div class="p-4 text-center text-muted small">No appointments recorded.</div>
                         }
@@ -274,10 +274,10 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        @foreach (var a in Model.Appointments.OrderByDescending(x => x.ScheduledAtUtc))
+                                        @foreach (var a in appointments.Items)
                                         {
                                             <tr>
-                                                <td>@Clock.ToLocal(a.ScheduledAtUtc).ToString("dd MMM yyyy HH:mm")</td>
+                                                <td>@Clock.ToLocal(a.ScheduledAtUtc).ToString(Clock.DateTimeFormat)</td>
                                                 <td>
                                                     <div class="fw-semibold">@a.PatientName</div>
                                                     <div class="text-muted">@a.PatientMrn</div>
@@ -290,12 +290,13 @@
                                     </tbody>
                                 </table>
                             </div>
+                                <partial name="_RecordsFoot" model="@((appointments.Items.Count, appointments.Total, $"/appointments?doctorUserId={s.Id}"))" />
                         }
                     </div>
 
                     <!-- Encounters -->
                     <div class="tab-pane fade" id="pane-enc" role="tabpanel">
-                        @if (!Model.Encounters.Any())
+                        @if (Model.Encounters.Total == 0)
                         {
                             <div class="p-4 text-center text-muted small">No encounters recorded.</div>
                         }
@@ -313,10 +314,10 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        @foreach (var e in Model.Encounters.OrderByDescending(x => x.StartedAtUtc))
+                                        @foreach (var e in Model.Encounters.Items)
                                         {
                                             <tr>
-                                                <td>@Clock.ToLocal(e.StartedAtUtc).ToString("dd MMM yyyy")</td>
+                                                <td>@Clock.ToLocal(e.StartedAtUtc).ToString(Clock.DateFormat)</td>
                                                 <td>
                                                     <div class="fw-semibold">@e.PatientName</div>
                                                     <div class="text-muted">@e.PatientMrn</div>
@@ -335,6 +336,7 @@
                                     </tbody>
                                 </table>
                             </div>
+                                <partial name="_RecordsFoot" model="@((Model.Encounters.Items.Count, Model.Encounters.Total, $"/encounters?doctorId={s.Id}"))" />
                         }
                     </div>
 
@@ -342,7 +344,7 @@
                     @if (Model.EmployeeRecord is not null)
                     {
                         <div class="tab-pane fade" id="pane-leave" role="tabpanel">
-                            @if (!Model.LeaveRequests.Any())
+                            @if (Model.LeaveRequests is not { Total: > 0 } leave)
                             {
                                 <div class="p-4 text-center text-muted small">No leave requests recorded.</div>
                             }
@@ -361,20 +363,21 @@
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            @foreach (var lr in Model.LeaveRequests.OrderByDescending(x => x.RequestedAtUtc))
+                                            @foreach (var lr in leave.Items)
                                             {
                                                 <tr>
                                                     <td>@lr.LeaveType</td>
-                                                    <td>@lr.StartDate.ToString("dd MMM yyyy")</td>
-                                                    <td>@lr.EndDate.ToString("dd MMM yyyy")</td>
+                                                    <td>@lr.StartDate.ToString(Clock.DateFormat)</td>
+                                                    <td>@lr.EndDate.ToString(Clock.DateFormat)</td>
                                                     <td>@lr.DurationDays</td>
-                                                    <td class="text-muted">@Clock.ToLocal(lr.RequestedAtUtc).ToString("dd MMM yyyy")</td>
+                                                    <td class="text-muted">@Clock.ToLocal(lr.RequestedAtUtc).ToString(Clock.DateFormat)</td>
                                                     <td><span class="badge @LeaveStatusColor(lr.Status)">@lr.Status</span></td>
                                                 </tr>
                                             }
                                         </tbody>
                                     </table>
                                 </div>
+                                <partial name="_RecordsFoot" model="@((leave.Items.Count, leave.Total, $"/hr/leave?text={Uri.EscapeDataString(s.Username)}"))" />
                             }
                         </div>
                     }

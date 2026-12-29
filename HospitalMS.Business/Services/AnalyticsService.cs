@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using HospitalMS.Business.Models;
 using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence;
@@ -33,11 +34,7 @@ public sealed class AnalyticsService(HospitalDbContext dbContext, HospitalClock 
             .CountAsync(m => m.Status == MaintenanceRequestStatus.Open
                           || m.Status == MaintenanceRequestStatus.InProgress, cancellationToken);
 
-        var invoices = await dbContext.Invoices
-            .Where(i => i.Status != InvoiceStatus.Paid && i.Status != InvoiceStatus.Voided && i.Status != InvoiceStatus.Draft)
-            .Select(i => new { Balance = i.TotalAmount - i.PaidAmount })
-            .ToListAsync(cancellationToken);
-        var outstanding = invoices.Sum(i => i.Balance > 0 ? i.Balance : 0);
+        var outstanding = await SumOutstandingAsync(cancellationToken);
 
         var lowStock = await dbContext.InventoryItems
             .CountAsync(i => i.IsActive && i.CurrentStock <= i.ReorderLevel, cancellationToken);
@@ -52,43 +49,23 @@ public sealed class AnalyticsService(HospitalDbContext dbContext, HospitalClock 
     public async Task<PatientDemographicsReport> GetPatientDemographicsAsync(CancellationToken cancellationToken = default)
     {
         var now = clock.Now;
-        var patients = await dbContext.Patients
-            .Select(p => new { p.Gender, p.DateOfBirth, p.CreatedAtUtc })
-            .ToListAsync(cancellationToken);
-
-        var total = patients.Count;
-
-        var byGender = patients
-            .GroupBy(p => string.IsNullOrWhiteSpace(p.Gender) ? "Unknown" : p.Gender)
-            .Select(g => new LabelCount(g.Key, g.Count()))
-            .OrderByDescending(x => x.Count)
+        var genders = await dbContext.Patients.GroupBy(p => p.Gender).Select(g => new { Gender = g.Key, Count = g.Count() }).ToListAsync(cancellationToken);
+        var byGender = genders
+            .GroupBy(g => string.IsNullOrWhiteSpace(g.Gender) ? "Unknown" : g.Gender)
+            .Select(g => new LabelCount(g.Key, g.Sum(x => x.Count)))
+            .OrderByDescending(x => x.Count).ThenBy(x => x.Label)
             .ToArray();
 
-        var byAge = patients
-            .Select(p => CalculateAge(p.DateOfBirth, now))
-            .GroupBy(age => age switch
-            {
-                < 18  => "0–17",
-                < 35  => "18–34",
-                < 55  => "35–54",
-                < 75  => "55–74",
-                _     => "75+"
-            })
-            .Select(g => new LabelCount(g.Key, g.Count()))
+        var (under18, under35, under55, under75) = (Ages.BornAfter(18, now), Ages.BornAfter(35, now), Ages.BornAfter(55, now), Ages.BornAfter(75, now));
+        var byAge = (await dbContext.Patients
+                .GroupBy(p => p.DateOfBirth > under18 ? "0–17" : p.DateOfBirth > under35 ? "18–34" : p.DateOfBirth > under55 ? "35–54" : p.DateOfBirth > under75 ? "55–74" : "75+")
+                .Select(g => new { Label = g.Key, Count = g.Count() }).ToListAsync(cancellationToken))
+            .Select(g => new LabelCount(g.Label, g.Count))
             .OrderBy(x => x.Label)
             .ToArray();
 
-        var monthStart12 = new DateTime(now.Year, now.Month, 1).AddMonths(-11);
-        var newPerMonth = patients
-            .Select(p => clock.ToLocal(p.CreatedAtUtc))
-            .Where(at => at >= monthStart12)
-            .GroupBy(at => new { at.Year, at.Month })
-            .Select(g => new MonthlyCount(g.Key.Year, g.Key.Month,
-                $"{g.Key.Year}-{g.Key.Month:00}", g.Count()))
-            .OrderBy(x => x.Year).ThenBy(x => x.Month)
-            .ToArray();
-
-        return new PatientDemographicsReport(total, byGender, byAge, newPerMonth);
+        var newPerMonth = await CountByMonthAsync(dbContext.Patients.Select(p => p.CreatedAtUtc), cancellationToken);
+        return new PatientDemographicsReport(genders.Sum(g => g.Count), byGender, byAge, newPerMonth);
     }
 
     public async Task<AppointmentReport> GetAppointmentReportAsync(
@@ -98,80 +75,79 @@ public sealed class AnalyticsService(HospitalDbContext dbContext, HospitalClock 
         if (from.HasValue) query = query.Where(a => a.ScheduledAtUtc >= from.Value);
         if (to.HasValue)   query = query.Where(a => a.ScheduledAtUtc <= to.Value);
 
-        var appointments = await query
-            .Select(a => new { a.Status, a.ScheduledAtUtc })
-            .ToListAsync(cancellationToken);
-
-        var byStatus = appointments
-            .GroupBy(a => a.Status)
-            .Select(g => new LabelCount(g.Key, g.Count()))
-            .OrderByDescending(x => x.Count)
-            .ToArray();
-
-        var cutoff = clock.Today.AddMonths(-11);
-        var cutoffDate = new DateTime(cutoff.Year, cutoff.Month, 1);
-        var perMonth = appointments
-            .Select(a => clock.ToLocal(a.ScheduledAtUtc))
-            .Where(at => at >= cutoffDate)
-            .GroupBy(at => new { at.Year, at.Month })
-            .Select(g => new MonthlyCount(g.Key.Year, g.Key.Month,
-                $"{g.Key.Year}-{g.Key.Month:00}", g.Count()))
-            .OrderBy(x => x.Year).ThenBy(x => x.Month)
-            .ToArray();
-
-        return new AppointmentReport(appointments.Count, byStatus, perMonth);
+        var statuses = await query.GroupBy(a => a.Status).Select(g => new { Status = g.Key, Count = g.Count() }).ToListAsync(cancellationToken);
+        return new AppointmentReport(
+            statuses.Sum(s => s.Count),
+            [.. statuses.Select(s => new LabelCount(s.Status, s.Count)).OrderByDescending(x => x.Count).ThenBy(x => x.Label)],
+            await CountByMonthAsync(query.Select(a => a.ScheduledAtUtc), cancellationToken));
     }
 
     public async Task<RevenueReport> GetRevenueReportAsync(CancellationToken cancellationToken = default)
     {
-        var payments = await dbContext.Payments
-            .Select(p => new { p.Amount, p.Method, p.PaidAtUtc })
-            .ToListAsync(cancellationToken);
+        // Refunds and reversals count on the day they were approved, as in the financial reports.
+        var money = dbContext.Payments.Select(p => new { p.Amount, p.Method, At = p.PaidAtUtc })
+            .Concat(dbContext.PaymentAdjustments.Select(a => new { a.Amount, a.Payment.Method, At = a.CreatedAtUtc }));
 
-        var invoices = await dbContext.Invoices
-            .Where(i => i.Status != InvoiceStatus.Paid && i.Status != InvoiceStatus.Voided && i.Status != InvoiceStatus.Draft)
-            .Select(i => new { Balance = i.TotalAmount - i.PaidAmount })
-            .ToListAsync(cancellationToken);
+        var methods = await money.GroupBy(m => m.Method).Select(g => new { Method = g.Key, Amount = g.Sum(m => m.Amount) }).ToListAsync(cancellationToken);
+        var starts = await MonthStartsAsync(money.Select(m => m.At), cancellationToken);
+        var months = starts.Count == 0 ? [] : await money.Where(m => m.At >= starts[0].FromUtc)
+            .GroupBy(MonthOf(money, m => m.At, starts)).Select(g => new { g.Key, Amount = g.Sum(m => m.Amount) }).ToListAsync(cancellationToken);
 
-        var totalRevenue = payments.Sum(p => p.Amount);
-        var outstanding  = invoices.Sum(i => i.Balance > 0 ? i.Balance : 0);
+        return new RevenueReport(
+            methods.Sum(m => m.Amount), await SumOutstandingAsync(cancellationToken),
+            [.. months.OrderBy(m => m.Key).Select(m => new MonthlyRevenue(starts[m.Key].Month.Year, starts[m.Key].Month.Month, $"{starts[m.Key].Month:yyyy-MM}", m.Amount))],
+            [.. methods.Select(m => new LabelAmount(m.Method, m.Amount)).OrderByDescending(x => x.Amount).ThenBy(x => x.Label)]);
+    }
 
-        var cutoff = clock.Today.AddMonths(-11);
-        var cutoffDate = new DateTime(cutoff.Year, cutoff.Month, 1);
-        var perMonth = payments
-            .Select(p => new { p.Amount, PaidAt = clock.ToLocal(p.PaidAtUtc) })
-            .Where(p => p.PaidAt >= cutoffDate)
-            .GroupBy(p => new { p.PaidAt.Year, p.PaidAt.Month })
-            .Select(g => new MonthlyRevenue(g.Key.Year, g.Key.Month,
-                $"{g.Key.Year}-{g.Key.Month:00}", g.Sum(p => p.Amount)))
-            .OrderBy(x => x.Year).ThenBy(x => x.Month)
-            .ToArray();
+    /// <summary>What is still owed on issued invoices; money paid too much does not lower it.</summary>
+    private Task<decimal> SumOutstandingAsync(CancellationToken cancellationToken) => dbContext.Invoices
+        .Where(i => i.Status != InvoiceStatus.Paid && i.Status != InvoiceStatus.Voided && i.Status != InvoiceStatus.Draft)
+        .Where(i => i.TotalAmount - i.CreditedAmount - i.PaidAmount > 0)
+        .SumAsync(i => i.TotalAmount - i.CreditedAmount - i.PaidAmount, cancellationToken);
 
-        var byMethod = payments
-            .GroupBy(p => p.Method)
-            .Select(g => new LabelAmount(g.Key, g.Sum(p => p.Amount)))
-            .OrderByDescending(x => x.Amount)
-            .ToArray();
+    private async Task<MonthlyCount[]> CountByMonthAsync(IQueryable<DateTime> times, CancellationToken cancellationToken)
+    {
+        var starts = await MonthStartsAsync(times, cancellationToken);
+        if (starts.Count == 0) return [];
+        var months = await times.Where(at => at >= starts[0].FromUtc)
+            .GroupBy(MonthOf(times, at => at, starts)).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(cancellationToken);
+        return [.. months.OrderBy(m => m.Key).Select(m => new MonthlyCount(starts[m.Key].Month.Year, starts[m.Key].Month.Month, $"{starts[m.Key].Month:yyyy-MM}", m.Count))];
+    }
 
-        return new RevenueReport(totalRevenue, outstanding, perMonth, byMethod);
+    /// <summary>When the months of a report begin in the hospital: from eleven months ago to the last one with anything in it.</summary>
+    private async Task<IReadOnlyList<(DateOnly Month, DateTime FromUtc)>> MonthStartsAsync(IQueryable<DateTime> times, CancellationToken cancellationToken)
+    {
+        if (await times.MaxAsync(at => (DateTime?)at, cancellationToken) is not { } last) return [];
+        var (today, until) = (clock.Today, clock.LocalDate(last));
+        var starts = new List<(DateOnly, DateTime)>();
+        for (var month = new DateOnly(today.Year, today.Month, 1).AddMonths(-11); month <= until && starts.Count < 120; month = month.AddMonths(1)) // a mistyped year must not make thousands
+            starts.Add((month, clock.Day(month).FromUtc));
+        return starts;
+    }
+
+    /// <summary>
+    /// Which of the months a time is in, as a condition that the database can group by. The boundaries come from the
+    /// hospital's clock, so the database need not know its time zone.
+    /// </summary>
+    private static Expression<Func<T, int>> MonthOf<T>(IQueryable<T> _, Expression<Func<T, DateTime>> time, IReadOnlyList<(DateOnly Month, DateTime FromUtc)> starts)
+    {
+        Expression month = Expression.Constant(0);
+        for (var i = 1; i < starts.Count; i++)
+            month = Expression.Condition(Expression.GreaterThanOrEqual(time.Body, Expression.Constant(starts[i].FromUtc)), Expression.Constant(i), month);
+        return Expression.Lambda<Func<T, int>>(month, time.Parameters);
     }
 
     public async Task<BedOccupancyReport> GetBedOccupancyReportAsync(CancellationToken cancellationToken = default)
     {
-        var wards = await dbContext.Wards
-            .Include(w => w.Beds).ThenInclude(b => b.Allocations)
-            .Where(w => w.IsActive)
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
-
-        var rows = wards.Select(w =>
+        var wards = await dbContext.Wards.Where(w => w.IsActive).Select(w => new
         {
-            var activeBeds   = w.Beds.Where(b => b.IsActive).ToList();
-            var occupied     = activeBeds.Count(b => b.Allocations.Any(a => a.DischargedAtUtc == null));
-            var total        = activeBeds.Count;
-            var rate         = total > 0 ? Math.Round((decimal)occupied / total * 100, 1) : 0m;
-            return new WardOccupancyRow(w.Id, w.Name, total, occupied, rate);
-        }).ToArray();
+            w.Id, w.Name,
+            Total = w.Beds.Count(b => b.IsActive),
+            Occupied = w.Beds.Count(b => b.IsActive && b.Allocations.Any(a => a.DischargedAtUtc == null))
+        }).ToListAsync(cancellationToken);
+        var rows = wards
+            .Select(w => new WardOccupancyRow(w.Id, w.Name, w.Total, w.Occupied, w.Total > 0 ? Math.Round((decimal)w.Occupied / w.Total * 100, 1) : 0m))
+            .ToArray();
 
         var totalBeds    = rows.Sum(r => r.TotalBeds);
         var occupiedBeds = rows.Sum(r => r.OccupiedBeds);
@@ -183,26 +159,12 @@ public sealed class AnalyticsService(HospitalDbContext dbContext, HospitalClock 
 
     public async Task<InventoryStatusReport> GetInventoryStatusReportAsync(CancellationToken cancellationToken = default)
     {
-        var items = await dbContext.InventoryItems
-            .Where(i => i.IsActive)
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
-
-        var total    = items.Count;
-        var lowItems = items.Where(i => i.CurrentStock <= i.ReorderLevel).ToList();
-
-        var lowSummaries = lowItems
-            .OrderBy(i => i.CurrentStock - i.ReorderLevel)
+        var total = await dbContext.InventoryItems.CountAsync(i => i.IsActive, cancellationToken);
+        var low = await dbContext.InventoryItems
+            .Where(i => i.IsActive && i.CurrentStock <= i.ReorderLevel)
+            .OrderBy(i => i.CurrentStock - i.ReorderLevel).ThenBy(i => i.Name)
             .Select(i => new LowStockItemSummary(i.Id, i.Code, i.Name, i.Unit, i.CurrentStock, i.ReorderLevel))
-            .ToArray();
-
-        return new InventoryStatusReport(total, lowItems.Count, lowSummaries);
-    }
-
-    private static int CalculateAge(DateTime dob, DateTime now)
-    {
-        var age = now.Year - dob.Year;
-        if (now < dob.AddYears(age)) age--;
-        return age;
+            .ToArrayAsync(cancellationToken);
+        return new InventoryStatusReport(total, low.Length, low);
     }
 }

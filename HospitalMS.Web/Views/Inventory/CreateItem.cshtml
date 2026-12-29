@@ -60,7 +60,7 @@
                            value="@(Model?.ReorderLevel ?? 0)" required />
                 </div>
                 <div class="col">
-                    <label class="form-label fw-semibold">Unit Cost ($)</label>
+                    <label class="form-label fw-semibold">Unit Cost@(Hospital.Currency is { } unit ? $" ({unit})" : "")</label>
                     <input name="UnitCost" type="number" min="0" step="0.01" class="form-control"
                            value="@(Model?.UnitCost ?? 0)" required />
                 </div>

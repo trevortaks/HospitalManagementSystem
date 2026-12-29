@@ -4,7 +4,8 @@ public sealed record CreateAppointmentRequest(
     Guid PatientId,
     Guid DoctorUserId,
     DateTime ScheduledAtUtc,
-    int DurationMinutes = 30,
+    /// <summary>Null for the hospital's usual length.</summary>
+    int? DurationMinutes = null,
     string Type = "General",
     string? Reason = null,
     string? Notes = null);

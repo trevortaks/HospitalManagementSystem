@@ -13,7 +13,7 @@ public sealed class SchedulingOptions
 {
     public const string Section = "Scheduling";
 
-    /// <summary>The length of a slot unless the doctor's schedule says otherwise.</summary>
+    /// <summary>The length of a slot unless the doctor's schedule or the Settings page says otherwise.</summary>
     public int DefaultSlotMinutes { get; set; } = 30;
 
     /// <summary>Free times are suggested between these hours; staff and patients may still ask for others.</summary>
@@ -58,7 +58,7 @@ public interface IAvailabilityService
 public sealed record AvailabilityQuery(
     Guid DoctorUserId, int? DurationMinutes = null, Guid? PatientId = null, Guid? ExceptAppointmentId = null);
 
-public sealed class AvailabilityService(HospitalDbContext dbContext, HospitalClock clock, SchedulingOptions options) : IAvailabilityService
+public sealed class AvailabilityService(HospitalDbContext dbContext, HospitalClock clock, SchedulingOptions options, AppointmentPolicy rules) : IAvailabilityService
 {
     public const int MaxDays = 42;
 
@@ -85,7 +85,7 @@ public sealed class AvailabilityService(HospitalDbContext dbContext, HospitalClo
         var leave = await GetLeaveAsync(doctorUserIds, from, to, cancellationToken);
 
         return doctorUserIds.Distinct().ToDictionary(id => id, id => new DoctorCalendar(
-            clock, options.DefaultSlotMinutes,
+            clock, rules.SlotMinutes,
             schedules.Where(s => s.DoctorUserId == id).ToList(),
             changes.Where(c => c.DoctorUserId == id).ToList(),
             leave.Where(l => l.DoctorUserId == id).Select(l => l.Days).ToList()));
@@ -223,7 +223,7 @@ public sealed class AvailabilityService(HospitalDbContext dbContext, HospitalClo
             {
                 var wanted = new Interval<DateTime>(start, start.AddMinutes(minutes));
                 if (start < earliest || start > latest || busy.Any(wanted.Overlaps)) continue;
-                times.Add(new AvailableTime(wanted.Start, wanted.End, clock.ToLocal(start).ToString("HH:mm")));
+                times.Add(new AvailableTime(wanted.Start, wanted.End, clock.ToLocal(start).ToString(clock.TimeFormat)));
             }
         }
         return times;

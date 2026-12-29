@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using HospitalMS.API.Infrastructure;
 using HospitalMS.Business;
 using HospitalMS.Business.Services;
+using HospitalMS.Business.Sms;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Extensions;
 using HospitalMS.Common.RateLimiting;
@@ -10,6 +11,9 @@ using HospitalMS.Data.Extensions;
 using HospitalMS.ServiceDefaults.Extensions;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.OpenApi;
+
+if (args.Contains(DatabaseCheckCommand.Name)) return await DatabaseCheckCommand.RunAsync(args);
+if (args.Contains(ResetSecondFactorCommand.Name)) return await ResetSecondFactorCommand.RunAsync(args);
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,6 +25,8 @@ builder.Services.AddHospitalSecurity(builder.Configuration, builder.Environment)
 builder.Services.AddCurrentAccountCheck();
 builder.Services.AddSingleton<AdminSetupGate>();
 builder.Services.AddHospitalBusinessServices();
+builder.Services.AddHostedService<AccountMailWorker>();
+if (builder.Configuration.GetValue("Messages:Worker", true)) builder.Services.AddHostedService<MessageWorker>();
 
 // The API only ever sees the web app's address, so sign-ins are limited per username here and
 // per client address in HospitalMS.Web.
@@ -38,6 +44,13 @@ builder.Services.AddRateLimiter(opts =>
     });
     // Everyone shares this one; HospitalMS.Web also limits each address.
     opts.AddFixedWindowLimiter("sign-up", limiter =>
+    {
+        limiter.PermitLimit = 60;
+        limiter.Window = TimeSpan.FromMinutes(1);
+        limiter.QueueLimit = 0;
+    });
+    // Forgotten passwords and links from emails. Emails are also limited per account, see AccountRecoveryService.
+    opts.AddFixedWindowLimiter("recovery", limiter =>
     {
         limiter.PermitLimit = 60;
         limiter.Window = TimeSpan.FromMinutes(1);
@@ -68,6 +81,8 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 var app = builder.Build();
+_ = app.Services.GetRequiredService<AccountOptions>(); // a wrong setting stops the start, not the first visitor
+_ = app.Services.GetRequiredService<SmsOptions>();
 
 if (app.Environment.IsDevelopment())
 {
@@ -103,7 +118,7 @@ if (HasHttpsEndpoint(builder.Configuration))
 app.UseRouting();
 app.UseRateLimiter();
 app.UseHospitalSecurity();
-app.UseHospitalTimeZone();
+app.UseHospitalConfig();
 // Signed-in users only, unless an endpoint says [AllowAnonymous].
 app.MapControllers().RequireAuthorization();
 app.MapDefaultHealthChecks();
@@ -112,6 +127,7 @@ await app.Services.InitializeHospitalDatabaseAsync();
 await app.Services.EnableOverlapConstraintIfConfiguredAsync(app.Configuration);
 
 app.Run();
+return 0;
 
 static bool HasHttpsEndpoint(IConfiguration configuration)
 {

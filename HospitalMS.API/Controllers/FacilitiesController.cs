@@ -50,6 +50,10 @@ public sealed class FacilitiesController(IFacilitiesService facilitiesService) :
     public async Task<IActionResult> GetEquipment([FromQuery] string? status, CancellationToken ct)
         => Ok(await facilitiesService.GetAllEquipmentAsync(status, ct));
 
+    [HttpGet("equipment/search")]
+    public async Task<IActionResult> SearchEquipment([FromQuery] ListQuery query, CancellationToken cancellationToken) =>
+        Ok(await facilitiesService.SearchEquipmentAsync(query, cancellationToken));
+
     [HttpGet("equipment/{id:guid}")]
     public async Task<IActionResult> GetEquipmentById(Guid id, CancellationToken ct)
     {
@@ -89,6 +93,10 @@ public sealed class FacilitiesController(IFacilitiesService facilitiesService) :
     [HttpGet("maintenance-requests")]
     public async Task<IActionResult> GetMaintenanceRequests([FromQuery] string? status, CancellationToken ct)
         => Ok(await facilitiesService.GetAllRequestsAsync(status, ct));
+
+    [HttpGet("maintenance-requests/search")]
+    public async Task<IActionResult> SearchRequests([FromQuery] ListQuery query, CancellationToken cancellationToken) =>
+        Ok(await facilitiesService.SearchRequestsAsync(query, cancellationToken));
 
     [HttpGet("maintenance-requests/open")]
     public async Task<IActionResult> GetOpenRequests(CancellationToken ct)

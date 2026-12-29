@@ -28,7 +28,7 @@ else
                     var here = v.ArrivedAtUtc is not null && !AppointmentStatus.IsFinal(v.Status);
                     <tr>
                         <td class="visit-number">@(v.QueueNumber?.ToString() ?? "–")</td>
-                        <td class="fw-semibold text-nowrap">@Clock.ToLocal(v.ScheduledAtUtc).ToString("HH:mm")</td>
+                        <td class="fw-semibold text-nowrap">@Clock.ToLocal(v.ScheduledAtUtc).ToString(Clock.TimeFormat)</td>
                         <td>
                             <a asp-controller="Patients" asp-action="Details" asp-route-id="@v.PatientId" class="patient-name text-decoration-none">@v.PatientName</a>
                             <div class="patient-mrn">@v.PatientMrn@(Model.ShowPhone && v.PatientPhone is not null ? $" · {v.PatientPhone}" : "")</div>
@@ -41,7 +41,7 @@ else
                         <td class="text-nowrap">
                             @if (v.ArrivedAtUtc is { } arrived)
                             {
-                                @Clock.ToLocal(arrived).ToString("HH:mm")
+                                @Clock.ToLocal(arrived).ToString(Clock.TimeFormat)
                                 if (here) { <div class="patient-mrn">@ViewHelpers.Since(arrived, Clock.UtcNow) ago</div> }
                             }
                             else

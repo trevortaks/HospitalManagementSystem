@@ -14,7 +14,7 @@ namespace HospitalMS.Web.Controllers;
 
 [Route("appointments")]
 [RequireSession]
-public sealed class AppointmentsController(IHttpClientFactory f, HospitalClock clock) : AppController(f)
+public sealed class AppointmentsController(IHttpClientFactory f, HospitalClock clock, AppointmentPolicy rules) : AppController(f)
 {
     private const int PageSize = 25;
 
@@ -114,7 +114,7 @@ public sealed class AppointmentsController(IHttpClientFactory f, HospitalClock c
         }
 
         form.StartsAt = start ?? clock.Today.AddDays(1).ToDateTime(new TimeOnly(9, 0));
-        form.EndsAt = form.StartsAt.Value.AddMinutes(minutes is >= 5 and <= 480 ? minutes.Value : 30);
+        form.EndsAt = form.StartsAt.Value.AddMinutes(minutes is >= 5 and <= 480 ? minutes.Value : rules.DurationMinutes);
         return View(form);
     }
 
@@ -160,7 +160,7 @@ public sealed class AppointmentsController(IHttpClientFactory f, HospitalClock c
         {
             id = p.Id,
             label = $"{p.Name} ({p.MedicalRecordNumber})",
-            detail = $"Born {p.DateOfBirth:d MMM yyyy}"
+            detail = $"Born {p.DateOfBirth.ToString(clock.DateFormat)}"
         }));
     }
 

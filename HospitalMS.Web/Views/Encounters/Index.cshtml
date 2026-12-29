@@ -32,6 +32,7 @@
     </a>
 </div>
 
+<partial name="_OnlyOne" model="@(("doctorId", Model.Result.Items.FirstOrDefault()?.AttendingDoctorName))" />
 <partial name="_ListFilter" model="@Model.Filter("Name, MRN or complaint…", [HospitalMS.Business.Models.EncounterState.Open, HospitalMS.Business.Models.EncounterState.Closed])" />
 
 <div class="dash-card">
@@ -82,8 +83,8 @@
                             <td>@e.AttendingDoctorName</td>
                             <td><span class="pt-mrn-badge">@e.EncounterType</span></td>
                             <td>
-                                <div class="pt-fullname">@Clock.ToLocal(e.StartedAtUtc).ToString("MMM d, yyyy")</div>
-                                <div class="pt-mrn-sub">@Clock.ToLocal(e.StartedAtUtc).ToString("h:mm tt") @Clock.ZoneName</div>
+                                <div class="pt-fullname">@Clock.ToLocal(e.StartedAtUtc).ToString(Clock.DateFormat)</div>
+                                <div class="pt-mrn-sub">@Clock.ToLocal(e.StartedAtUtc).ToString(Clock.TimeFormat) @Clock.ZoneName</div>
                             </td>
                             <td class="text-truncate" style="max-width:200px">
                                 @(string.IsNullOrEmpty(e.ChiefComplaint) ? "—" : e.ChiefComplaint)

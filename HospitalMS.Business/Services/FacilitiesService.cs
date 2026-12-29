@@ -12,7 +12,7 @@ public sealed class FacilitiesService(HospitalDbContext dbContext) : IFacilities
     public async Task<IReadOnlyList<RoomResponse>> GetAllRoomsAsync(bool? activeOnly = null, CancellationToken cancellationToken = default)
     {
         var query = dbContext.Rooms.AsNoTracking()
-            .Include(r => r.MaintenanceRequests)
+            .Include(r => r.MaintenanceRequests.Where(m => m.Status == MaintenanceRequestStatus.Open || m.Status == MaintenanceRequestStatus.InProgress))
             .AsQueryable();
         if (activeOnly == true) query = query.Where(r => r.IsActive);
         var rooms = await query.OrderBy(r => r.RoomNumber).ToListAsync(cancellationToken);
@@ -67,6 +67,25 @@ public sealed class FacilitiesService(HospitalDbContext dbContext) : IFacilities
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(e => e.Status == status);
         var items = await query.OrderBy(e => e.Name).ToListAsync(cancellationToken);
         return items.Select(ToEquipmentResponse).ToArray();
+    }
+
+    public async Task<PagedResult<EquipmentResponse>> SearchEquipmentAsync(ListQuery list, CancellationToken cancellationToken = default)
+    {
+        IQueryable<Equipment> query = dbContext.Equipment.AsNoTracking().Include(e => e.LocationRoom);
+        if (!string.IsNullOrWhiteSpace(list.Status)) query = query.Where(x => x.Status == list.Status);
+        foreach (var word in Paging.Words(list.Text))
+            query = query.Where(x => x.Name.ToLower().Contains(word) || x.Code.ToLower().Contains(word) || x.EquipmentType.ToLower().Contains(word)
+                || (x.SerialNumber != null && x.SerialNumber.ToLower().Contains(word)));
+
+        var sorted = list.Sort switch
+        {
+            "code" => query.By(x => x.Code, list.Desc),
+            "type" => query.By(x => x.EquipmentType, list.Desc),
+            "status" => query.By(x => x.Status, list.Desc),
+            "due" => query.By(x => x.NextMaintenanceDue, list.Desc),
+            _ => query.By(x => x.Name, list.Desc)
+        };
+        return await sorted.ToPageAsync(list.Page, list.PageSize, ToEquipmentResponse, cancellationToken);
     }
 
     public async Task<EquipmentResponse?> GetEquipmentByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -151,6 +170,26 @@ public sealed class FacilitiesService(HospitalDbContext dbContext) : IFacilities
         return requests.Select(ToRequestResponse).ToArray();
     }
 
+    public async Task<PagedResult<MaintenanceRequestResponse>> SearchRequestsAsync(ListQuery list, CancellationToken cancellationToken = default)
+    {
+        IQueryable<MaintenanceRequest> query = dbContext.MaintenanceRequests.AsNoTracking()
+            .Include(m => m.Room).Include(m => m.Equipment).Include(m => m.RequestedByUser).Include(m => m.AssignedToUser);
+        if (!string.IsNullOrWhiteSpace(list.Status)) query = query.Where(x => x.Status == list.Status);
+        foreach (var word in Paging.Words(list.Text))
+            query = query.Where(x => x.Title.ToLower().Contains(word) || (x.Room != null && x.Room.Name.ToLower().Contains(word))
+                || (x.Equipment != null && x.Equipment.Name.ToLower().Contains(word)));
+
+        var sorted = list.Sort switch
+        {
+            "title" => query.By(x => x.Title, list.Desc),
+            "type" => query.By(x => x.RequestType, list.Desc),
+            "status" => query.By(x => x.Status, list.Desc),
+            "requested" => query.By(x => x.RequestedAtUtc, list.Desc),
+            _ => query.OrderByDescending(x => x.RequestedAtUtc)
+        };
+        return await sorted.ToPageAsync(list.Page, list.PageSize, ToRequestResponse, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<MaintenanceRequestResponse>> GetOpenRequestsAsync(CancellationToken cancellationToken = default)
     {
         var requests = await dbContext.MaintenanceRequests.AsNoTracking()
@@ -167,7 +206,7 @@ public sealed class FacilitiesService(HospitalDbContext dbContext) : IFacilities
 
     public async Task<MaintenanceRequestResponse?> GetRequestByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var request = await LoadRequestAsync(id, cancellationToken);
+        var request = await FindRequestAsync(id, cancellationToken);
         return request is null ? null : ToRequestResponse(request);
     }
 
@@ -190,7 +229,7 @@ public sealed class FacilitiesService(HospitalDbContext dbContext) : IFacilities
         };
         dbContext.MaintenanceRequests.Add(entity);
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToRequestResponse(await LoadRequestAsync(entity.Id, cancellationToken)!);
+        return ToRequestResponse(await LoadRequestAsync(entity.Id, cancellationToken));
     }
 
     public async Task<MaintenanceRequestResponse> AssignRequestAsync(
@@ -205,7 +244,7 @@ public sealed class FacilitiesService(HospitalDbContext dbContext) : IFacilities
         entity.ScheduledDate    = request.ScheduledDate ?? entity.ScheduledDate;
         entity.Status           = MaintenanceRequestStatus.InProgress;
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToRequestResponse(await LoadRequestAsync(id, cancellationToken)!);
+        return ToRequestResponse(await LoadRequestAsync(id, cancellationToken));
     }
 
     public async Task<MaintenanceRequestResponse> ResolveRequestAsync(
@@ -229,7 +268,7 @@ public sealed class FacilitiesService(HospitalDbContext dbContext) : IFacilities
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToRequestResponse(await LoadRequestAsync(id, cancellationToken)!);
+        return ToRequestResponse(await LoadRequestAsync(id, cancellationToken));
     }
 
     public async Task<MaintenanceRequestResponse> CloseRequestAsync(Guid id, CancellationToken cancellationToken = default)
@@ -241,18 +280,22 @@ public sealed class FacilitiesService(HospitalDbContext dbContext) : IFacilities
 
         entity.Status = MaintenanceRequestStatus.Closed;
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToRequestResponse(await LoadRequestAsync(id, cancellationToken)!);
+        return ToRequestResponse(await LoadRequestAsync(id, cancellationToken));
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private async Task<MaintenanceRequest?> LoadRequestAsync(Guid id, CancellationToken ct) =>
+    private async Task<MaintenanceRequest?> FindRequestAsync(Guid id, CancellationToken ct) =>
         await dbContext.MaintenanceRequests.AsNoTracking()
             .Include(m => m.Room)
             .Include(m => m.Equipment)
             .Include(m => m.RequestedByUser)
             .Include(m => m.AssignedToUser)
             .FirstOrDefaultAsync(m => m.Id == id, ct);
+
+    /// <summary>One that is known to be there, because it was just saved.</summary>
+    private async Task<MaintenanceRequest> LoadRequestAsync(Guid id, CancellationToken ct) =>
+        await FindRequestAsync(id, ct) ?? throw new KeyNotFoundException($"Request '{id}' was not found.");
 
     private static RoomResponse ToRoomResponse(Room r) =>
         new(r.Id, r.Name, r.RoomNumber, r.RoomType, r.FloorNumber, r.Building,

@@ -76,3 +76,9 @@ public record HRSummary(
     int TotalDepartments,
     IReadOnlyList<LabelCount> EmployeesByDepartment,
     IReadOnlyList<LabelCount> EmployeesByType);
+
+public static class EmployeeFilter
+{
+    /// <summary>In place of a status: everyone who still works here.</summary>
+    public const string Current = "Current";
+}

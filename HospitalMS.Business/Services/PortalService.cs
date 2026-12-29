@@ -10,11 +10,8 @@ namespace HospitalMS.Business.Services;
 
 public sealed class PortalService(
     HospitalDbContext dbContext, IAppointmentScheduler scheduler, IAvailabilityService availability,
-    HospitalClock clock, ICurrentUser currentUser) : IPortalService
+    HospitalClock clock, AppointmentPolicy rules, ICurrentUser currentUser) : IPortalService
 {
-    /// <summary>How long before the start a patient may still cancel or move an appointment online.</summary>
-    public static readonly TimeSpan ChangeNotice = TimeSpan.FromHours(2);
-
     private const int MaxReasonLength = AppointmentScheduler.MaxReasonLength;
     private const string CancelledByPatient = "Cancelled by the patient";
 
@@ -73,7 +70,7 @@ public sealed class PortalService(
                      && a.Status != AppointmentStatus.NoShow)
             .OrderBy(a => a.ScheduledAtUtc)
             .Take(5)
-            .Select(a => ToAppointmentResponse(a, now))
+            .Select(a => ToAppointmentResponse(a, now, rules))
             .ToListAsync(cancellationToken);
 
         var activePrescriptions = await dbContext.Prescriptions
@@ -107,7 +104,7 @@ public sealed class PortalService(
             .Include(a => a.DoctorUser)
             .Where(a => a.PatientId == patientId.Value)
             .OrderByDescending(a => a.ScheduledAtUtc)
-            .Select(a => ToAppointmentResponse(a, now))
+            .Select(a => ToAppointmentResponse(a, now, rules))
             .ToListAsync(cancellationToken);
     }
 
@@ -134,19 +131,19 @@ public sealed class PortalService(
             PatientId = patientId.Value,
             DoctorUserId = request.DoctorUserId,
             ScheduledAtUtc = request.ScheduledAtUtc,
-            DurationMinutes = request.DurationMinutes,
+            DurationMinutes = request.DurationMinutes ?? rules.DurationMinutes,
             Type = request.Type,
             Reason = request.Reason
         };
         dbContext.RecordStatus(appointment, AppointmentStatus.Scheduled, currentUser, null, clock.UtcNow);
         dbContext.Appointments.Add(appointment);
-        await scheduler.SaveAsync(appointment, SchedulingPolicy.Portal, cancellationToken: cancellationToken);
+        await scheduler.SaveAsync(appointment, SchedulingPolicy.ForPatients(rules), TellAsync(appointment, NotificationKind.AppointmentBooked), cancellationToken);
         return appointment.Id;
     }
 
     public async Task CancelAppointmentAsync(Guid userId, Guid appointmentId, string? reason, CancellationToken cancellationToken = default)
     {
-        var appointment = await GetChangeableAsync(userId, appointmentId, cancellationToken);
+        var appointment = await GetChangeableAsync(userId, appointmentId, rules.CancellationNoticeHours, cancellationToken);
 
         reason = reason?.Trim();
         if (reason?.Length > MaxReasonLength - CancelledByPatient.Length - 2)
@@ -154,13 +151,14 @@ public sealed class PortalService(
 
         appointment.CancelledReason = string.IsNullOrEmpty(reason) ? CancelledByPatient : $"{CancelledByPatient}: {reason}";
         dbContext.RecordStatus(appointment, AppointmentStatus.Cancelled, currentUser, appointment.CancelledReason, clock.UtcNow);
+        await TellAsync(appointment, NotificationKind.AppointmentCancelled)(cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
     public async Task RescheduleAppointmentAsync(
         Guid userId, Guid appointmentId, DateTime scheduledAtUtc, CancellationToken cancellationToken = default)
     {
-        var appointment = await GetChangeableAsync(userId, appointmentId, cancellationToken);
+        var appointment = await GetChangeableAsync(userId, appointmentId, rules.RescheduleNoticeHours, cancellationToken);
 
         scheduledAtUtc = AppointmentScheduler.AsUtc(scheduledAtUtc);
         var before = appointment.ScheduledAtUtc;
@@ -168,21 +166,24 @@ public sealed class PortalService(
         dbContext.RecordStatus(
             appointment, AppointmentStatus.Scheduled, currentUser,
             $"By the patient: {AppointmentService.DescribeMove(before, scheduledAtUtc, clock)}", clock.UtcNow);
-        await scheduler.SaveAsync(appointment, SchedulingPolicy.Portal, cancellationToken: cancellationToken);
+        await scheduler.SaveAsync(appointment, SchedulingPolicy.ForPatients(rules), TellAsync(appointment, NotificationKind.AppointmentMoved), cancellationToken);
     }
+
+    private Func<CancellationToken, Task> TellAsync(Appointment appointment, string kind) =>
+        ct => dbContext.TellAboutAppointmentAsync(appointment, kind, currentUser.Id, clock, ct);
 
     public async Task<AvailableDay?> GetAvailableTimesAsync(
         Guid userId, Guid doctorUserId, DateOnly date, int? durationMinutes, Guid? exceptAppointmentId, CancellationToken cancellationToken = default)
     {
         var query = await ToQueryAsync(userId, doctorUserId, durationMinutes, exceptAppointmentId, cancellationToken);
-        return query is null ? null : await availability.GetDayAsync(query, date, SchedulingPolicy.Portal, cancellationToken);
+        return query is null ? null : await availability.GetDayAsync(query, date, SchedulingPolicy.ForPatients(rules), cancellationToken);
     }
 
     public async Task<IReadOnlyList<AvailableDaySummary>?> GetAvailableDaysAsync(
         Guid userId, Guid doctorUserId, DateOnly from, int days, int? durationMinutes, Guid? exceptAppointmentId, CancellationToken cancellationToken = default)
     {
         var query = await ToQueryAsync(userId, doctorUserId, durationMinutes, exceptAppointmentId, cancellationToken);
-        return query is null ? null : await availability.GetDaysAsync(query, from, days, SchedulingPolicy.Portal, cancellationToken);
+        return query is null ? null : await availability.GetDaysAsync(query, from, days, SchedulingPolicy.ForPatients(rules), cancellationToken);
     }
 
     private async Task<AvailabilityQuery?> ToQueryAsync(
@@ -196,7 +197,8 @@ public sealed class PortalService(
         return new AvailabilityQuery(doctorUserId, durationMinutes, patientId, exceptAppointmentId);
     }
 
-    private async Task<Appointment> GetChangeableAsync(Guid userId, Guid appointmentId, CancellationToken cancellationToken)
+    private async Task<Appointment> GetChangeableAsync(
+        Guid userId, Guid appointmentId, int noticeHours, CancellationToken cancellationToken)
     {
         var patientId = await ResolvePatientIdAsync(userId, cancellationToken);
         var appointment = patientId is null ? null : await dbContext.Appointments
@@ -205,15 +207,15 @@ public sealed class PortalService(
         // The same answer for someone else's appointment as for none, so ids reveal nothing.
         if (appointment is null)
             throw new KeyNotFoundException($"Appointment '{appointmentId}' was not found.");
-        if (!CanChange(appointment, clock.UtcNow))
-            throw new InvalidOperationException(
-                $"This appointment can no longer be changed online. Changes close {ChangeNotice.TotalHours:0} hours before it starts; please call the hospital.");
+        if (!CanChange(appointment, clock.UtcNow, noticeHours))
+            throw new InvalidOperationException("This appointment can no longer be changed online. "
+                + (noticeHours == 0 ? "" : $"Changes close {noticeHours} hour{(noticeHours == 1 ? "" : "s")} before it starts; ") + "please call the hospital.");
         return appointment;
     }
 
-    private static bool CanChange(Appointment a, DateTime nowUtc) =>
+    private static bool CanChange(Appointment a, DateTime nowUtc, int noticeHours) =>
         a.Status is AppointmentStatus.Scheduled or AppointmentStatus.Confirmed
-        && a.ScheduledAtUtc >= nowUtc + ChangeNotice;
+        && a.ScheduledAtUtc >= nowUtc.AddHours(noticeHours);
 
     public async Task<IReadOnlyList<PortalEncounterResponse>?> GetEncountersAsync(Guid userId, CancellationToken cancellationToken = default)
     {
@@ -276,9 +278,10 @@ public sealed class PortalService(
         p.AddressLine1, p.City, p.PostalCode, p.Country,
         p.EmergencyContactName, p.EmergencyContactPhone);
 
-    private static PortalAppointmentResponse ToAppointmentResponse(Appointment a, DateTime nowUtc) => new(
+    private static PortalAppointmentResponse ToAppointmentResponse(Appointment a, DateTime nowUtc, AppointmentPolicy rules) => new(
         a.Id, a.ScheduledAtUtc, a.DurationMinutes, a.Status, a.Type,
-        a.Reason, PersonName.Of(a.DoctorUser), CanChange(a, nowUtc), a.DoctorUserId);
+        a.Reason, PersonName.Of(a.DoctorUser), 
+        CanChange(a, nowUtc, rules.RescheduleNoticeHours), CanChange(a, nowUtc, rules.CancellationNoticeHours), a.DoctorUserId);
 
     private static PortalEncounterResponse ToEncounterResponse(ClinicalEncounter e) => new(
         e.Id, e.StartedAtUtc, e.EndedAtUtc, e.EncounterType,

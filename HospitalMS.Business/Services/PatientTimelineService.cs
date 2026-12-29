@@ -20,7 +20,8 @@ public interface IPatientTimelineService
     Task<PatientTimeline?> GetOwnAsync(TimelineQuery query, CancellationToken cancellationToken = default);
 }
 
-public sealed class PatientTimelineService(HospitalDbContext dbContext, ICurrentUser currentUser) : IPatientTimelineService
+public sealed class PatientTimelineService(
+    HospitalDbContext dbContext, ICurrentUser currentUser, HospitalIdentity hospital) : IPatientTimelineService
 {
     private const int MaxTake = 100;
 
@@ -197,13 +198,28 @@ public sealed class PatientTimelineService(HospitalDbContext dbContext, ICurrent
                     .OrderByDescending(i => i.CreatedAtUtc).Take(limit)
                     .Select(i => new { i.Id, i.CreatedAtUtc, i.InvoiceNumber, i.TotalAmount, i.Status })
                     .ToListAsync(cancellationToken))
-                .Select(i => new TimelineEvent(i.CreatedAtUtc, TimelineEventType.Billing, $"Invoice {i.InvoiceNumber}", $"Total {i.TotalAmount:N2}", i.Status, null, i.Id)));
+                .Select(i => new TimelineEvent(i.CreatedAtUtc, TimelineEventType.Billing, $"Invoice {i.InvoiceNumber}", $"Total {hospital.Money(i.TotalAmount)}", i.Status, null, i.Id)));
             events.AddRange((await dbContext.Payments.AsNoTracking()
                     .Where(p => p.Invoice.PatientId == patientId && p.PaidAtUtc < before && p.PaidAtUtc >= from)
                     .OrderByDescending(p => p.PaidAtUtc).Take(limit)
                     .Select(p => new { p.InvoiceId, p.PaidAtUtc, p.Amount, p.Method, p.Invoice.InvoiceNumber })
                     .ToListAsync(cancellationToken))
-                .Select(p => new TimelineEvent(p.PaidAtUtc, TimelineEventType.Billing, $"Payment for {p.InvoiceNumber}", $"{p.Amount:N2} by {p.Method}", null, null, p.InvoiceId)));
+                .Select(p => new TimelineEvent(p.PaidAtUtc, TimelineEventType.Billing, $"Payment for {p.InvoiceNumber}", $"{hospital.Money(p.Amount)} by {p.Method}", null, null, p.InvoiceId)));
+            events.AddRange((await dbContext.PaymentAdjustments.AsNoTracking()
+                    .Where(a => a.Invoice.PatientId == patientId && a.CreatedAtUtc < before && a.CreatedAtUtc >= from)
+                    .OrderByDescending(a => a.CreatedAtUtc).Take(limit)
+                    .Select(a => new { a.InvoiceId, a.CreatedAtUtc, a.Amount, a.Kind, a.Refund.Number, a.Invoice.InvoiceNumber })
+                    .ToListAsync(cancellationToken))
+                .Select(a => new TimelineEvent(a.CreatedAtUtc, TimelineEventType.Billing,
+                    $"{(a.Kind switch { AdjustmentKind.Refund => "Refund", AdjustmentKind.Reversal => "Payment reversed", _ => "Refund failed" })} for {a.InvoiceNumber}",
+                    $"{hospital.Money(Math.Abs(a.Amount))} · {a.Number}", null, null, a.InvoiceId)));
+            events.AddRange((await dbContext.CreditNotes.AsNoTracking()
+                    .Where(n => n.Invoice.PatientId == patientId && n.Status == CreditNoteStatus.Approved && n.DecidedAtUtc < before && n.DecidedAtUtc >= from)
+                    .OrderByDescending(n => n.DecidedAtUtc).Take(limit)
+                    .Select(n => new { n.InvoiceId, n.DecidedAtUtc, n.Amount, n.Number, n.Invoice.InvoiceNumber })
+                    .ToListAsync(cancellationToken))
+                .Select(n => new TimelineEvent(n.DecidedAtUtc!.Value, TimelineEventType.Billing, $"Credit note for {n.InvoiceNumber}",
+                    $"{hospital.Money(n.Amount)} · {n.Number}", null, null, n.InvoiceId)));
         }
 
         var ordered = events.OrderByDescending(e => e.AtUtc).ToList();

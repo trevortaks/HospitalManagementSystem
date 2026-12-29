@@ -1,14 +1,27 @@
 @model ListFilter
-@{ var q = Model.Query; }
+@{
+    var q = Model.Query;
+    var own = Model.Choices.Select(c => c.Name).Concat(["text", "status", "page"]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    var query = Context.Request.Query;
+    var filtered = Model.Filtered || Model.Choices.Any(c => !string.IsNullOrEmpty(query[c.Name]));
+}
 <form method="get" class="filter-bar" role="search">
-    @if (q.PatientId is not null) { <input type="hidden" name="patientId" value="@q.PatientId" /> }
-    @if (q.EncounterId is not null) { <input type="hidden" name="encounterId" value="@q.EncounterId" /> }
-    @if (!string.IsNullOrEmpty(q.Sort)) { <input type="hidden" name="sort" value="@q.Sort" /> }
-    @if (q.Desc) { <input type="hidden" name="desc" value="true" /> }
+    @* What the list is limited to otherwise, and its order, stay as they are. *@
+    @foreach (var (key, value) in query.Where(p => !own.Contains(p.Key))) { <input type="hidden" name="@key" value="@value" /> }
     <div class="filter-field filter-field--wide">
         <label class="pf-label" for="listText">Search</label>
         <input id="listText" name="text" type="search" class="pf-input" value="@q.Text" maxlength="100" placeholder="@Model.Placeholder" />
     </div>
+    @foreach (var c in Model.Choices)
+    {
+        <div class="filter-field">
+            <label class="pf-label" for="list-@c.Name">@c.Label</label>
+            <select id="list-@c.Name" name="@c.Name" class="pf-input">
+                <option value="">@c.All</option>
+                @foreach (var (value, text) in c.Options) { <option value="@value" selected="@string.Equals(value, query[c.Name], StringComparison.OrdinalIgnoreCase)">@text</option> }
+            </select>
+        </div>
+    }
     @if (Model.Statuses.Count > 0)
     {
         <div class="filter-field">
@@ -21,6 +34,6 @@
     }
     <div class="filter-actions">
         <button type="submit" class="btn-primary-dash">Search</button>
-        @if (Model.Filtered) { <a href="@ViewHelpers.UrlWith(Context.Request, ("text", null), ("status", null), ("page", null))" class="pf-btn-cancel">Clear</a> }
+        @if (filtered) { <a href="@ViewHelpers.UrlWith(Context.Request, [("text", null), ("status", null), ("page", null), .. Model.Choices.Select(c => (c.Name, (string?)null))])" class="pf-btn-cancel">Clear</a> }
     </div>
 </form>

@@ -35,8 +35,17 @@ No secret needs to be set up for this. Open `/auth/register` to create the first
 | Lab, imaging, doctors | `/results` | Orders waiting, results and their review |
 | Pharmacy | `/prescriptions/queue`, `/inventory/checks` | Dispensing from stock; shortages and batches that expire |
 | Accounts | `/billing/unbilled` | Drafts to issue, charges that need a decision, finished encounters without an invoice |
+| Accounts | `/finance/refunds`, `/finance/credit-notes` | Refunds, reversed payments and credit notes: asked for on the invoice, approved, printed |
+| Accounts | `/finance/cashier` | Own cash shift: open, count, close; `/finance/shifts` for review and reports |
+| Accounts | `/finance/reports` | Collections, revenue, outstanding balances, corrections and shifts |
+| Admins | `/finance/rules` | Who approves refunds, cash rules, payment methods, age groups of debts |
 | Everyone who books | `/appointments/calendar` | Day, week and month, with free times |
-| Admins | `/settings` | The hospital's time zone |
+| Admins | `/settings` | Hospital details, logo, currency, date display, appointment rules and time zone |
+| Admins | `/users` | Accounts: search, profile, activation, new passwords, sessions, history |
+| Everyone | `/account` | Own password, confirming the email address, authenticator app |
+| Everyone | `/notifications` | What happened to oneself, and which of it to be told; the bell also shows the work that waits |
+| Admins | `/settings/messages`, `/messages` | Which emails and text messages patients get, their words, and what became of each |
+| Admins | `/system-status` | Whether the backups are in order |
 | Admins | `/billing/automatic-charges` | Which charge item each consultation, test, examination medication and night in the hospital puts on the draft invoice |
 | Nurses, doctors | `/inpatients` | Admission, notes, medication, transfer, discharge summary; `/inpatients/medication` lists the doses due per ward |
 | Admins, doctors | `/schedules` | Working hours, breaks and days off |
@@ -48,6 +57,8 @@ Completed, or ends as Cancelled or No show. `AppointmentLifecycle` holds the rul
 
 - [DOCKER.md](DOCKER.md)
 - [DEPLOYMENT.md](DEPLOYMENT.md)
+- [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md)
 - [TESTING.md](TESTING.md)
+- [PERFORMANCE.md](PERFORMANCE.md)
 - [SECURITY.md](SECURITY.md)
 - [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md)

@@ -1,10 +1,9 @@
-@model IReadOnlyList<HospitalMS.Business.Models.EquipmentResponse>
+@model ListPage<HospitalMS.Business.Models.EquipmentResponse>
 @using HospitalMS.Business.Models
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Equipment";
     ViewData["ActivePage"] = "Facilities";
-    var currentStatus = (string?)ViewBag.Status;
     var rooms = (IReadOnlyList<RoomResponse>)ViewBag.Rooms;
     var statuses = new[] { "Active", "UnderMaintenance", "Decommissioned" };
 }
@@ -20,17 +19,9 @@
     </div>
 </div>
 
-<div class="d-flex gap-2 mb-4 flex-wrap">
-    <a asp-controller="Facilities" asp-action="Equipment"
-       class="btn btn-sm @(currentStatus is null ? "btn-primary" : "btn-outline-secondary")">All</a>
-    @foreach (var s in statuses)
-    {
-        <a asp-controller="Facilities" asp-action="Equipment" asp-route-status="@s"
-           class="btn btn-sm @(currentStatus == s ? "btn-primary" : "btn-outline-secondary")">@s</a>
-    }
-</div>
+<partial name="_ListFilter" model="@Model.Filter("Name, code, type or serial number…", statuses)" />
 
-@if (!Model.Any())
+@if (Model.Result.Total == 0)
 {
     <div class="alert alert-info">No equipment found.</div>
 }
@@ -40,12 +31,12 @@ else
         <table class="table table-hover align-middle">
             <thead class="table-light">
                 <tr>
-                    <th>Code</th><th>Name</th><th>Type</th><th>Location</th>
-                    <th>Status</th><th>Next Maintenance</th><th>Actions</th>
+                    <th sort-by="code">Code</th><th sort-by="name">Name</th><th sort-by="type">Type</th><th>Location</th>
+                    <th sort-by="status">Status</th><th sort-by="due">Next Maintenance</th><th>Actions</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach (var e in Model)
+                @foreach (var e in Model.Result.Items)
                 {
                     var statusClass = e.Status switch
                     {
@@ -62,7 +53,7 @@ else
                         <td class="small">@(e.LocationRoomName ?? "—")</td>
                         <td><span class="badge @statusClass">@e.Status</span></td>
                         <td class="small @(maintenanceDue ? "text-danger fw-semibold" : "text-muted")">
-                            @(e.NextMaintenanceDue?.ToString("dd MMM yyyy") ?? "—")
+                            @(e.NextMaintenanceDue?.ToString(Clock.DateFormat) ?? "—")
                         </td>
                         <td>
                             <div class="d-flex gap-1 flex-wrap">
@@ -81,6 +72,7 @@ else
             </tbody>
         </table>
     </div>
+    <partial name="_Pager" model="@Model.Pager("piece of equipment", "pieces of equipment")" />
 }
 
 <!-- Create Equipment Modal -->

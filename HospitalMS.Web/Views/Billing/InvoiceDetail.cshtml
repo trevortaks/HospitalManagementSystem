@@ -1,4 +1,5 @@
 @model HospitalMS.Business.Models.InvoiceResponse
+@using HospitalMS.Business.Models
 @using HospitalMS.Data.Persistence.Entities
 <link rel="stylesheet" href="~/css/invoice-print.css" asp-append-version="true" />
 @{
@@ -7,6 +8,10 @@
     var chargeItems  = ViewBag.ChargeItems  as IReadOnlyList<HospitalMS.Business.Models.ChargeItemResponse> ?? [];
     var claims       = ViewBag.Claims        as IReadOnlyList<HospitalMS.Business.Models.InsuranceClaimResponse> ?? [];
     var policies     = ViewBag.Policies      as IReadOnlyList<HospitalMS.Business.Models.PatientInsuranceResponse> ?? [];
+    // Issued invoices keep the hospital's details and currency from the day they were issued.
+    var issuer = Model.Issuer ?? Hospital;
+    var canCorrect = ViewBag.PaymentMethods is not null; // Admins and accounts
+    var issued = Model.Status is not (InvoiceStatus.Draft or InvoiceStatus.Voided);
     var canManageClaims = ViewBag.CanManageClaims as bool? ?? false;
     var canFileClaim    = canManageClaims && Model.Status is not (InvoiceStatus.Draft or InvoiceStatus.Voided);
 
@@ -29,7 +34,7 @@
 
     string StatusClass(string s) => s switch {
         InvoiceStatus.Paid          => "appt-badge--completed",
-        InvoiceStatus.Voided        => "appt-badge--cancelled",
+        InvoiceStatus.Voided or InvoiceStatus.Credited => "appt-badge--cancelled",
         InvoiceStatus.Overdue       => "appt-badge--cancelled",
         InvoiceStatus.PartiallyPaid => "appt-badge--noshow",
         InvoiceStatus.Issued        => "appt-badge--confirmed",
@@ -39,13 +44,10 @@
 
 <div class="print-header mb-3 pb-2">
     <div class="print-brand">
-        <div>
-            <div class="print-brand-name">Hospital Management System</div>
-            <div style="color:var(--text-muted);font-size:.85rem">Tax Invoice</div>
-        </div>
+        <partial name="_DocumentBrand" model="@(new DocumentBrand(issuer, "Tax Invoice"))" />
         <div style="text-align:right">
             <div style="font-size:1.1rem;font-weight:600">@Model.InvoiceNumber</div>
-            <div style="color:var(--text-muted);font-size:.8rem">@Clock.ToLocal(Model.CreatedAtUtc).ToString("dd MMM yyyy")</div>
+            <div style="color:var(--text-muted);font-size:.8rem">@Clock.ToLocal(Model.CreatedAtUtc).ToString(Clock.DateFormat)</div>
         </div>
     </div>
     <div style="margin-top:.5rem;font-size:.85rem"><strong>Patient:</strong> @Model.PatientName (@Model.PatientMrn)</div>
@@ -77,7 +79,11 @@
                 </button>
             </form>
         }
-        @if (Model.Status is not (InvoiceStatus.Voided or InvoiceStatus.Paid))
+        @if (canCorrect && issued)
+        {
+            <a asp-controller="Finance" asp-action="NewCreditNote" asp-route-invoiceId="@Model.Id" class="pf-back-btn">Credit note</a>
+        }
+        @if (Model.Status != InvoiceStatus.Voided && Model.PaidAmount <= 0 && Model.CreditedAmount == 0)
         {
             <form asp-action="VoidInvoice" asp-route-id="@Model.Id" method="post" class="d-inline">
                 @Html.AntiForgeryToken()
@@ -96,22 +102,23 @@
 <div class="row g-4 mb-4">
     <div class="col-md-3">
         <div class="dash-card stat-card">
-            <div><div class="stat-label">Subtotal</div><div class="pt-fullname mt-1">@Model.SubtotalAmount.ToString("N2")</div></div>
+            <div><div class="stat-label">Subtotal</div><div class="pt-fullname mt-1">@issuer.Money(Model.SubtotalAmount)</div></div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="dash-card stat-card">
-            <div><div class="stat-label">Total (after disc/tax)</div><div class="pt-fullname mt-1">@Model.TotalAmount.ToString("N2")</div></div>
+            <div><div class="stat-label">Total (after disc/tax)</div><div class="pt-fullname mt-1">@issuer.Money(Model.TotalAmount)</div>
+                @if (Model.CreditedAmount > 0) { <div class="stat-label mt-1">Credited: @issuer.Money(Model.CreditedAmount)</div> }</div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="dash-card stat-card">
-            <div><div class="stat-label">Paid</div><div class="pt-fullname mt-1" style="color:var(--success)">@Model.PaidAmount.ToString("N2")</div></div>
+            <div><div class="stat-label">Paid</div><div class="pt-fullname mt-1" style="color:var(--success)">@issuer.Money(Model.PaidAmount)</div></div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="dash-card stat-card">
-            <div><div class="stat-label">Balance Due</div><div class="pt-fullname mt-1" style="color:@(Model.BalanceDue > 0 ? "var(--danger)" : "var(--success)")">@Model.BalanceDue.ToString("N2")</div></div>
+            <div><div class="stat-label">@(Model.BalanceDue < 0 && issued ? "Paid too much" : "Balance Due")</div><div class="pt-fullname mt-1" style="color:@(Model.BalanceDue > 0 ? "var(--danger)" : "var(--success)")">@issuer.Money(Math.Abs(Model.BalanceDue))</div></div>
         </div>
     </div>
 </div>
@@ -139,8 +146,8 @@
                                     <td><span class="pt-mrn-badge">@li.ChargeItemCode</span></td>
                                     <td>@li.Description@if (li.IsAutomatic) { <span class="patient-mrn no-print"> · added automatically</span> }</td>
                                     <td>@li.Quantity</td>
-                                    <td>@li.UnitPrice.ToString("N2")</td>
-                                    <td><strong>@li.TotalPrice.ToString("N2")</strong></td>
+                                    <td>@issuer.Money(li.UnitPrice)</td>
+                                    <td><strong>@issuer.Money(li.TotalPrice)</strong></td>
                                     <td class="col-actions">
                                         @if (Model.Status == InvoiceStatus.Draft)
                                         {
@@ -170,7 +177,7 @@
                                 <option value="">— Select —</option>
                                 @foreach (var ci in chargeItems)
                                 {
-                                    <option value="@ci.Id">[@ci.Code] @ci.Description — @ci.UnitPrice.ToString("N2")</option>
+                                    <option value="@ci.Id">[@ci.Code] @ci.Description — @issuer.Money(ci.UnitPrice)</option>
                                 }
                             </select>
                         </div>
@@ -198,12 +205,18 @@
                             @foreach (var p in Model.Payments)
                             {
                                 <tr>
-                                    <td><strong>@p.Amount.ToString("N2")</strong></td>
+                                    <td><strong>@issuer.Money(p.Amount)</strong>@if (p.TakenBack > 0) { <div class="patient-mrn">@issuer.Money(p.TakenBack) refunded or reversed</div> }</td>
                                     <td>@p.Method</td>
                                     <td>@(p.ReferenceNumber ?? "—")</td>
                                     <td>@p.RecordedByName</td>
-                                    <td>@Clock.ToLocal(p.PaidAtUtc).ToString("MMM d, yyyy HH:mm")</td>
-                                    <td class="no-print"><a asp-action="Receipt" asp-route-id="@Model.Id" asp-route-paymentId="@p.Id" class="btn btn-sm btn-outline-primary">Receipt</a></td>
+                                    <td>@Clock.ToLocal(p.PaidAtUtc).ToString(Clock.DateTimeFormat)</td>
+                                    <td class="no-print"><a asp-action="Receipt" asp-route-id="@Model.Id" asp-route-paymentId="@p.Id" class="btn btn-sm btn-outline-primary">Receipt</a>
+                                        @if (canCorrect && p.TakenBack < p.Amount)
+                                        {
+                                            <a asp-controller="Finance" asp-action="NewRefund" asp-route-invoiceId="@Model.Id" asp-route-paymentId="@p.Id" class="btn btn-sm btn-outline-secondary">Refund</a>
+                                            @if (p.TakenBack == 0) { <a asp-controller="Finance" asp-action="NewRefund" asp-route-invoiceId="@Model.Id" asp-route-paymentId="@p.Id" asp-route-kind="@RefundKind.Reversal" class="btn btn-sm btn-outline-secondary">Reverse</a> }
+                                        }
+                                    </td>
                                 </tr>
                             }
                         </tbody>
@@ -215,7 +228,7 @@
                 <div class="dash-card-note">No payments recorded.</div>
             }
 
-            @if (Model.Status is InvoiceStatus.Issued or InvoiceStatus.PartiallyPaid or InvoiceStatus.Overdue)
+            @if (canCorrect && issued && Model.BalanceDue > 0)
             {
                 <div class="pf-body no-print" style="border-top:1px solid var(--border-color);margin-top:.5rem">
                     <div class="pf-section-title mb-3" style="font-size:.85rem">Record Payment</div>
@@ -228,9 +241,9 @@
                         <div class="pf-field" style="width:140px">
                             <label class="pf-label">Method</label>
                             <select name="method" class="pf-input">
-                                @foreach (var m in PaymentMethod.All)
+                                @foreach (var m in (IReadOnlyList<string>)ViewBag.PaymentMethods)
                                 {
-                                    <option value="@m">@m</option>
+                                    <option value="@m">@ViewHelpers.Method(m)</option>
                                 }
                             </select>
                         </div>
@@ -243,6 +256,28 @@
                 </div>
             }
         </div>
+
+        @if (Model.Corrections is { Count: > 0 } corrections)
+        {
+            <div class="dash-card mt-4">
+                <div class="dash-card-header"><h2 class="dash-card-title">Refunds and credit notes (@corrections.Count)</h2></div>
+                <div class="table-responsive">
+                    <table class="dash-table">
+                        <thead><tr><th>Number</th><th>What</th><th>Reason</th><th class="text-end">Amount</th><th>Status</th></tr></thead>
+                        <tbody>
+                            @foreach (var c in corrections)
+                            {
+                                var target = c.Kind == InvoiceCorrection.CreditNote ? "CreditNote" : "Refund";
+                                <tr>
+                                    <td>@if (canCorrect) { <a asp-controller="Finance" asp-action="@target" asp-route-id="@c.Id">@c.Number</a> } else { @c.Number }</td>
+                                    <td>@ViewHelpers.Words(c.Kind)</td><td>@c.Reason</td><td class="text-end">@issuer.Money(c.Amount)</td><td>@c.Status</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
     </div>
 
     <!-- Insurance claims -->
@@ -263,8 +298,8 @@
                         <span class="appt-status-badge @ClaimClass(c.Status)" style="font-size:.7rem">@c.Status</span>
                     </div>
                     <div style="font-size:.78rem;color:var(--text-muted)" class="mt-1">
-                        Filed @Clock.ToLocal(c.SubmittedAtUtc).ToString("dd MMM yyyy")
-                        @if (c.ApprovedAmount.HasValue) { <text> · Approved: <strong>@c.ApprovedAmount.Value.ToString("N2")</strong></text> }
+                        Filed @Clock.ToLocal(c.SubmittedAtUtc).ToString(Clock.DateFormat)
+                        @if (c.ApprovedAmount.HasValue) { <text> · Approved: <strong>@issuer.Money(c.ApprovedAmount.Value)</strong></text> }
                     </div>
                     @if (!string.IsNullOrWhiteSpace(c.RejectionReason))
                     {
@@ -329,3 +364,5 @@
         </div>
     </div>
 </div>
+
+<div class="print-header document-foot-print"><partial name="_DocumentFoot" model="issuer" /></div>

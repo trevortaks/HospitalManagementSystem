@@ -1,11 +1,9 @@
-@model List<HospitalMS.Business.Models.QualityIncidentResponse>
+@model ListPage<HospitalMS.Business.Models.QualityIncidentResponse>
 @using HospitalMS.Data.Persistence.Entities
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Quality Incidents";
     ViewData["ActivePage"] = "Quality";
-    var currentStatus   = ViewData["CurrentStatus"]   as string ?? "";
-    var currentSeverity = ViewData["CurrentSeverity"] as string ?? "";
 
     string SeverityBadge(string s) => s switch {
         QualityIncidentSeverity.Critical => "bg-danger",
@@ -34,17 +32,11 @@
     </div>
 </div>
 
-<div class="d-flex gap-2 mb-3 flex-wrap">
-    <a asp-action="Incidents" class="btn btn-sm @(string.IsNullOrEmpty(currentStatus) ? "btn-dark" : "btn-outline-dark")">All</a>
-    @foreach (var s in new[] { QualityIncidentStatus.Open, QualityIncidentStatus.UnderInvestigation, QualityIncidentStatus.Resolved, QualityIncidentStatus.Closed })
-    {
-        <a asp-action="Incidents" asp-route-status="@s"
-           class="btn btn-sm @(currentStatus == s ? "btn-dark" : "btn-outline-secondary")">@s</a>
-    }
-</div>
+<partial name="_ListFilter" model="@Model.Filter("Title, type or location…", [QualityIncidentStatus.Open, QualityIncidentStatus.UnderInvestigation, QualityIncidentStatus.Resolved, QualityIncidentStatus.Closed],
+    new ListChoice("severity", "Severity", "Any severity", [.. new[] { QualityIncidentSeverity.Low, QualityIncidentSeverity.Moderate, QualityIncidentSeverity.High, QualityIncidentSeverity.Critical }.Select(x => (x, x))]))" />
 
 <div class="card border-0 shadow-sm">
-    @if (!Model.Any())
+    @if (Model.Result.Total == 0)
     {
         <div class="card-body text-center text-muted py-5">No incidents found.</div>
     }
@@ -54,25 +46,25 @@
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th>Title</th>
-                        <th>Type</th>
+                        <th sort-by="title">Title</th>
+                        <th sort-by="type">Type</th>
                         <th>Severity</th>
-                        <th>Status</th>
-                        <th>Occurred</th>
+                        <th sort-by="status">Status</th>
+                        <th sort-by="occurred" sort-default="desc">Occurred</th>
                         <th>Reported By</th>
                         <th>Assigned To</th>
                         <th></th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var inc in Model)
+                    @foreach (var inc in Model.Result.Items)
                     {
                         <tr>
                             <td class="fw-semibold">@inc.Title</td>
                             <td><span class="badge bg-light text-dark border">@inc.IncidentType</span></td>
                             <td><span class="badge @SeverityBadge(inc.Severity)">@inc.Severity</span></td>
                             <td><span class="badge @StatusBadge(inc.Status)">@inc.Status</span></td>
-                            <td class="small text-muted">@Clock.ToLocal(inc.OccurredAtUtc).ToString("dd MMM yyyy")</td>
+                            <td class="small text-muted">@Clock.ToLocal(inc.OccurredAtUtc).ToString(Clock.DateFormat)</td>
                             <td class="small">@inc.ReportedByUsername</td>
                             <td class="small text-muted">@(inc.AssignedToUsername ?? "—")</td>
                             <td>
@@ -98,7 +90,7 @@
                 </tbody>
             </table>
         </div>
-        <div class="card-footer text-muted small">@Model.Count incident(s)</div>
+        <partial name="_Pager" model="@Model.Pager("incident", "incidents")" />
     }
 </div>
 

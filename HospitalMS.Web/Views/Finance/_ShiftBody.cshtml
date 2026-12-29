@@ -1,0 +1,32 @@
+@model HospitalMS.Business.Models.ShiftReport
+@{ var s = Model.Shift; }
+<dl class="receipt-lines receipt-amounts">
+    <dt>Opening cash</dt><dd>@Hospital.Money(s.OpeningCash)</dd>
+    <dt>Cash in the shift</dt><dd>@Hospital.Money(s.ExpectedCash - s.OpeningCash)</dd>
+    <dt class="receipt-total">Cash that should be there</dt><dd class="receipt-total">@Hospital.Money(s.ExpectedCash)</dd>
+    @if (s.CountedCash is { } counted) { <dt>Counted</dt><dd>@Hospital.Money(counted)</dd> }
+    @if (s.Variance is { } variance) { <dt>Difference</dt><dd>@(variance == 0 ? "None" : $"{Hospital.Money(Math.Abs(variance))} {(variance < 0 ? "missing" : "too much")}")</dd> }
+</dl>
+<h2 class="dash-card-title mt-4">By payment method</h2>
+<partial name="_MethodTable" model="Model.Methods" />
+<h2 class="dash-card-title mt-4">Payments and corrections (@Model.Entries.Count)</h2>
+@if (Model.Entries.Count == 0) { <p>Nothing was recorded.</p> }
+else
+{
+    <div class="table-responsive">
+        <table class="dash-table">
+            <thead><tr><th>Time</th><th>Invoice</th><th>What</th><th class="text-end">Amount</th></tr></thead>
+            <tbody>
+                @foreach (var e in Model.Entries)
+                {
+                    <tr>
+                        <td>@Clock.ToLocal(e.AtUtc).ToString(Clock.TimeFormat)</td>
+                        <td><a asp-controller="Billing" asp-action="InvoiceDetail" asp-route-id="@e.InvoiceId">@e.InvoiceNumber</a><div class="patient-mrn">@e.PatientName</div></td>
+                        <td>@e.Kind<div class="patient-mrn">@ViewHelpers.Method(e.Method)</div></td>
+                        <td class="text-end">@Hospital.Money(e.Amount)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

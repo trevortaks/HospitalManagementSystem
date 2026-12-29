@@ -18,6 +18,24 @@ public sealed class MedicationService(HospitalDbContext dbContext) : IMedication
         return meds.Select(ToResponse).ToArray();
     }
 
+    public async Task<PagedResult<MedicationResponse>> SearchAsync(ListQuery list, CancellationToken cancellationToken = default)
+    {
+        IQueryable<Medication> query = dbContext.Medications.AsNoTracking().Include(m => m.InventoryItem);
+        if (list.Status is ActiveState.Active or ActiveState.Inactive) query = query.Where(x => x.IsActive == (list.Status == ActiveState.Active));
+        foreach (var word in Paging.Words(list.Text))
+            query = query.Where(x => x.GenericName.ToLower().Contains(word) || x.Form.ToLower().Contains(word)
+                || (x.BrandName != null && x.BrandName.ToLower().Contains(word)));
+
+        var sorted = list.Sort switch
+        {
+            "brand" => query.By(x => x.BrandName, list.Desc),
+            "form" => query.By(x => x.Form, list.Desc),
+            "status" => query.By(x => !x.IsActive, list.Desc),
+            _ => query.By(x => x.GenericName, list.Desc)
+        };
+        return await sorted.ToPageAsync(list.Page, list.PageSize, ToResponse, cancellationToken);
+    }
+
     public async Task<MedicationResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var med = await dbContext.Medications.AsNoTracking().Include(m => m.InventoryItem)

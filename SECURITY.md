@@ -15,8 +15,12 @@ was published here (`ChangeThisJwtSecret…`).
 - At least 32 characters. The issuer, audience and `ExpiryMinutes` (60) are in `appsettings.json`.
 - On every request the API checks that the account is still active and still has the role in the token.
   Deactivating an account therefore takes effect at once (`CurrentAccountCheck`).
+- A token also carries `User.SessionStamp`. A new password, deactivation, switching an authenticator app on, its removal by an
+  Admin, and **Sign out everywhere** change the stamp, which ends every open session of the account.
 - The browser never sees the token. The web app keeps it in the server-side session, whose cookie is
   `HttpOnly`, `SameSite=Lax` and, outside Development, `Secure`. Logging in or out clears the old session.
+- Sessions are in memory, or with `SESSION_STORE=Database` in the `WebSessions` table: encrypted, under a hash of their key. The
+  keys are in a volume that only the web app has, and not in the backups.
 
 ## Accounts
 
@@ -28,6 +32,37 @@ was published here (`ChangeThisJwtSecret…`).
   request says, and shows nothing until it is linked to a patient record.
 - User names are 3 to 100 characters without spaces and unique whatever their case. Passwords have at least
   10 characters, at most 72 bytes, and do not contain the user name (`AccountRules`). Existing passwords keep working.
+
+### New passwords and links
+
+- Secrets in links are 32 random bytes. Only their SHA-256 hash is stored (`AccountTokens`), they work once and expire. They stand
+  behind the `#` of the link, which browsers do not send, so neither nginx nor the applications can log them.
+- "Forgot your password?" answers the same for every name, before the account is looked up. Each address has 10 tries a minute, each
+  account gets 3 emails an hour. Signing in does the same work for an unknown name as for a wrong password.
+- A link is refused when the email address of the account has changed since. Addresses of links come from the settings
+  (`Accounts:SiteUrl`), never from a request.
+- An Admin can create a link to hand over, and could use it to take over the account. That is in the history of the account under the
+  Admin's name, and the owner notices that the old password no longer works.
+- Passwords are hashed with BCrypt (`BCrypt.Net-Next`). Hashes of the library used before stay valid.
+
+### Notifications, emails and text messages
+
+- A notification belongs to one account, and the API gives everybody only their own, whatever id is asked for. It stores the kind of
+  event and the id of the record, no words. The page behind it checks access again.
+- Emails and text messages contain the hospital's name, date, time, telephone number and a link. There is no placeholder for a name,
+  doctor, reason or anything clinical, so no wording an Admin enters can send them.
+- The outbox (`OutboxMessages`) stores what is to be sent and to which record, not the text, the address or a link. Secrets of links are
+  made when the message leaves. Errors are stored and logged in our own words, because answers of mail servers contain addresses.
+- Only Admins choose messages, change words and see the outbox. Changes to choices and words are in the audit log.
+- Sending is off until the server is configured **and** an Admin chooses the messages. Tests and development write files.
+
+### Authenticator app
+
+- For staff, optional, and offered only when the operator has set `Accounts:MfaKey`. The app's secret is encrypted with that key
+  (AES-GCM, bound to the account), so a copy of the database is not enough to make codes.
+- A code works once. After 5 wrong codes the password is needed again, after 10 in an hour no code is accepted for a while.
+- Switching the app off or replacing the recovery codes needs the password and a code. An Admin can remove the app of others, not
+  their own; the operator has a command for that (see [DEPLOYMENT.md](DEPLOYMENT.md)).
 
 ### Linking an account to a patient record
 
@@ -54,12 +89,25 @@ name another patient, and another patient's appointment answers 404.
 - Only doctors write and approve a discharge summary; only nurses and Admins record that a patient has left.
 - Notes, summaries and doses carry the signed-in user, so an Admin cannot write them for someone else.
 
+### Money
+
+- Only Admins and accounts managers reach refunds, credit notes, shifts and financial reports. Only Admins change the rules.
+- Until an Admin sets a limit for accounts managers, only Admins approve. Nobody approves their own request, reviews their own
+  shift or gives back cash they took, unless the rules at `/finance/rules` allow it.
+- Payments, their adjustments and the lines of credit notes are only ever added. Triggers in PostgreSQL refuse to change or delete
+  them, also for a bug in the application. Someone with full access to the database can remove the triggers.
+- Requests, approvals, returned money, shifts and reviews carry the signed-in user.
+- Requests for the same invoice wait for each other, and so do a payment and the closing of its shift. The form's id makes a
+  request that is sent twice count once.
+
 ## Changing credentials
 
 | Credential | How to replace it | Effect |
 | --- | --- | --- |
 | `JWT_SECRET` | Edit `/opt/hospitalms/.env`, then run the Deploy workflow | Everyone signs in again |
 | `POSTGRES_PASSWORD` | In `docker exec -it hospitalms-postgres-1 psql -U hospitalms`, run `\password`; put the same value in `.env`; run the Deploy workflow at once | The site cannot reach the database in between |
+| `MFA_KEY` | Put a new one in `.env`, then run the Deploy workflow | Codes of authenticator apps are refused. Recovery codes work; everyone has to set the app up again |
+| `EMAIL_PASSWORD` | Change it at the mail server and in `.env`, then run the Deploy workflow | No email in between |
 | `SITE_PASSWORD` | Change the GitHub secret, then run the Deploy workflow | None once the first Admin exists |
 | `SERVER_PASSWORD`, `SERVER_SSH_KEY` | Change it on the server, then the GitHub secret | Deploys fail in between |
 
@@ -84,8 +132,8 @@ ran with a `ChangeThisJwtSecret…` value, replace it: anyone could have signed 
   Changes made through the web app show the web app's address, not the user's device, because the API
   only sees the web app's connection.
 - Properties marked `[SensitiveData]` (and any property named `PasswordHash`, `Password`, `SecurityStamp`
-  or `Secret`) are recorded as changed but with the value `***`. On `User` that covers `PasswordHash`
-  and `CalendarFeedTokenHash`. Concurrency tokens are left out entirely.
+  or `Secret`) are recorded as changed but with the value `***`. On `User` that covers `PasswordHash`,
+  `SessionStamp` and `CalendarFeedTokenHash`. Concurrency tokens are left out entirely.
 - After a successful save each change also goes to `AuditLogger` (the application log), which records only
   the names of the changed properties, never their values, so patient data stays out of the log.
 - The interceptor is registered in `AddHospitalDataAccess`:

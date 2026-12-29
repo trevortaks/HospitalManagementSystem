@@ -97,7 +97,7 @@ public sealed class LabService(HospitalDbContext dbContext) : ILabService
 
     public async Task<LabOrderResponse?> GetOrderByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var order = await LoadOrderAsync(id, cancellationToken);
+        var order = await FindOrderAsync(id, cancellationToken);
         return order is null ? null : ToOrderResponse(order);
     }
 
@@ -119,7 +119,7 @@ public sealed class LabService(HospitalDbContext dbContext) : ILabService
             panel ?? "", 1, order.OrderedByUserId, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-        return ToOrderResponse(await LoadOrderAsync(order.Id, cancellationToken)!);
+        return ToOrderResponse(await LoadOrderAsync(order.Id, cancellationToken));
     }
 
     public async Task<LabOrderResponse> CollectOrderAsync(Guid id, CancellationToken cancellationToken = default)
@@ -133,7 +133,7 @@ public sealed class LabService(HospitalDbContext dbContext) : ILabService
         order.Status = LabOrderStatus.Collected;
         order.CollectedAtUtc = DateTime.UtcNow;
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToOrderResponse(await LoadOrderAsync(id, cancellationToken)!);
+        return ToOrderResponse(await LoadOrderAsync(id, cancellationToken));
     }
 
     public async Task<LabOrderResponse> CancelOrderAsync(Guid id, CancellationToken cancellationToken = default)
@@ -149,7 +149,7 @@ public sealed class LabService(HospitalDbContext dbContext) : ILabService
         await dbContext.RemoveChargeAsync(ChargeSource.Lab, id, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-        return ToOrderResponse(await LoadOrderAsync(id, cancellationToken)!);
+        return ToOrderResponse(await LoadOrderAsync(id, cancellationToken));
     }
 
     // ── Results ──────────────────────────────────────────────────────────────
@@ -178,12 +178,12 @@ public sealed class LabService(HospitalDbContext dbContext) : ILabService
         order.ResultedAtUtc = DateTime.UtcNow;
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return ToOrderResponse(await LoadOrderAsync(orderId, cancellationToken)!);
+        return ToOrderResponse(await LoadOrderAsync(orderId, cancellationToken));
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private async Task<LabOrder?> LoadOrderAsync(Guid id, CancellationToken cancellationToken) =>
+    private async Task<LabOrder?> FindOrderAsync(Guid id, CancellationToken cancellationToken) =>
         await dbContext.LabOrders
             .AsNoTracking()
             .Include(o => o.Patient)
@@ -192,6 +192,10 @@ public sealed class LabService(HospitalDbContext dbContext) : ILabService
             .Include(o => o.Panel)
             .Include(o => o.Results).ThenInclude(r => r.RecordedByUser)
             .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
+
+    /// <summary>One that is known to be there, because it was just saved.</summary>
+    private async Task<LabOrder> LoadOrderAsync(Guid id, CancellationToken cancellationToken) =>
+        await FindOrderAsync(id, cancellationToken) ?? throw new KeyNotFoundException($"Order '{id}' was not found.");
 
     private static LabOrderPanelResponse ToPanelResponse(LabOrderPanel p) =>
         new(p.Id, p.Code, p.Name, p.Category, p.IsActive, p.CreatedAtUtc);

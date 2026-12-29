@@ -13,11 +13,25 @@
     a[href] { text-decoration: none !important; color: inherit !important; }
 }
 
+.amount-input { max-width: 180px; min-width: 7rem; }
+.dash-table tfoot th { border-top: 2px solid var(--border-color); }
+.dash-table .text-end { font-variant-numeric: tabular-nums; }
+
 /* Billing/Receipt: one payment, on screen as it prints. */
 .receipt { max-width: 640px; padding: 2rem; }
 .receipt .print-brand { border-bottom: 3px solid var(--gold); padding-bottom: 1rem; }
 .receipt-amounts { border-top: 1px solid var(--border-color); padding-top: 1.25rem; font-variant-numeric: tabular-nums; }
 .receipt-lines .receipt-total { font-size: 1.25rem; font-weight: 700; color: var(--navy-700); }
 .receipt--wide { max-width: 860px; }
+.receipt.finance-report { max-width: none; }
+.receipt-lines + .dash-table, .receipt-lines + .table-responsive, .receipt .dash-card-title + .table-responsive { margin-top: 1rem; }
+.receipt-amounts dd { overflow-wrap: normal; white-space: nowrap; }
+.receipt-amounts:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .signature-line { width: 260px; max-width: 100%; margin-top: 4rem; padding-top: .35rem; border-top: 1px solid var(--text-primary); font-size: .85rem; }
 .document-void { margin: 1.25rem 0 0; padding: .6rem .9rem; border: 2px solid var(--danger); color: var(--danger); font-weight: 700; }
+.print-brand { gap: 1.5rem; }
+.document-brand { display: flex; gap: 1rem; align-items: flex-start; min-width: 0; overflow-wrap: anywhere; }
+.document-logo { max-width: 140px; max-height: 90px; object-fit: contain; flex: none; }
+.document-title { margin-top: .25rem; font-size: .9rem; font-weight: 600; }
+.document-foot { margin-top: 2rem; padding-top: .75rem; border-top: 1px solid var(--border-color); font-size: .8rem; color: var(--text-muted); }
+@media print { .print-header.document-foot-print { border-bottom: 0; clear: both; } }

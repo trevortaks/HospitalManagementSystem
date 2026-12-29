@@ -10,7 +10,7 @@ namespace HospitalMS.Business.Services;
 
 public sealed class AppointmentService(
     HospitalDbContext dbContext, IAppointmentScheduler scheduler, IAvailabilityService availability,
-    HospitalClock clock, SchedulingOptions options, ICurrentUser currentUser) : IAppointmentService
+    HospitalClock clock, SchedulingOptions options, AppointmentPolicy rules, ICurrentUser currentUser) : IAppointmentService
 {
     private const int MaxPageSize = 100;
 
@@ -82,7 +82,7 @@ public sealed class AppointmentService(
             PatientId = request.PatientId,
             DoctorUserId = request.DoctorUserId,
             ScheduledAtUtc = request.ScheduledAtUtc,
-            DurationMinutes = request.DurationMinutes,
+            DurationMinutes = request.DurationMinutes ?? rules.DurationMinutes,
             Type = request.Type,
             Reason = request.Reason,
             Notes = request.Notes
@@ -90,7 +90,7 @@ public sealed class AppointmentService(
 
         dbContext.RecordStatus(appointment, AppointmentStatus.Scheduled, currentUser, null, clock.UtcNow);
         dbContext.Appointments.Add(appointment);
-        await scheduler.SaveAsync(appointment, SchedulingPolicy.Staff, cancellationToken: cancellationToken);
+        await scheduler.SaveAsync(appointment, SchedulingPolicy.Staff, TellAsync(appointment, NotificationKind.AppointmentBooked), cancellationToken);
 
         return await LoadAsync(appointment.Id, cancellationToken);
     }
@@ -113,7 +113,7 @@ public sealed class AppointmentService(
         if (moved && !AppointmentStatus.IsUpcoming(appointment.Status))
             throw new InvalidOperationException("The patient has already arrived, so the time and the doctor can no longer be changed.");
 
-        var before = appointment.ScheduledAtUtc;
+        var (before, formerDoctorId) = (appointment.ScheduledAtUtc, appointment.DoctorUserId);
         appointment.ScheduledAtUtc = scheduledAtUtc;
         appointment.DurationMinutes = request.DurationMinutes;
         appointment.DoctorUserId = doctorUserId;
@@ -127,7 +127,9 @@ public sealed class AppointmentService(
         if (moved)
         {
             dbContext.RecordStatus(appointment, appointment.Status, currentUser, DescribeMove(before, scheduledAtUtc, clock), clock.UtcNow);
-            await scheduler.SaveAsync(appointment, SchedulingPolicy.Staff, cancellationToken: cancellationToken);
+            // Another length alone is the hospital's own affair.
+            await scheduler.SaveAsync(appointment, SchedulingPolicy.Staff, before == scheduledAtUtc && formerDoctorId == doctorUserId ? null
+                : TellAsync(appointment, NotificationKind.AppointmentMoved, formerDoctorId), cancellationToken);
         }
         else
         {
@@ -138,9 +140,13 @@ public sealed class AppointmentService(
         return await LoadAsync(id, cancellationToken);
     }
 
+    /// <summary>Runs in the transaction that saves the appointment, after its time was checked.</summary>
+    private Func<CancellationToken, Task> TellAsync(Appointment appointment, string kind, Guid? formerDoctorId = null) =>
+        ct => dbContext.TellAboutAppointmentAsync(appointment, kind, currentUser.Id, clock, ct, formerDoctorId);
+
     internal static string DescribeMove(DateTime fromUtc, DateTime toUtc, HospitalClock clock) => fromUtc == toUtc
         ? "Doctor or duration changed"
-        : $"Moved from {clock.ToLocal(fromUtc):d MMM yyyy HH:mm} to {clock.ToLocal(toUtc):d MMM yyyy HH:mm} ({clock.ZoneName})";
+        : $"Moved from {clock.ToLocal(fromUtc).ToString(clock.DateTimeFormat)} to {clock.ToLocal(toUtc).ToString(clock.DateTimeFormat)} ({clock.ZoneName})";
 
     public Task<AppointmentResponse> CancelAsync(Guid id, CancelAppointmentRequest request, CancellationToken cancellationToken = default) =>
         ChangeStatusAsync(id, AppointmentStatus.Cancelled, request.Reason, cancellationToken);
@@ -177,6 +183,7 @@ public sealed class AppointmentService(
                     break;
                 case AppointmentStatus.Cancelled:
                     appointment.CancelledReason = reason!.Trim();
+                    await dbContext.TellAboutAppointmentAsync(appointment, NotificationKind.AppointmentCancelled, currentUser.Id, clock, cancellationToken);
                     break;
                 case AppointmentStatus.InProgress:
                     await OpenEncounterAsync(appointment, cancellationToken);
@@ -215,7 +222,7 @@ public sealed class AppointmentService(
             .FirstOrDefaultAsync(cancellationToken);
         if (booked is not null)
             throw new InvalidOperationException(
-                $"This patient already has a visit with this doctor today at {clock.ToLocal(booked.ScheduledAtUtc):HH:mm} ({AppointmentLifecycle.Label(booked.Status).ToLowerInvariant()}). Use that one.");
+                $"This patient already has a visit with this doctor today at {clock.ToLocal(booked.ScheduledAtUtc).ToString(clock.TimeFormat)} ({AppointmentLifecycle.Label(booked.Status).ToLowerInvariant()}). Use that one.");
 
         // Someone else can take the time between choosing and saving it, so look again then.
         const int attempts = 5;
@@ -225,7 +232,7 @@ public sealed class AppointmentService(
             {
                 PatientId = request.PatientId,
                 DoctorUserId = request.DoctorUserId,
-                DurationMinutes = request.DurationMinutes ?? options.DefaultSlotMinutes,
+                DurationMinutes = request.DurationMinutes ?? rules.SlotMinutes,
                 Type = request.Type,
                 Reason = request.Reason,
                 IsWalkIn = true
@@ -342,6 +349,8 @@ public sealed class AppointmentService(
             || await dbContext.ClinicalEncounters.AnyAsync(e => e.AppointmentId == id, cancellationToken))
             throw new InvalidOperationException("This visit took place and stays on record, so it cannot be deleted.");
 
+        if (AppointmentStatus.IsUpcoming(appointment.Status))
+            await dbContext.TellAboutAppointmentAsync(appointment, NotificationKind.AppointmentCancelled, currentUser.Id, clock, cancellationToken);
         dbContext.Appointments.Remove(appointment);
         await dbContext.SaveChangesAsync(cancellationToken);
     }

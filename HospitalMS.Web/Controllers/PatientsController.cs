@@ -21,31 +21,38 @@ public sealed class PatientsController(IHttpClientFactory f, HospitalClock clock
     {
         var client = Api();
 
-        var patientTask      = client.GetFromJsonAsync<PatientResponse>($"/api/patients/{id}", cancellationToken);
-        var appointmentsTask = GetIfAllowedAsync<IReadOnlyList<AppointmentResponse>>(client, $"/api/appointments?patientId={id}", cancellationToken);
-        var encountersTask   = GetIfAllowedAsync<IReadOnlyList<EncounterResponse>>(client, $"/api/encounters?patientId={id}", cancellationToken);
-        var prescriptionsTask= GetIfAllowedAsync<IReadOnlyList<PrescriptionResponse>>(client, $"/api/prescriptions?patientId={id}", cancellationToken);
-        var labOrdersTask    = GetIfAllowedAsync<IReadOnlyList<LabOrderResponse>>(client, $"/api/lab-orders?patientId={id}", cancellationToken);
-        var imagingTask      = GetIfAllowedAsync<IReadOnlyList<ImagingRequestResponse>>(client, $"/api/imaging-requests?patientId={id}", cancellationToken);
-        var invoicesTask     = GetIfAllowedAsync<IReadOnlyList<InvoiceResponse>>(client, $"/api/invoices?patientId={id}", cancellationToken);
-
-        await Task.WhenAll(patientTask, appointmentsTask, encountersTask,
-            prescriptionsTask, labOrdersTask, imagingTask, invoicesTask);
-
-        var patient = await patientTask;
-        if (patient is null) return NotFound();
+        var patientTask = client.GetFromJsonAsync<PatientResponse>($"/api/patients/{id}", cancellationToken);
+        var countsTask = client.GetFromJsonAsync<PatientRecordCounts>($"/api/patients/{id}/counts", cancellationToken);
+        var appointmentsTask = GetRecordsAsync(client, id, PatientRecordPart.Appointments, cancellationToken);
+        await Task.WhenAll(patientTask, countsTask, appointmentsTask);
 
         ViewData["ActivePage"] = "Patients";
-        return View(new PatientDetailViewModel
+        return View(new PatientDetailViewModel { Patient = (await patientTask)!, Counts = (await countsTask)!, Appointments = (await appointmentsTask)! });
+    }
+
+    /// <summary>What a tab of the patient page shows. The API decides who may read it.</summary>
+    [HttpGet("{id:guid}/records/{part}")]
+    public async Task<IActionResult> Records(Guid id, string part, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return await GetRecordsAsync(Api(), id, part, cancellationToken) is { } records ? PartialView("_Records", records) : NotFound();
+    }
+
+    /// <summary>The latest few of one part of the record; null when there is no such part, or it is not for this role.</summary>
+    private static async Task<PatientRecords?> GetRecordsAsync(HttpClient client, Guid id, string part, CancellationToken cancellationToken)
+    {
+        Task<PagedResult<T>?> Latest<T>(string url) => GetIfAllowedAsync<PagedResult<T>>(client, $"{url}?patientId={id}&pageSize=10", cancellationToken);
+        object? page = part switch
         {
-            Patient          = patient,
-            Appointments     = await appointmentsTask ?? [],
-            Encounters       = await encountersTask ?? [],
-            Prescriptions    = await prescriptionsTask ?? [],
-            LabOrders        = await labOrdersTask ?? [],
-            ImagingRequests  = await imagingTask ?? [],
-            Invoices         = await invoicesTask ?? []
-        });
+            PatientRecordPart.Appointments => await Latest<AppointmentResponse>("/api/appointments/search"),
+            PatientRecordPart.Encounters => await Latest<EncounterResponse>("/api/encounters/search"),
+            PatientRecordPart.Prescriptions => await Latest<PrescriptionResponse>("/api/prescriptions/search"),
+            PatientRecordPart.LabOrders => await Latest<LabOrderResponse>("/api/lab-orders/search"),
+            PatientRecordPart.Imaging => await Latest<ImagingRequestResponse>("/api/imaging-requests/search"),
+            PatientRecordPart.Invoices => await Latest<InvoiceResponse>("/api/invoices/search"),
+            _ => null
+        };
+        return page is null ? null : new PatientRecords(id, part, page);
     }
 
     [HttpGet("{id:guid}/timeline")]
@@ -98,7 +105,7 @@ public sealed class PatientsController(IHttpClientFactory f, HospitalClock clock
             patient.PostalCode, patient.Country,
             patient.EmergencyContactName, patient.EmergencyContactPhone,
             patient.EmergencyContactRelationship, patient.EmergencyContactEmail,
-            patient.Allergies, patient.ChronicConditions, patient.Notes));
+            patient.Allergies, patient.ChronicConditions, patient.Notes, patient.EmailsAllowed, patient.SmsAllowed));
     }
 
     [HttpPost("{id:guid}/edit")]

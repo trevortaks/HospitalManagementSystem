@@ -6,7 +6,9 @@
     var f = Model.Filter;
 
     var entityTypes = new[] { "Admission", "Appointment", "BedAllocation", "ClinicalEncounter", "ImagingRequest", "InventoryItem", "Invoice", "LabOrder", "LeaveRequest", "MedicationDose", "Patient", "Payment", "Prescription", "PurchaseOrder", "User" };
-    var actions     = new[] { "Created", "Updated", "Deleted", "StatusChanged", "LoggedIn", "LoggedOut", "Viewed", "Exported" };
+    var actions     = new[] { "Created", "Updated", "Deleted", "StatusChanged", "LoggedIn", "LoggedOut", "Viewed", "Exported",
+        "PasswordResetRequested", "PasswordReset", "PasswordChanged", "EmailVerified", "SessionsEnded",
+        "SecondFactorEnabled", "SecondFactorDisabled", "SecondFactorReset", "SecondFactorFailed", "RecoveryCodeUsed", "RecoveryCodesReplaced" };
 }
 
 <div class="page-header">
@@ -82,7 +84,7 @@ else
                         _               => "bg-secondary"
                     };
                     <tr>
-                        <td class="text-nowrap text-muted small">@Clock.ToLocal(entry.PerformedAtUtc).ToString("dd MMM yyyy HH:mm:ss")</td>
+                        <td class="text-nowrap text-muted small">@Clock.ToLocal(entry.PerformedAtUtc).ToString($"{Clock.DateFormat}, HH:mm:ss")</td>
                         <td><span class="badge @actionClass">@entry.Action</span></td>
                         <td class="fw-semibold small">@entry.EntityType</td>
                         <td class="font-monospace small text-muted">@(entry.EntityId?.ToString("D")[..8] ?? "—")…</td>

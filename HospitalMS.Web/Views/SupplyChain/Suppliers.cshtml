@@ -1,4 +1,4 @@
-@model IReadOnlyList<HospitalMS.Business.Models.SupplierResponse>
+@model ListPage<HospitalMS.Business.Models.SupplierResponse>
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Suppliers";
@@ -16,9 +16,11 @@
     </div>
 </div>
 
-@if (!Model.Any())
+<partial name="_ListFilter" model="@Model.Filter("Name, contact, phone or email…", HospitalMS.Business.Models.ActiveState.All)" />
+
+@if (Model.Result.Total == 0)
 {
-    <div class="alert alert-info">No suppliers registered yet.</div>
+    <div class="alert alert-info">@(Model.Filtered ? "No suppliers match. Change or clear the search." : "No suppliers registered yet.")</div>
 }
 else
 {
@@ -26,16 +28,16 @@ else
         <table class="table table-hover align-middle">
             <thead class="table-light">
                 <tr>
-                    <th>Name</th>
-                    <th>Contact</th>
+                    <th sort-by="name">Name</th>
+                    <th sort-by="contact">Contact</th>
                     <th>Phone</th>
                     <th>Email</th>
-                    <th>Status</th>
+                    <th sort-by="status">Status</th>
                     <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach (var s in Model)
+                @foreach (var s in Model.Result.Items)
                 {
                     <tr>
                         <td class="fw-semibold">@s.Name</td>
@@ -60,4 +62,5 @@ else
             </tbody>
         </table>
     </div>
+    <partial name="_Pager" model="@Model.Pager("supplier", "suppliers")" />
 }

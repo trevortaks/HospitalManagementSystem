@@ -2,6 +2,7 @@ using HospitalMS.Business.Models;
 using HospitalMS.Business.Repositories;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Constants;
+using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,6 +15,8 @@ public sealed class PostgresListTests : WebWorkflow
 
     private Patient _jane = null!;
     private User _doctor = null!;
+    private InventoryCategory _category = null!;
+    private InventoryItem _item = null!;
 
     public override async Task InitializeAsync()
     {
@@ -26,6 +29,8 @@ public sealed class PostgresListTests : WebWorkflow
         var medication = await AddAsync(TestFixtures.CreateMedication());
         var panel = await AddAsync(TestFixtures.CreateLabOrderPanel());
         var supplier = await AddAsync(TestFixtures.CreateSupplier());
+        _category = await AddAsync(TestFixtures.CreateInventoryCategory());
+        _item = await AddAsync(new InventoryItem { CategoryId = (await AddAsync(new InventoryCategory { Name = "Other" })).Id, Code = "HIST", Name = "With a history" });
         await using var context = CreateContext();
         // The same time and status for all, so only the tie-breaker keeps the pages apart.
         var at = new DateTime(2027, 1, 4, 9, 0, 0, DateTimeKind.Utc);
@@ -46,8 +51,29 @@ public sealed class PostgresListTests : WebWorkflow
             var order = TestFixtures.CreatePurchaseOrder(supplierId: supplier.Id, orderedByUserId: _doctor.Id);
             (order.CreatedAtUtc, order.OrderNumber) = (at, $"PO-T{i}");
             context.AddRange(encounter, prescription, lab, imaging, invoice, order);
+            AddThings(context, i, patient, at);
         }
         await context.SaveChangesAsync();
+    }
+
+    /// <summary>One of everything else that has a list. "aaron jane" finds the first of each.</summary>
+    private void AddThings(HospitalDbContext context, int i, Patient patient, DateTime at)
+    {
+        var name = i == 0 ? "Aaron Jane" : "Common";
+        var staff = TestFixtures.CreateUser(username: $"nurse{i}", role: UserRoles.Nurse);
+        (staff.FirstName, staff.LastName, staff.CreatedAtUtc, staff.IsActive) = (name, "Moyo", at, i < 5);
+        var employee = new EmployeeRecord { UserId = staff.Id, EmployeeNumber = $"E-T{i}", JobTitle = name, HiredAtUtc = at };
+        var leave = new LeaveRequest { EmployeeRecordId = employee.Id, StartDate = at, EndDate = at, RequestedAtUtc = at };
+        var item = new InventoryItem { CategoryId = _category.Id, Code = $"IT{i}", Name = name, CurrentStock = i == 0 ? 1 : 50, ReorderLevel = 5, IsActive = i < 5 };
+        // All of these on one item: its history is a list as well.
+        var movement = new StockTransaction { ItemId = _item.Id, Quantity = 1, Notes = name, PerformedByUserId = _doctor.Id, TransactedAtUtc = at };
+        var equipment = new Equipment { Code = $"EQ{i}", Name = name, EquipmentType = "Monitor" };
+        if (i < 6) context.AddRange(new Medication { GenericName = name, Form = "Syrup", IsActive = i < 5 }, new Supplier { Name = name, IsActive = i < 5 }); // and the ones used above
+        context.AddRange(staff, employee, leave, item, movement, equipment,
+            new ChargeItem { Code = $"CH{i}", Description = name, UnitPrice = 5, IsActive = i < 5 },
+            new MaintenanceRequest { Title = name, Description = "Checked", EquipmentId = equipment.Id, RequestedByUserId = _doctor.Id, RequestedAtUtc = at },
+            new QualityIncident { Title = name, Description = "Looked into", ReportedByUserId = _doctor.Id, OccurredAtUtc = at, ReportedAtUtc = at, Severity = i == 0 ? QualityIncidentSeverity.High : QualityIncidentSeverity.Low },
+            new PatientFeedback { PatientId = patient.Id, OverallRating = 4, SubmittedAtUtc = at });
     }
 
     public override async Task DisposeAsync() { if (PostgresDatabase.Server is not null) await base.DisposeAsync(); }
@@ -68,7 +94,18 @@ public sealed class PostgresListTests : WebWorkflow
             ["lab orders"] = (Of(q => Service<ILabService>().SearchOrdersAsync(q), o => o.Id), ["patient", "panel", "doctor", "priority", "status", "date"]),
             ["imaging"] = (Of(q => Service<IImagingService>().SearchAsync(q), r => r.Id), ["patient", "modality", "bodypart", "doctor", "priority", "status", "date"]),
             ["invoices"] = (Of(q => Service<IBillingService>().SearchInvoicesAsync(q), i => i.Id), ["number", "patient", "total", "paid", "due", "status", "date"]),
-            ["purchase orders"] = (Of(q => Service<ISupplyChainService>().SearchPurchaseOrdersAsync(q), o => o.Id), ["number", "supplier", "status", "expected", "date"])
+            ["purchase orders"] = (Of(q => Service<ISupplyChainService>().SearchPurchaseOrdersAsync(q), o => o.Id), ["number", "supplier", "status", "expected", "date"]),
+            ["nurses"] = (Of(q => Service<IUserService>().GetPageAsync(q, UserRoles.Nurse), u => u.Id), ["username", "email", "specialization", "status", "created"]),
+            ["employees"] = (Of(q => Service<IHRService>().SearchEmployeesAsync(q), e => e.Id), ["number", "username", "job", "department", "status", "hired"]),
+            ["leave"] = (Of(q => Service<IHRService>().SearchLeaveRequestsAsync(q), l => l.Id), ["employee", "type", "from", "status", "requested"]),
+            ["medications"] = (Of(q => Service<IMedicationService>().SearchAsync(q), m => m.Id), ["name", "brand", "form", "status"]),
+            ["stock items"] = (Of(q => Service<IInventoryService>().SearchItemsAsync(q, _category.Id), i => i.Id), ["code", "name", "category", "stock", "cost", "status"]),
+            ["suppliers"] = (Of(q => Service<ISupplyChainService>().SearchSuppliersAsync(q), s => s.Id), ["name", "contact", "status"]),
+            ["charge items"] = (Of(q => Service<IBillingService>().SearchChargeItemsAsync(q), c => c.Id), ["code", "description", "category", "price", "status"]),
+            ["equipment"] = (Of(q => Service<IFacilitiesService>().SearchEquipmentAsync(q), e => e.Id), ["code", "name", "type", "status", "due"]),
+            ["maintenance"] = (Of(q => Service<IFacilitiesService>().SearchRequestsAsync(q), r => r.Id), ["title", "type", "status", "requested"]),
+            ["incidents"] = (Of(q => Service<IQualityService>().SearchIncidentsAsync(q), i => i.Id), ["title", "type", "status", "occurred"]),
+            ["feedback"] = (Of(q => Service<IQualityService>().SearchFeedbackAsync(q), f => f.Id), ["patient", "overall", "submitted"])
         };
     }
 
@@ -123,6 +160,30 @@ public sealed class PostgresListTests : WebWorkflow
         var byName = await lists["patients"].Search(new ListQuery(PageSize: 1));
         Assert.Equal(_jane.Id, byName.Items[0]);
         Assert.NotEqual(_jane.Id, (await lists["patients"].Search(new ListQuery(Sort: "name", Desc: true, PageSize: 1))).Items[0]);
+    }
+
+    [PostgresFact]
+    public async Task OtherLists_NarrowDown_ByWhatTheyOffer()
+    {
+        var lists = Lists();
+        foreach (var name in new[] { "nurses", "stock items", "charge items" }) Assert.Equal(5, (await lists[name].Search(new ListQuery(Status: ActiveState.Active))).Total);
+        foreach (var name in new[] { "nurses", "stock items", "charge items", "medications", "suppliers" })
+            Assert.Equal(name is "medications" or "suppliers" ? 1 : 2, (await lists[name].Search(new ListQuery(Status: ActiveState.Inactive))).Total);
+        Assert.Equal(1, (await Service<IInventoryService>().SearchItemsAsync(new ListQuery(), _category.Id, lowStockOnly: true)).Total);
+        Assert.Equal(1, (await Service<IQualityService>().SearchIncidentsAsync(new ListQuery(), QualityIncidentSeverity.High)).Total);
+        Assert.Equal(1, (await Service<IUserService>().GetPageAsync(new ListQuery(), UserRoles.Doctor)).Total);
+        Assert.Equal(0, (await Service<IEncounterService>().SearchAsync(new ListQuery(), Guid.NewGuid())).Total);
+
+        // Whoever left is not offered for leave; everyone here has a record except the doctor.
+        await using (var context = CreateContext())
+            await context.EmployeeRecords.Where(e => e.EmployeeNumber == "E-T0").ExecuteUpdateAsync(s => s.SetProperty(e => e.Status, EmployeeStatus.Terminated));
+        Assert.Equal(6, (await lists["employees"].Search(new ListQuery(Status: EmployeeFilter.Current))).Total);
+        Assert.Equal(_doctor.Id, Assert.Single(await Service<IHRService>().GetStaffWithoutRecordAsync()).Id);
+
+        // The history of an item has pages too.
+        var seen = new List<Guid>();
+        for (var page = 1; page <= 3; page++) seen.AddRange((await Service<IInventoryService>().SearchTransactionsAsync(_item.Id, new ListQuery(Page: page, PageSize: 3))).Items.Select(t => t.Id));
+        Assert.Equal(7, seen.Distinct().Count());
     }
 
     [PostgresFact]
@@ -200,11 +261,13 @@ public sealed class PostgresListTests : WebWorkflow
         await AddAsync(TestFixtures.CreateImagingReport(requestId: imaging.Id, radiologyUserId: _doctor.Id));
         Assert.Contains("Reported by", await doctor.OpenAsync($"/imaging/{imaging.Id}/report"));
 
-        // The bell: the doctor's own work, and nothing for a patient.
+        // The bell: the doctor's own work, and for a patient only what happened to them.
         Assert.Contains("data-attention-total", await doctor.OpenAsync("/attention"));
         var (_, patient) = await AddPatientAccountAsync("jane.account", "Jill");
-        Assert.DoesNotContain("data-attention=", await patient.OpenAsync("/dashboard"));
-        Assert.Equal(System.Net.HttpStatusCode.Forbidden, await patient.StatusAsync("/attention"));
+        var bell = await patient.OpenAsync("/attention");
+        Assert.Contains("Your notifications", bell);
+        Assert.Contains("data-attention-total=\"0\"", bell);
+        Assert.DoesNotContain("Waiting for you", bell);
         foreach (var url in new[] { $"/lab/orders/{lab.Id}/report", $"/encounters/{lab.EncounterId}/summary", $"/prescriptions/{prescription.Id}/print", $"/imaging/{imaging.Id}/report" })
             Assert.Equal(System.Net.HttpStatusCode.Forbidden, await patient.StatusAsync(url));
     }

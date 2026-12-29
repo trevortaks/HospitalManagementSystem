@@ -2,7 +2,7 @@
 @if (Model.ReviewedAtUtc is { } reviewed)
 {
     <span class="appt-status-badge appt-badge--completed">Reviewed</span>
-    <div class="patient-mrn">@Model.ReviewedByName, @Clock.ToLocal(reviewed).ToString("d MMM yyyy, HH:mm")</div>
+    <div class="patient-mrn">@Model.ReviewedByName, @Clock.ToLocal(reviewed).ToString(Clock.DateTimeFormat)</div>
 }
 else if (Model.HasResult)
 {

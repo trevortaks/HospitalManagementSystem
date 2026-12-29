@@ -1,0 +1,24 @@
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Enter your code";
+}
+
+<section class="hero auth-hero">
+    <partial name="_HeroMark" />
+    <div class="site-wrap site-wrap--single">
+    <div class="auth-card">
+        <h1 class="auth-heading mb-3">@ViewData["Title"]</h1>
+        <p class="auth-subtitle">Open your authenticator app and enter the code it shows for this hospital.</p>
+        <form asp-action="Code" method="post">
+            @if (!ViewData.ModelState.IsValid) { <div asp-validation-summary="All" class="alert alert-danger py-2 small" role="alert"></div> }
+            <div class="mb-3">
+                <label for="code" class="form-label">Code</label>
+                <input id="code" name="code" class="form-control" autocomplete="one-time-code" maxlength="40" required autofocus />
+                <div class="form-text">No phone at hand? Enter one of your recovery codes instead.</div>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Log in</button>
+        </form>
+        <div class="auth-note"><a asp-action="Login">Start again</a></div>
+    </div>
+    </div>
+</section>

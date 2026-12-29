@@ -22,6 +22,51 @@ namespace HospitalMS.Data.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.AccountToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateTime?>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("UsedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "Purpose", "CreatedAtUtc");
+
+                    b.ToTable("AccountTokens");
+                });
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.Admission", b =>
                 {
                     b.Property<Guid>("Id")
@@ -222,6 +267,19 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.HasIndex("PatientId", "ScheduledAtUtc");
 
                     b.ToTable("Appointments");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.AppointmentReminder", b =>
+                {
+                    b.Property<Guid>("AppointmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("StartsAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("AppointmentId", "StartsAtUtc");
+
+                    b.ToTable("AppointmentReminders");
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.AppointmentStatusChange", b =>
@@ -488,6 +546,70 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.ToTable("BedAllocations");
                 });
 
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.CashierShift", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("CountedCash")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("ExpectedCash")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("OpenedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("OpeningCash")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ReviewedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("VarianceExplanation")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OpenedAtUtc");
+
+                    b.HasIndex("ReviewedByUserId");
+
+                    b.HasIndex(new[] { "UserId" }, "UX_CashierShifts_OneOpen")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Open'");
+
+                    b.ToTable("CashierShifts");
+                });
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.ChargeItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -591,6 +713,8 @@ namespace HospitalMS.Data.Persistence.Migrations
 
                     b.HasIndex("PatientId");
 
+                    b.HasIndex("StartedAtUtc");
+
                     b.HasIndex(new[] { "AppointmentId" }, "IX_ClinicalEncounters_AppointmentId");
 
                     b.HasIndex(new[] { "AppointmentId" }, "UX_ClinicalEncounters_OpenAppointment")
@@ -598,6 +722,112 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .HasFilter("\"AppointmentId\" IS NOT NULL AND NOT \"IsClosed\"");
 
                     b.ToTable("ClinicalEncounters");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.CreditNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Cause")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime?>("DecidedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<long?>("ProfileId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("RequestedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DecidedByUserId");
+
+                    b.HasIndex("InvoiceId");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("ProfileId");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("Status", "RequestedAtUtc");
+
+                    b.ToTable("CreditNotes", t =>
+                        {
+                            t.HasCheckConstraint("CK_CreditNotes_Amount", "\"Amount\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.CreditNoteLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("CreditNoteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("InvoiceLineItemId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvoiceLineItemId");
+
+                    b.HasIndex("CreditNoteId", "InvoiceLineItemId")
+                        .IsUnique();
+
+                    b.ToTable("CreditNoteLines", t =>
+                        {
+                            t.HasCheckConstraint("CK_CreditNoteLines_Amount", "\"Amount\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.Department", b =>
@@ -985,6 +1215,90 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.ToTable("GoodsReceiptLines");
                 });
 
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.HospitalProfile", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("DateFormat")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("DocumentFooter")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("LogoContentType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("LogoFile")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("PhysicalAddress")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("PostalAddress")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("RegistrationNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("TaxNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("TimeFormat")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("TradingName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("Website")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.ToTable("HospitalProfiles");
+                });
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.HospitalSetting", b =>
                 {
                     b.Property<string>("Key")
@@ -1098,6 +1412,8 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.HasIndex("EncounterId");
 
                     b.HasIndex("PatientId");
+
+                    b.HasIndex("RequestedAtUtc");
 
                     b.HasIndex("RequestedByUserId");
 
@@ -1291,6 +1607,15 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Property<Guid>("CreatedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("CreditedAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uuid");
+
                     b.Property<decimal>("DiscountAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
@@ -1306,6 +1631,9 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<DateTime?>("IssuedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
@@ -1316,6 +1644,9 @@ namespace HospitalMS.Data.Persistence.Migrations
 
                     b.Property<Guid>("PatientId")
                         .HasColumnType("uuid");
+
+                    b.Property<long?>("ProfileId")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1345,7 +1676,11 @@ namespace HospitalMS.Data.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedAtUtc");
+
                     b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("DepartmentId");
 
                     b.HasIndex("EncounterId");
 
@@ -1353,6 +1688,8 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("PatientId");
+
+                    b.HasIndex("ProfileId");
 
                     b.HasIndex("Status");
 
@@ -1446,6 +1783,8 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("EncounterId");
+
+                    b.HasIndex("OrderedAtUtc");
 
                     b.HasIndex("OrderedByUserId");
 
@@ -1804,6 +2143,180 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.ToTable("MedicationSchedules");
                 });
 
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.MessageTemplate", b =>
+                {
+                    b.Property<string>("Kind")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Channel")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Subject")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Kind", "Channel");
+
+                    b.HasIndex("UpdatedByUserId");
+
+                    b.ToTable("MessageTemplates");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.Notification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AboutUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EventKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("ReadAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SubjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CreatedAtUtc");
+
+                    b.HasIndex(new[] { "UserId" }, "IX_Notifications_Unread")
+                        .HasFilter("\"ReadAtUtc\" IS NULL");
+
+                    b.HasIndex(new[] { "UserId", "EventKey" }, "UX_Notifications_Event")
+                        .IsUnique();
+
+                    b.ToTable("Notifications");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.NotificationMute", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("UserId", "Kind");
+
+                    b.ToTable("NotificationMutes");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AboutUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EventKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("FinishedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTime>("NextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PatientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Problem")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("SubjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAtUtc");
+
+                    b.HasIndex("PatientId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex(new[] { "NextAttemptAtUtc" }, "IX_OutboxMessages_Waiting")
+                        .HasFilter("\"Status\" = 'Waiting'");
+
+                    b.HasIndex(new[] { "EventKey", "Channel" }, "UX_OutboxMessages_Event")
+                        .IsUnique();
+
+                    b.ToTable("OutboxMessages");
+                });
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.Patient", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1883,6 +2396,12 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
+
+                    b.Property<bool>("NoEmails")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("NoSms")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(4000)
@@ -2126,6 +2645,9 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Property<DateTime>("PaidAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<long?>("ProfileId")
+                        .HasColumnType("bigint");
+
                     b.Property<Guid>("RecordedByUserId")
                         .HasColumnType("uuid");
 
@@ -2133,13 +2655,75 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("ShiftId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("InvoiceId");
 
+                    b.HasIndex("PaidAtUtc");
+
+                    b.HasIndex("ProfileId");
+
                     b.HasIndex("RecordedByUserId");
 
+                    b.HasIndex("ShiftId");
+
                     b.ToTable("Payments");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.PaymentAdjustment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RefundId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ShiftId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAtUtc");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("InvoiceId");
+
+                    b.HasIndex("PaymentId");
+
+                    b.HasIndex("ShiftId");
+
+                    b.HasIndex("RefundId", "Kind")
+                        .IsUnique();
+
+                    b.ToTable("PaymentAdjustments");
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.Prescription", b =>
@@ -2209,6 +2793,8 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.HasIndex("MedicationId");
 
                     b.HasIndex("PatientId");
+
+                    b.HasIndex("PrescribedAtUtc");
 
                     b.HasIndex("PrescribedByUserId");
 
@@ -2390,6 +2976,114 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.HasIndex("Status");
 
                     b.ToTable("QualityIncidents");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.Refund", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("CloseNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ClosedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DecidedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("ProfileId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("RequestedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReturnMethod")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("ReturnReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("ShiftId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClosedByUserId");
+
+                    b.HasIndex("DecidedByUserId");
+
+                    b.HasIndex("InvoiceId");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("PaymentId");
+
+                    b.HasIndex("ProfileId");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("ShiftId");
+
+                    b.HasIndex("Status", "RequestedAtUtc");
+
+                    b.ToTable("Refunds", t =>
+                        {
+                            t.HasCheckConstraint("CK_Refunds_Amount", "\"Amount\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.Room", b =>
@@ -2666,6 +3360,9 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<DateTime?>("EmailVerifiedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("FirstName")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -2702,6 +3399,9 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("SessionStamp")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Specialization")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -2727,6 +3427,30 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .HasFilter("\"LinkedPatientId\" IS NOT NULL");
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.UserAuthenticator", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("EnabledAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("LastStep")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Secret")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("UserAuthenticators");
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.VisitCharge", b =>
@@ -2895,6 +3619,40 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.ToTable("Wards");
                 });
 
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.WebSession", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("IdleSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<byte[]>("Value")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.ToTable("WebSessions");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.AccountToken", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.Admission", b =>
                 {
                     b.HasOne("HospitalMS.Data.Persistence.Entities.User", "AdmittedByUser")
@@ -2981,6 +3739,17 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Navigation("DoctorUser");
 
                     b.Navigation("Patient");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.AppointmentReminder", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.Appointment", "Appointment")
+                        .WithMany()
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Appointment");
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.AppointmentStatusChange", b =>
@@ -3101,6 +3870,24 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Navigation("TransferredToBed");
                 });
 
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.CashierShift", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.User", "ReviewedByUser")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ReviewedByUser");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.ClinicalEncounter", b =>
                 {
                     b.HasOne("HospitalMS.Data.Persistence.Entities.Appointment", "Appointment")
@@ -3128,6 +3915,58 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Navigation("AttendingDoctor");
 
                     b.Navigation("Patient");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.CreditNote", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.User", "DecidedByUser")
+                        .WithMany()
+                        .HasForeignKey("DecidedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.Invoice", "Invoice")
+                        .WithMany("CreditNotes")
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.HospitalProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.User", "RequestedByUser")
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DecidedByUser");
+
+                    b.Navigation("Invoice");
+
+                    b.Navigation("Profile");
+
+                    b.Navigation("RequestedByUser");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.CreditNoteLine", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.CreditNote", "CreditNote")
+                        .WithMany("Lines")
+                        .HasForeignKey("CreditNoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.InvoiceLineItem", "InvoiceLineItem")
+                        .WithMany()
+                        .HasForeignKey("InvoiceLineItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreditNote");
+
+                    b.Navigation("InvoiceLineItem");
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.Department", b =>
@@ -3271,6 +4110,17 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Navigation("Receipt");
                 });
 
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.HospitalProfile", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+                });
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.HospitalSetting", b =>
                 {
                     b.HasOne("HospitalMS.Data.Persistence.Entities.User", "UpdatedByUser")
@@ -3384,6 +4234,11 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("FK_Invoices_Users");
 
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("HospitalMS.Data.Persistence.Entities.ClinicalEncounter", "Encounter")
                         .WithMany()
                         .HasForeignKey("EncounterId")
@@ -3397,11 +4252,20 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("FK_Invoices_Patients");
 
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.HospitalProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("CreatedByUser");
+
+                    b.Navigation("Department");
 
                     b.Navigation("Encounter");
 
                     b.Navigation("Patient");
+
+                    b.Navigation("Profile");
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.InvoiceLineItem", b =>
@@ -3610,6 +4474,56 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Navigation("Prescription");
                 });
 
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.MessageTemplate", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.User", "UpdatedByUser")
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("UpdatedByUser");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.Notification", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.NotificationMute", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.OutboxMessage", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.Patient", "Patient")
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Patient");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.PatientFeedback", b =>
                 {
                     b.HasOne("HospitalMS.Data.Persistence.Entities.Appointment", "Appointment")
@@ -3709,6 +4623,11 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("FK_Payments_Invoices");
 
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.HospitalProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("HospitalMS.Data.Persistence.Entities.User", "RecordedByUser")
                         .WithMany()
                         .HasForeignKey("RecordedByUserId")
@@ -3716,9 +4635,60 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("FK_Payments_Users");
 
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.CashierShift", "Shift")
+                        .WithMany()
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Invoice");
 
+                    b.Navigation("Profile");
+
                     b.Navigation("RecordedByUser");
+
+                    b.Navigation("Shift");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.PaymentAdjustment", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.Invoice", "Invoice")
+                        .WithMany("Adjustments")
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.Payment", "Payment")
+                        .WithMany("Adjustments")
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.Refund", "Refund")
+                        .WithMany()
+                        .HasForeignKey("RefundId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.CashierShift", "Shift")
+                        .WithMany()
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("Invoice");
+
+                    b.Navigation("Payment");
+
+                    b.Navigation("Refund");
+
+                    b.Navigation("Shift");
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.Prescription", b =>
@@ -3838,6 +4808,61 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Navigation("ReportedByUser");
                 });
 
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.Refund", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.User", "ClosedByUser")
+                        .WithMany()
+                        .HasForeignKey("ClosedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.User", "DecidedByUser")
+                        .WithMany()
+                        .HasForeignKey("DecidedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.Invoice", "Invoice")
+                        .WithMany("Refunds")
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.Payment", "Payment")
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.HospitalProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.User", "RequestedByUser")
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.CashierShift", "Shift")
+                        .WithMany()
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ClosedByUser");
+
+                    b.Navigation("DecidedByUser");
+
+                    b.Navigation("Invoice");
+
+                    b.Navigation("Payment");
+
+                    b.Navigation("Profile");
+
+                    b.Navigation("RequestedByUser");
+
+                    b.Navigation("Shift");
+                });
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.StockBatch", b =>
                 {
                     b.HasOne("HospitalMS.Data.Persistence.Entities.InventoryItem", "Item")
@@ -3928,6 +4953,17 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Navigation("LinkedPatient");
                 });
 
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.UserAuthenticator", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.User", "User")
+                        .WithOne()
+                        .HasForeignKey("HospitalMS.Data.Persistence.Entities.UserAuthenticator", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.VisitCharge", b =>
                 {
                     b.HasOne("HospitalMS.Data.Persistence.Entities.User", null)
@@ -4010,6 +5046,11 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Navigation("VitalSigns");
                 });
 
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.CreditNote", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.Department", b =>
                 {
                     b.Navigation("Employees");
@@ -4052,16 +5093,27 @@ namespace HospitalMS.Data.Persistence.Migrations
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.Invoice", b =>
                 {
+                    b.Navigation("Adjustments");
+
                     b.Navigation("Claims");
+
+                    b.Navigation("CreditNotes");
 
                     b.Navigation("LineItems");
 
                     b.Navigation("Payments");
+
+                    b.Navigation("Refunds");
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.LabOrder", b =>
                 {
                     b.Navigation("Results");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.Payment", b =>
+                {
+                    b.Navigation("Adjustments");
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.PurchaseOrder", b =>

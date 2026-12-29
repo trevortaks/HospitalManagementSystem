@@ -10,36 +10,15 @@ public sealed class QualityController(IHttpClientFactory f) : AppController(f)
 {
 
     [HttpGet("")]
-    public async Task<IActionResult> Incidents(
-        [FromQuery] string? status, [FromQuery] string? severity, CancellationToken ct)
-    {
-        var client = Api();
-        var qs = new List<string>();
-        if (!string.IsNullOrEmpty(status))   qs.Add($"status={Uri.EscapeDataString(status)}");
-        if (!string.IsNullOrEmpty(severity)) qs.Add($"severity={Uri.EscapeDataString(severity)}");
-        var url = "/api/quality/incidents" + (qs.Count > 0 ? "?" + string.Join("&", qs) : "");
-        var incidents = await client.GetFromJsonAsync<List<QualityIncidentResponse>>(url, ct)
-                        ?? [];
-
-        ViewData["Title"]      = "Quality Incidents";
-        ViewData["ActivePage"] = "Quality";
-        ViewData["CurrentStatus"]   = status;
-        ViewData["CurrentSeverity"] = severity;
-        return View(incidents);
-    }
+    public async Task<IActionResult> Incidents([FromQuery] ListQuery query, [FromQuery] string? severity, CancellationToken ct) =>
+        View(await GetPageAsync<QualityIncidentResponse>(Api(), "/api/quality/incidents/search", query, ct, ("severity", severity)));
 
     [HttpGet("feedback")]
-    public async Task<IActionResult> Feedback(CancellationToken ct)
+    public async Task<IActionResult> Feedback([FromQuery] ListQuery query, CancellationToken ct)
     {
-        var client   = Api();
-        var feedback = await client.GetFromJsonAsync<List<PatientFeedbackResponse>>("/api/quality/feedback", ct)
-                       ?? [];
-        var summary  = await client.GetFromJsonAsync<QualitySummary>("/api/quality/summary", ct);
-
-        ViewData["Title"]      = "Patient Feedback";
-        ViewData["ActivePage"] = "Quality";
-        ViewData["Summary"]    = summary;
-        return View(feedback);
+        var client = Api();
+        ViewData["Summary"] = await client.GetFromJsonAsync<QualitySummary>("/api/quality/summary", ct);
+        return View(await GetPageAsync<PatientFeedbackResponse>(client, "/api/quality/feedback/search", query, ct));
     }
 
     [HttpPost("incidents/create")]

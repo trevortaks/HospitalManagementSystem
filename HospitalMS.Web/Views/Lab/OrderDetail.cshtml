@@ -57,7 +57,7 @@
     </div>
     <div class="col-md-3">
         <div class="dash-card stat-card">
-            <div><div class="stat-label">Ordered</div><div class="pt-fullname mt-1">@Clock.ToLocal(Model.OrderedAtUtc).ToString("MMM d, yyyy")</div></div>
+            <div><div class="stat-label">Ordered</div><div class="pt-fullname mt-1">@Clock.ToLocal(Model.OrderedAtUtc).ToString(Clock.DateFormat)</div></div>
         </div>
     </div>
 </div>
@@ -99,7 +99,7 @@
                                     <td>@(r.ReferenceRange ?? "—")</td>
                                     <td><span class="appt-status-badge @FlagClass(r.Flag)">@r.Flag</span></td>
                                     <td>@r.RecordedByName</td>
-                                    <td>@Clock.ToLocal(r.RecordedAtUtc).ToString("HH:mm MMM d")</td>
+                                    <td>@Clock.ToLocal(r.RecordedAtUtc).ToString($"d MMM, {Clock.TimeFormat}")</td>
                                 </tr>
                             }
                         </tbody>

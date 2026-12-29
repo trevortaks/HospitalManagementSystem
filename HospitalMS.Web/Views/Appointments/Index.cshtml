@@ -29,6 +29,7 @@
 
 <partial name="_ViewTabs" model="@("list")" />
 
+<partial name="_OnlyOne" model="@(("patientId", result.Items.FirstOrDefault()?.PatientName))" />
 <form method="get" class="filter-bar" role="search">
     @if (f.PatientId is not null) { <input type="hidden" name="PatientId" value="@f.PatientId" /> }
     <div class="filter-field filter-field--wide">
@@ -91,8 +92,8 @@
                             </td>
                             <td>@a.DoctorName</td>
                             <td>
-                                <div class="pt-fullname">@Clock.ToLocal(a.ScheduledAtUtc).ToString("ddd d MMM yyyy")</div>
-                                <div class="pt-mrn-sub">@Clock.ToLocal(a.ScheduledAtUtc).ToString("HH:mm") – @Clock.ToLocal(a.EndsAtUtc).ToString("HH:mm")</div>
+                                <div class="pt-fullname">@Clock.ToLocal(a.ScheduledAtUtc).ToString($"ddd {Clock.DateFormat}")</div>
+                                <div class="pt-mrn-sub">@Clock.ToLocal(a.ScheduledAtUtc).ToString(Clock.TimeFormat) – @Clock.ToLocal(a.EndsAtUtc).ToString(Clock.TimeFormat)</div>
                             </td>
                             <td>@a.DurationMinutes min</td>
                             <td><span class="pt-mrn-badge">@AppointmentType.Label(a.Type)</span></td>

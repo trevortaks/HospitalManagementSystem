@@ -21,7 +21,7 @@
     <div>
         <div class="section-label">Clinic</div>
         <h1 class="page-header-title">Reception</h1>
-        <div class="page-header-subtitle">@(isToday ? "Today, " : "")@board.Date.ToString("dddd d MMMM yyyy") · Times in @Clock.ZoneName</div>
+        <div class="page-header-subtitle">@(isToday ? "Today, " : "")@board.Date.ToString($"dddd {Clock.LongDateFormat}") · Times in @Clock.ZoneName</div>
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a asp-controller="Patients" asp-action="Create" asp-route-walkIn="true" class="pf-back-btn">Register new patient</a>

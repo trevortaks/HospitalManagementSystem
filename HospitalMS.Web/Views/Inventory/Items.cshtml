@@ -1,12 +1,10 @@
-@model IReadOnlyList<HospitalMS.Business.Models.InventoryItemResponse>
+@model ListPage<HospitalMS.Business.Models.InventoryItemResponse>
 @using HospitalMS.Business.Models
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Inventory Items";
     ViewData["ActivePage"] = "Inventory";
     var categories = (IReadOnlyList<InventoryCategoryResponse>)ViewBag.Categories;
-    var categoryId = (Guid?)ViewBag.CategoryId;
-    var lowStockOnly = (bool?)ViewBag.LowStockOnly;
 }
 
 <div class="page-header">
@@ -17,24 +15,11 @@
     <a asp-roles="Admin,Pharmacist" asp-controller="Inventory" asp-action="CreateItem" class="btn btn-primary">+ New Item</a>
 </div>
 
-<form method="get" class="row g-2 mb-4">
-    <div class="col-md-4">
-        <select name="categoryId" class="form-select" data-autosubmit>
-            <option value="">All Categories</option>
-            @foreach (var cat in categories)
-            {
-                <option value="@cat.Id" selected="@(categoryId == cat.Id)">@cat.Name</option>
-            }
-        </select>
-    </div>
-    <div class="col-auto d-flex align-items-center gap-2">
-        <input type="checkbox" class="form-check-input" name="lowStockOnly" id="lowStockOnly"
-               value="true" checked="@(lowStockOnly == true)" data-autosubmit />
-        <label class="form-check-label" for="lowStockOnly">Low stock only</label>
-    </div>
-</form>
+<partial name="_ListFilter" model="@Model.Filter("Name or code…", ActiveState.All,
+    new ListChoice("categoryId", "Category", "All categories", [.. categories.Select(c => (c.Id.ToString(), c.Name))]),
+    new ListChoice("lowStockOnly", "Stock", "Any amount", [("true", "Low stock only")]))" />
 
-@if (!Model.Any())
+@if (Model.Result.Total == 0)
 {
     <div class="alert alert-info">No items found.</div>
 }
@@ -44,18 +29,18 @@ else
         <table class="table table-hover align-middle">
             <thead class="table-light">
                 <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Category</th>
-                    <th>Stock</th>
+                    <th sort-by="code">Code</th>
+                    <th sort-by="name">Name</th>
+                    <th sort-by="category">Category</th>
+                    <th sort-by="stock">Stock</th>
                     <th>Reorder At</th>
-                    <th>Unit Cost</th>
-                    <th>Status</th>
+                    <th sort-by="cost">Unit Cost</th>
+                    <th sort-by="status">Status</th>
                     <th></th>
                 </tr>
             </thead>
             <tbody>
-                @foreach (var item in Model)
+                @foreach (var item in Model.Result.Items)
                 {
                     <tr>
                         <td><code>@item.Code</code></td>
@@ -71,7 +56,7 @@ else
                             </span>
                         </td>
                         <td>@item.ReorderLevel</td>
-                        <td>$@item.UnitCost.ToString("0.00")</td>
+                        <td>@Hospital.Money(item.UnitCost)</td>
                         <td>
                             <span class="badge @(item.IsActive ? "bg-success" : "bg-secondary")">
                                 @(item.IsActive ? "Active" : "Inactive")
@@ -86,4 +71,5 @@ else
             </tbody>
         </table>
     </div>
+    <partial name="_Pager" model="@Model.Pager("item", "items")" />
 }

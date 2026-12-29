@@ -106,7 +106,7 @@ public sealed class AppointmentLifecycleTests : IntegrationTestBase
     [Fact]
     public void TheRules_KeepTheseBoundaries()
     {
-        Assert.Empty(AppointmentLifecycle.Rules.Where(r => r.From is AppointmentStatus.Completed or AppointmentStatus.Cancelled));
+        Assert.DoesNotContain(AppointmentLifecycle.Rules, r => r.From is AppointmentStatus.Completed or AppointmentStatus.Cancelled);
         Assert.All(AppointmentLifecycle.Rules.Where(r => r.To == AppointmentStatus.Cancelled), r => Assert.True(r.NeedsReason));
         Assert.DoesNotContain(AppointmentLifecycle.Rules, r => r.Roles.Contains(UserRoles.Patient));
         // Only doctors (and Admins) begin and end consultations.

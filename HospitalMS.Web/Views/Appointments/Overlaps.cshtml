@@ -56,8 +56,8 @@ else
                                 <td>@o.SharedBy@if (!o.IsUpcoming) { <span class="patient-mrn"> (past)</span> }</td>
                                 <td>@o.DoctorName</td>
                                 <td>@o.PatientName</td>
-                                <td><a asp-action="Details" asp-route-id="@o.FirstId">@Clock.ToLocal(o.FirstStartUtc).ToString("d MMM yyyy HH:mm")</a>, @o.FirstMinutes min</td>
-                                <td><a asp-action="Details" asp-route-id="@o.SecondId">@Clock.ToLocal(o.SecondStartUtc).ToString("d MMM yyyy HH:mm")</a>, @o.SecondMinutes min</td>
+                                <td><a asp-action="Details" asp-route-id="@o.FirstId">@Clock.ToLocal(o.FirstStartUtc).ToString(Clock.DateTimeFormat)</a>, @o.FirstMinutes min</td>
+                                <td><a asp-action="Details" asp-route-id="@o.SecondId">@Clock.ToLocal(o.SecondStartUtc).ToString(Clock.DateTimeFormat)</a>, @o.SecondMinutes min</td>
                             </tr>
                         }
                     </tbody>
@@ -77,7 +77,7 @@ else
                         @foreach (var d in Model.InvalidDurations)
                         {
                             <tr>
-                                <td><a asp-action="Details" asp-route-id="@d.Id">@Clock.ToLocal(d.ScheduledAtUtc).ToString("d MMM yyyy HH:mm")</a></td>
+                                <td><a asp-action="Details" asp-route-id="@d.Id">@Clock.ToLocal(d.ScheduledAtUtc).ToString(Clock.DateTimeFormat)</a></td>
                                 <td>@d.DurationMinutes</td>
                                 <td><partial name="_StatusBadge" model="d.Status" /></td>
                             </tr>

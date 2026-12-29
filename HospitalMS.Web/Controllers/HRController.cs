@@ -11,31 +11,17 @@ public sealed class HRController(IHttpClientFactory f) : AppController(f)
 {
 
     [HttpGet("")]
-    public async Task<IActionResult> Employees(
-        [FromQuery] string? status, [FromQuery] Guid? departmentId, CancellationToken ct)
+    public async Task<IActionResult> Employees([FromQuery] ListQuery query, [FromQuery] Guid? departmentId, CancellationToken ct)
     {
         var client = Api();
-        var qs = new List<string>();
-        if (!string.IsNullOrEmpty(status))   qs.Add($"status={Uri.EscapeDataString(status)}");
-        if (departmentId.HasValue)           qs.Add($"departmentId={departmentId}");
-
-        var url       = "/api/hr/employees" + (qs.Count > 0 ? "?" + string.Join("&", qs) : "");
-        var employees = await client.GetFromJsonAsync<List<EmployeeRecordResponse>>(url, ct) ?? [];
-        var depts     = await client.GetFromJsonAsync<List<DepartmentResponse>>("/api/hr/departments", ct) ?? [];
-
+        var page = GetPageAsync<EmployeeRecordResponse>(client, "/api/hr/employees/search", query, ct, ("departmentId", departmentId?.ToString()));
+        var departments = client.GetFromJsonAsync<List<DepartmentResponse>>("/api/hr/departments", ct);
         // Only people without a record yet can be added.
-        var recorded = qs.Count == 0
-            ? employees
-            : await client.GetFromJsonAsync<List<EmployeeRecordResponse>>("/api/hr/employees", ct) ?? [];
-        var recordedIds = recorded.Select(e => e.UserId).ToHashSet();
-        ViewData["StaffWithoutRecord"] = (await GetStaffAsync(client, ct)).Where(s => !recordedIds.Contains(s.Id)).ToList();
-
-        ViewData["Title"]             = "Employees";
-        ViewData["ActivePage"]        = "HR";
-        ViewData["CurrentStatus"]     = status;
-        ViewData["CurrentDepartment"] = departmentId;
-        ViewData["Departments"]       = depts;
-        return View(employees);
+        var missing = client.GetFromJsonAsync<List<StaffMember>>("/api/hr/employees/missing", ct);
+        await Task.WhenAll(page, departments, missing);
+        ViewData["Departments"] = await departments;
+        ViewData["StaffWithoutRecord"] = await missing;
+        return View(await page);
     }
 
     [HttpGet("departments")]
@@ -50,21 +36,8 @@ public sealed class HRController(IHttpClientFactory f) : AppController(f)
     }
 
     [HttpGet("leave")]
-    public async Task<IActionResult> Leave([FromQuery] string? status, CancellationToken ct)
-    {
-        var client = Api();
-        var qs     = string.IsNullOrEmpty(status) ? "" : $"?status={Uri.EscapeDataString(status)}";
-        var leaves = await client.GetFromJsonAsync<List<LeaveRequestResponse>>($"/api/hr/leave-requests{qs}", ct) ?? [];
-
-        var employees = await client.GetFromJsonAsync<List<EmployeeRecordResponse>>("/api/hr/employees", ct) ?? [];
-        ViewData["Employees"] = employees.Where(e => e.Status != EmployeeStatus.Terminated)
-            .OrderBy(e => e.FullName, StringComparer.OrdinalIgnoreCase).ToList();
-
-        ViewData["Title"]         = "Leave Requests";
-        ViewData["ActivePage"]    = "HR";
-        ViewData["CurrentStatus"] = status;
-        return View(leaves);
-    }
+    public async Task<IActionResult> Leave([FromQuery] ListQuery query, CancellationToken ct) =>
+        View(await GetPageAsync<LeaveRequestResponse>(Api(), "/api/hr/leave-requests/search", query, ct));
 
     [HttpPost("departments/create")]
     public async Task<IActionResult> CreateDepartment([FromForm] CreateDepartmentRequest request, CancellationToken ct)

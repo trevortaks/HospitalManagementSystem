@@ -1,3 +1,4 @@
+using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
 using HospitalMS.Common.Constants;
 using HospitalMS.Data.Persistence;
@@ -31,6 +32,11 @@ public sealed class DiagnosticsController(HospitalDbContext dbContext, IHttpClie
             provider = dbContext.Database.ProviderName
         });
     }
+
+    /// <summary>When the last backup was made and whether anything is wrong with them.</summary>
+    [HttpGet("backups")]
+    public async Task<IActionResult> Backups([FromServices] IBackupStatusService backups, CancellationToken cancellationToken) =>
+        Ok(await backups.GetAsync(cancellationToken));
 
     [HttpGet("service-discovery")]
     public async Task<IActionResult> ServiceDiscovery(CancellationToken cancellationToken)

@@ -52,10 +52,10 @@ else
                         <td><code>@po.OrderNumber</code></td>
                         <td>@po.SupplierName</td>
                         <td>@po.Lines.Count</td>
-                        <td>$@po.TotalOrderValue.ToString("0.00")</td>
+                        <td>@Hospital.Money(po.TotalOrderValue)</td>
                         <td><span class="badge @statusClass">@po.Status</span></td>
                         <td class="text-muted small">
-                            @(po.ExpectedDeliveryDate?.ToString("dd MMM yyyy") ?? "—")
+                            @(po.ExpectedDeliveryDate?.ToString(Clock.DateFormat) ?? "—")
                         </td>
                         <td>
                             <a asp-controller="SupplyChain" asp-action="PurchaseOrderDetail" asp-route-id="@po.Id"

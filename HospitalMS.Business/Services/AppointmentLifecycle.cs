@@ -115,7 +115,7 @@ public static class AppointmentLifecycle
         // Someone who is here already, such as a patient whose triage is put off, has passed this check.
         if (appointment.ArrivedAtUtc is null && !FitsDay(to, appointment.ScheduledAtUtc, clock))
             throw new InvalidOperationException(
-                $"This appointment is on {clock.ToLocal(appointment.ScheduledAtUtc):d MMMM yyyy}. Move it to today first.");
+                $"This appointment is on {clock.ToLocal(appointment.ScheduledAtUtc).ToString(clock.LongDateFormat)}. Move it to today first.");
 
         dbContext.RecordStatus(appointment, to, user, reason, clock.UtcNow);
     }

@@ -17,7 +17,7 @@ public sealed class VisitQueueTests : IntegrationTestBase
     private TestUser DoctorUser => new(_sample.Doctor.Id, UserRoles.Doctor);
     private static TestUser Someone(string role) => new(Guid.NewGuid(), role);
     private ResultReviewService Results(TestUser user) => new(CreateContext(), _clock, user);
-    private PatientTimelineService Timeline(TestUser user) => new(CreateContext(), user);
+    private PatientTimelineService Timeline(TestUser user) => new(CreateContext(), user, HospitalMS.Business.Models.HospitalIdentity.Default);
 
     // ── Boards ──────────────────────────────────────────────────────────────
 

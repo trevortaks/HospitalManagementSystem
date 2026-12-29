@@ -1,0 +1,45 @@
+@model HospitalMS.Business.Models.CreditNoteResponse
+@using HospitalMS.Data.Persistence.Entities
+@{
+    ViewData["Title"] = Model.Number;
+    ViewData["ActivePage"] = "Refunds";
+    var counts = Model.Status == CreditNoteStatus.Approved;
+    var issuer = Model.Status == CreditNoteStatus.Requested ? Hospital : Model.Issuer;
+}
+<link rel="stylesheet" href="~/css/invoice-print.css" asp-append-version="true" />
+<div class="page-header">
+    <div>
+        <div class="pf-breadcrumb">
+            <a asp-action="CreditNotes" class="pf-breadcrumb-link">Credit notes</a> / <a asp-controller="Billing" asp-action="InvoiceDetail" asp-route-id="@Model.InvoiceId" class="pf-breadcrumb-link">@Model.InvoiceNumber</a>
+        </div>
+        <h1 class="page-header-title">@Model.Number <partial name="_Status" model="Model.Status" /></h1>
+    </div>
+    @if (counts) { <button type="button" class="btn-primary-dash" data-print>Print</button> }
+</div>
+
+<partial name="_Decide" model="@(("CreditNote", Model.Id, Model.CanDecide, Model.CanWithdraw))" />
+
+<article class="dash-card receipt receipt--wide" aria-label="Credit note">
+    <header class="print-brand">
+        <partial name="_DocumentBrand" model="@(new DocumentBrand(issuer, "Credit note"))" />
+        <div class="text-end"><strong>@Model.Number</strong><div class="patient-mrn">@Clock.ToLocal(Model.DecidedAtUtc ?? Model.RequestedAtUtc).ToString(Clock.DateFormat)</div></div>
+    </header>
+    @if (!counts) { <p class="document-void">@(Model.Status == CreditNoteStatus.Requested ? "Not approved yet." : Model.Status + ". This does not count.")</p> }
+    <dl class="receipt-lines">
+        <dt>Patient</dt><dd>@Model.PatientName (@Model.PatientMrn)</dd>
+        <dt>For invoice</dt><dd>@Model.InvoiceNumber</dd>
+        <dt>Reason</dt><dd>@ViewHelpers.Words(Model.Cause): @Model.Reason</dd>
+        <dt>Asked for by</dt><dd>@Model.RequestedBy, @Clock.ToLocal(Model.RequestedAtUtc).ToString(Clock.DateTimeFormat)</dd>
+        @if (Model.DecidedBy is not null && Model.Status != CreditNoteStatus.Withdrawn)
+        {
+            <dt>@(counts ? "Approved by" : "Declined by")</dt>
+            <dd>@Model.DecidedBy, @Clock.ToLocal(Model.DecidedAtUtc!.Value).ToString(Clock.DateTimeFormat)@(Model.DecisionNote is null ? "" : $": {Model.DecisionNote}")</dd>
+        }
+    </dl>
+    <table class="dash-table">
+        <thead><tr><th>Invoice line</th><th class="text-end">Credit</th></tr></thead>
+        <tbody>@foreach (var l in Model.Lines) { <tr><td>@l.Description<div class="patient-mrn">@l.Code</div></td><td class="text-end">@issuer.Money(l.Amount)</td></tr> }</tbody>
+    </table>
+    <dl class="receipt-lines receipt-amounts"><dt class="receipt-total">Credit</dt><dd class="receipt-total">@issuer.Money(Model.Amount)</dd></dl>
+    <partial name="_DocumentFoot" model="issuer" />
+</article>

@@ -30,7 +30,7 @@
                     @foreach (var s in Model.Shortages)
                     {
                         <tr>
-                            <td>@Clock.ToLocal(s.CreatedAtUtc).ToString("d MMM yyyy, HH:mm")<div class="patient-mrn">@s.CreatedByName</div></td>
+                            <td>@Clock.ToLocal(s.CreatedAtUtc).ToString(Clock.DateTimeFormat)<div class="patient-mrn">@s.CreatedByName</div></td>
                             <td><a asp-action="ItemDetail" asp-route-id="@s.ItemId">@s.ItemName</a><div class="patient-mrn">Recorded stock now: @s.CurrentStock @s.Unit</div></td>
                             <td>@s.Quantity @s.Unit</td>
                             <td>@s.Reason</td>
@@ -38,7 +38,7 @@
                                 @if (s.ResolvedAtUtc is { } at)
                                 {
                                     @s.Resolution
-                                    <div class="patient-mrn">@s.ResolvedByName, @Clock.ToLocal(at).ToString("d MMM yyyy, HH:mm")</div>
+                                    <div class="patient-mrn">@s.ResolvedByName, @Clock.ToLocal(at).ToString(Clock.DateTimeFormat)</div>
                                 }
                                 else
                                 {
@@ -90,7 +90,7 @@
                     @foreach (var b in Model.Expiring)
                     {
                         <tr>
-                            <td>@b.ExpiryDate?.ToString("d MMM yyyy") @if (b.IsExpired) { <span class="appt-status-badge appt-badge--cancelled">Expired</span> }</td>
+                            <td>@b.ExpiryDate?.ToString(Clock.DateFormat) @if (b.IsExpired) { <span class="appt-status-badge appt-badge--cancelled">Expired</span> }</td>
                             <td><a asp-action="ItemDetail" asp-route-id="@b.ItemId">@b.ItemName</a><div class="patient-mrn">@b.ItemCode</div></td>
                             <td>@b.BatchNumber</td>
                             <td>@b.Quantity @b.Unit</td>

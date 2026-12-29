@@ -25,7 +25,7 @@
     <partial name="_DocumentHead" model="@(new DocumentHead("Prescription", Model.PatientName, Model.PatientMrn, Model.PatientDateOfBirth))" />
     @if (Model.Status != PrescriptionStatus.Active)
     {
-        <p class="document-void">@Model.Status@(Model.DispensedAtUtc is { } dispensed ? $" on {Clock.ToLocal(dispensed):d MMMM yyyy}" : "") — not valid for dispensing</p>
+        <p class="document-void">@Model.Status@(Model.DispensedAtUtc is { } dispensed ? $" on {Clock.ToLocal(dispensed).ToString(Clock.LongDateFormat)}" : "") — not valid for dispensing</p>
     }
     <dl class="receipt-lines">
         <dt>Medication</dt><dd><strong>@Model.MedicationGenericName @Model.Strength</strong>@(string.IsNullOrEmpty(Model.MedicationBrandName) ? "" : $" ({Model.MedicationBrandName})")</dd>
@@ -36,6 +36,7 @@
         @if (Model.DurationDays is { } days) { <dt>Duration</dt><dd>@days day@(days == 1 ? "" : "s")</dd> }
         @if (!string.IsNullOrWhiteSpace(Model.Instructions)) { <dt>Instructions</dt><dd>@Model.Instructions</dd> }
     </dl>
-    <p class="mt-4 mb-0">Prescribed by @Model.PrescribedByName, @Clock.ToLocal(Model.PrescribedAtUtc).ToString("d MMMM yyyy")</p>
+    <p class="mt-4 mb-0">Prescribed by @Model.PrescribedByName, @Clock.ToLocal(Model.PrescribedAtUtc).ToString(Clock.LongDateFormat)</p>
     <div class="signature-line">Signature</div>
+    <partial name="_DocumentFoot" model="Hospital" />
 </article>

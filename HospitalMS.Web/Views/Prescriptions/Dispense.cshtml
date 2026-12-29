@@ -25,7 +25,7 @@
     <div class="col-lg-7">
         @if (rx.Status != "Active")
         {
-            <div class="dash-card"><div class="dash-card-note">This prescription is @rx.Status.ToLowerInvariant()@(rx.DispensedAtUtc is { } at ? $" ({rx.QuantityDispensed}, by {rx.DispensedByName} on {Clock.ToLocal(at):d MMM yyyy, HH:mm})" : ""). There is nothing to dispense.</div></div>
+            <div class="dash-card"><div class="dash-card-note">This prescription is @rx.Status.ToLowerInvariant()@(rx.DispensedAtUtc is { } at ? $" ({rx.QuantityDispensed}, by {rx.DispensedByName} on {Clock.ToLocal(at).ToString(Clock.DateTimeFormat)})" : ""). There is nothing to dispense.</div></div>
         }
         else
         {
@@ -50,7 +50,7 @@
                                     <option value="">First to expire</option>
                                     @foreach (var b in stock.Batches.Where(b => !b.IsExpired))
                                     {
-                                        <option value="@b.Id" selected="@(b.Id == Model.BatchId)">Batch @b.BatchNumber · @b.Quantity left@(b.ExpiryDate is { } d ? $" · expires {d:d MMM yyyy}" : "")</option>
+                                        <option value="@b.Id" selected="@(b.Id == Model.BatchId)">Batch @b.BatchNumber · @b.Quantity left@(b.ExpiryDate is { } d ? $" · expires {d.ToString(Clock.DateFormat)}" : "")</option>
                                     }
                                     @if (stock.Loose > 0)
                                     {
@@ -85,7 +85,7 @@
                     <dt class="col-5">Dose</dt><dd class="col-7">@rx.Dose, @rx.Frequency</dd>
                     <dt class="col-5">Duration</dt><dd class="col-7">@(rx.DurationDays is { } days ? $"{days} days" : "—")</dd>
                     <dt class="col-5">Instructions</dt><dd class="col-7">@(rx.Instructions ?? "—")</dd>
-                    <dt class="col-5">Prescribed</dt><dd class="col-7">@rx.PrescribedByName, @Clock.ToLocal(rx.PrescribedAtUtc).ToString("d MMM yyyy, HH:mm")</dd>
+                    <dt class="col-5">Prescribed</dt><dd class="col-7">@rx.PrescribedByName, @Clock.ToLocal(rx.PrescribedAtUtc).ToString(Clock.DateTimeFormat)</dd>
                     <dt class="col-5">Stock</dt>
                     <dd class="col-7">
                         @if (stock is null)

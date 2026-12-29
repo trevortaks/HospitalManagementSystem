@@ -26,4 +26,17 @@ public static class AuditAction
     public const string StatusChanged = "StatusChanged";
     public const string AccessDenied  = "AccessDenied";
     public const string Exported      = "Exported";
+
+    // What happens to an account, beside the changes of its row.
+    public const string PasswordResetRequested = "PasswordResetRequested";
+    public const string PasswordReset          = "PasswordReset";
+    public const string PasswordChanged        = "PasswordChanged";
+    public const string EmailVerified          = "EmailVerified";
+    public const string SessionsEnded          = "SessionsEnded";
+    public const string SecondFactorEnabled    = "SecondFactorEnabled";
+    public const string SecondFactorDisabled   = "SecondFactorDisabled";
+    public const string SecondFactorReset      = "SecondFactorReset";
+    public const string SecondFactorFailed     = "SecondFactorFailed";
+    public const string RecoveryCodeUsed       = "RecoveryCodeUsed";
+    public const string RecoveryCodesReplaced  = "RecoveryCodesReplaced";
 }

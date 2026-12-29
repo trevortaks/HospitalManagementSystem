@@ -1,4 +1,4 @@
-@model List<HospitalMS.Business.Models.PatientFeedbackResponse>
+@model ListPage<HospitalMS.Business.Models.PatientFeedbackResponse>
 @using HospitalMS.Business.Models
 @{
     Layout = "_Layout";
@@ -62,10 +62,12 @@
     </div>
 }
 
+<partial name="_ListFilter" model="@Model.Filter("Patient or comment…")" />
+
 <div class="card border-0 shadow-sm">
-    @if (!Model.Any())
+    @if (Model.Result.Total == 0)
     {
-        <div class="card-body text-center text-muted py-5">No feedback submitted yet.</div>
+        <div class="card-body text-center text-muted py-5">@(Model.Filtered ? "No feedback matches." : "No feedback submitted yet.")</div>
     }
     else
     {
@@ -73,16 +75,16 @@
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th>Patient</th>
-                        <th class="text-center">Overall</th>
+                        <th sort-by="patient">Patient</th>
+                        <th sort-by="overall" class="text-center">Overall</th>
                         <th class="text-center">Staff</th>
                         <th class="text-center">Facility</th>
                         <th>Comments</th>
-                        <th>Submitted</th>
+                        <th sort-by="submitted" sort-default="desc">Submitted</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var f in Model)
+                    @foreach (var f in Model.Result.Items)
                     {
                         <tr>
                             <td class="fw-semibold">@f.PatientName</td>
@@ -96,13 +98,13 @@
                             <td class="small text-muted" style="max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
                                 @(string.IsNullOrEmpty(f.Comments) ? "—" : f.Comments)
                             </td>
-                            <td class="small text-muted">@Clock.ToLocal(f.SubmittedAtUtc).ToString("dd MMM yyyy")</td>
+                            <td class="small text-muted">@Clock.ToLocal(f.SubmittedAtUtc).ToString(Clock.DateFormat)</td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
-        <div class="card-footer text-muted small">@Model.Count response(s)</div>
+        <partial name="_Pager" model="@Model.Pager("response", "responses")" />
     }
 </div>
 

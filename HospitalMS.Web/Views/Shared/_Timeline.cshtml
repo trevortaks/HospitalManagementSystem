@@ -43,7 +43,7 @@
         @foreach (var e in t.Events)
         {
             <li class="timeline-item timeline-item--@e.Type.ToLowerInvariant()">
-                <div class="timeline-when">@Clock.ToLocal(e.AtUtc).ToString("d MMM yyyy")<span>@Clock.ToLocal(e.AtUtc).ToString("HH:mm")</span></div>
+                <div class="timeline-when">@Clock.ToLocal(e.AtUtc).ToString(Clock.DateFormat)<span>@Clock.ToLocal(e.AtUtc).ToString(Clock.TimeFormat)</span></div>
                 <div class="timeline-what">
                     <div>
                         <span class="pt-mrn-badge">@Name(e.Type)</span>

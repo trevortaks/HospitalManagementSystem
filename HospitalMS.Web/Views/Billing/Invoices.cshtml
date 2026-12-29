@@ -33,6 +33,7 @@
     <div class="alert alert-danger py-2 small mb-3">@err</div>
 }
 
+<partial name="_OnlyOne" model="@(("patientId", Model.Result.Items.FirstOrDefault()?.PatientName))" />
 <partial name="_ListFilter" model="@Model.Filter("Name, MRN or invoice number…", InvoiceStatus.All)" />
 
 <div class="dash-card">
@@ -69,21 +70,21 @@
                                 <div class="pt-fullname">@inv.PatientName</div>
                                 <div class="pt-mrn-sub">@inv.PatientMrn</div>
                             </td>
-                            <td><strong>@inv.TotalAmount.ToString("N2")</strong></td>
-                            <td>@inv.PaidAmount.ToString("N2")</td>
+                            <td><strong>@Hospital.Money(inv.TotalAmount)</strong></td>
+                            <td>@Hospital.Money(inv.PaidAmount)@if (inv.CreditedAmount > 0) { <div class="pt-mrn-sub">@Hospital.Money(inv.CreditedAmount) credited</div> }</td>
                             <td>
                                 @if (inv.BalanceDue > 0)
                                 {
-                                    <span style="color:var(--danger);font-weight:600">@inv.BalanceDue.ToString("N2")</span>
+                                    <span style="color:var(--danger);font-weight:600">@Hospital.Money(inv.BalanceDue)</span>
                                 }
                                 else
                                 {
                                     <span style="color:var(--success)">0.00</span>
                                 }
                             </td>
-                            <td>@(inv.DueDate?.ToString("MMM d, yyyy") ?? "—")</td>
+                            <td>@(inv.DueDate?.ToString(Clock.DateFormat) ?? "—")</td>
                             <td><span class="appt-status-badge @StatusClass(inv.Status)">@inv.Status</span></td>
-                            <td>@Clock.ToLocal(inv.CreatedAtUtc).ToString("MMM d, yyyy")</td>
+                            <td>@Clock.ToLocal(inv.CreatedAtUtc).ToString(Clock.DateFormat)</td>
                             <td class="col-actions">
                                 <a asp-action="InvoiceDetail" asp-route-id="@inv.Id" class="pf-back-btn" style="font-size:.8rem;padding:.3rem .7rem">View</a>
                             </td>

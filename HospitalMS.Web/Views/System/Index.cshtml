@@ -1,0 +1,73 @@
+@model HospitalMS.Business.Models.BackupStatusResponse
+@using HospitalMS.Business.Models
+@{
+    ViewData["Title"] = "System Status";
+    ViewData["ActivePage"] = "System";
+    var b = Model;
+    string Size(long bytes) => bytes >= 1L << 30 ? $"{bytes / (double)(1L << 30):0.0} GB" : $"{bytes / (double)(1L << 20):0.0} MB";
+    string Age(double hours) => hours < 1 ? "less than an hour" : hours < 48 ? $"{hours:0} hours" : $"{hours / 24:0} days";
+}
+
+<div class="page-header">
+    <div>
+        <div class="section-label">Administration</div>
+        <h1 class="page-header-title">System Status</h1>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <section class="dash-card" aria-labelledby="backups">
+            <div class="dash-card-header">
+                <h2 class="dash-card-title" id="backups">Backups</h2>
+                @if (!b.IsConfigured) { <span class="appt-status-badge appt-badge--noshow">Not set up</span> }
+                else if (b.Problems.Count > 0) { <span class="appt-status-badge appt-badge--cancelled">Needs attention</span> }
+                else { <span class="appt-status-badge appt-badge--completed">Healthy</span> }
+            </div>
+            <div class="pf-body">
+                @if (b.Problems.Count > 0)
+                {
+                    <div class="alert alert-danger" role="alert"><ul class="mb-0">@foreach (var p in b.Problems) { <li>@p</li> }</ul></div>
+                }
+                @if (b.Notes.Count > 0)
+                {
+                    <div class="alert alert-info"><ul class="mb-0">@foreach (var n in b.Notes) { <li>@n</li> }</ul></div>
+                }
+                @if (b.IsConfigured)
+                {
+                    <dl class="receipt-lines">
+                        <dt>Last complete backup</dt>
+                        <dd>@if (b.LastSuccess is { } s) { <partial name="_LocalTime" model="s.FinishedAtUtc" /> } else { <text>None yet</text> }</dd>
+                        @if (b.LastSuccess is { } set)
+                        {
+                            <dt>Age</dt><dd>@Age(b.AgeHours ?? 0) (at most @b.MaxAgeHours hours expected)</dd>
+                            <dt>Contents</dt><dd>Database and @set.FileCount uploaded file@(set.FileCount == 1 ? "" : "s"), @Size(set.SizeBytes) encrypted</dd>
+                            <dt>Set</dt><dd>@set.Set</dd>
+                            <dt>Database version</dt><dd class="text-break">@set.SchemaVersion</dd>
+                            <dt>Application version</dt><dd class="text-break">@set.ApplicationVersion</dd>
+                        }
+                        <dt>Last attempt</dt>
+                        <dd>
+                            @if (b.LastAttempt is { } a) { <text>@ViewHelpers.Words(char.ToUpperInvariant(a.Outcome[0]) + a.Outcome[1..]), started </text><partial name="_LocalTime" model="a.StartedAtUtc" /> }
+                            else { <text>Unknown</text> }
+                        </dd>
+                        <dt>Last recovery test</dt>
+                        <dd>
+                            @if (b.LastRecoveryCheck is { } r) { <text>@(r.Outcome == BackupOutcome.Succeeded ? "Succeeded" : "Failed"), </text><partial name="_LocalTime" model="r.StartedAtUtc" /> }
+                            else { <text>Never</text> }
+                        </dd>
+                        <dt>Copy off the server</dt>
+                        <dd>
+                            @if (b.Remote is not { IsConfigured: true } remote) { <text>Not set up</text> }
+                            else if (remote.LastSuccessUtc is { } sent) { <text>Last read back </text><partial name="_LocalTime" model="sent" /> }
+                            else { <text>Set up, but nothing has been copied yet</text> }
+                        </dd>
+                        @if (b.Storage is { } disk) { <dt>Backup disk</dt><dd>@Size(disk.FreeBytes) of @Size(disk.TotalBytes) free</dd> }
+                        @if (b.Sets is { } count) { <dt>Backups kept here</dt><dd>@count</dd> }
+                    </dl>
+                }
+                <p class="pf-hint mt-3 mb-0">Backups are made, tested and restored on the server by its operator, not from this page.</p>
+            </div>
+        </section>
+    </div>
+</div>

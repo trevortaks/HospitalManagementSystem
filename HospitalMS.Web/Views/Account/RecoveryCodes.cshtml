@@ -1,0 +1,15 @@
+@model IReadOnlyList<string>
+@{
+    ViewData["Title"] = "Recovery codes";
+    ViewData["ActivePage"] = "Account";
+}
+
+<div class="page-header"><h1 class="page-header-title">Your recovery codes</h1></div>
+
+<div class="dash-card">
+    <div class="pf-body">
+        <p>Write these down or print them now: <strong>they are not shown again.</strong> Each one signs you in once when you do not have your phone. Keep them away from your password. Older codes no longer work.</p>
+        <ul class="recovery-codes mb-4">@foreach (var c in Model) { <li>@c</li> }</ul>
+        <a asp-action="Index" class="btn-primary-dash">I have saved them</a>
+    </div>
+</div>

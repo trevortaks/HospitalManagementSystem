@@ -1,4 +1,4 @@
-@model IReadOnlyList<HospitalMS.Business.Models.AttentionItem>
+@model BellPage
 @using HospitalMS.Business.Models
 @{
     (string Text, string Url) Show(AttentionItem item) => item.Kind switch
@@ -13,15 +13,29 @@
         AttentionKind.PatientLinks => ("Patient sign-ins to check", "/patient-links"),
         AttentionKind.DraftInvoices => ("Draft invoices", "/billing/invoices?status=Draft"),
         AttentionKind.UnbilledVisits => ("Visits without an invoice", "/billing/unbilled"),
+        AttentionKind.MoneyToApprove => ("Refunds and credit notes to approve", "/finance/refunds?status=Requested"),
+        AttentionKind.RefundsToReturn => ("Refunds to give back", "/finance/refunds?status=Approved"),
+        AttentionKind.ShiftsToReview => ("Cashier shifts to review", "/finance/shifts?status=Closed"),
         AttentionKind.LeaveRequests => ("Leave requests to decide", "/hr/leave?status=Pending"),
+        AttentionKind.BackupProblems => ("Problems with backups", "/system-status"),
+        AttentionKind.MessagesFailed => ("Emails and texts that were not sent", "/messages?status=Failed"),
         _ => (ViewHelpers.Words(item.Kind), "/")
     };
 }
-<div data-attention-total="@Model.Sum(i => i.Count)">
-    @if (Model.Count == 0) { <p class="attention-empty">Nothing is waiting for you.</p> }
-    @foreach (var item in Model)
+<div data-attention-total="@(Model.Work?.Sum(i => i.Count) ?? 0)" data-attention-unread="@Model.Mine.Unread">
+    @if (Model.Work is { } work)
     {
-        var (text, url) = Show(item);
-        <a class="dropdown-item attention-item" href="@url"><span>@text</span><strong>@item.Count</strong></a>
+        <h6 class="dropdown-header">Waiting for you</h6>
+        @if (work.Count == 0) { <p class="attention-empty">Nothing is waiting for you.</p> }
+        @foreach (var item in work)
+        {
+            var (text, url) = Show(item);
+            <a class="dropdown-item attention-item" href="@url"><span>@text</span><strong>@item.Count</strong></a>
+        }
+        <hr class="dropdown-divider" />
     }
+    <h6 class="dropdown-header">Your notifications</h6>
+    @if (Model.Mine.Unread == 0) { <p class="attention-empty">You have read everything.</p> }
+    @foreach (var n in Model.Mine.Page.Items) { <partial name="_NotificationItem" model="n" /> }
+    <a class="dropdown-item attention-all" href="/notifications">@(Model.Mine.Unread > Model.Mine.Page.Items.Count ? $"See all, {Model.Mine.Unread} unread" : "See all")</a>
 </div>

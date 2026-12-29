@@ -1,0 +1,24 @@
+@model IReadOnlyList<HospitalMS.Business.Models.ShiftSummary>
+@if (Model.Count == 0) { <div class="dash-card-note">There are no shifts here.</div> }
+else
+{
+    <div class="table-responsive">
+        <table class="dash-table">
+            <thead><tr><th>Opened</th><th>Cashier</th><th>Status</th><th class="text-end">Opening</th><th class="text-end">Expected</th><th class="text-end">Counted</th><th class="text-end">Difference</th></tr></thead>
+            <tbody>
+                @foreach (var s in Model)
+                {
+                    <tr>
+                        <td><a asp-action="Shift" asp-route-id="@s.Id">@Clock.ToLocal(s.OpenedAtUtc).ToString(Clock.DateTimeFormat)</a></td>
+                        <td>@s.CashierName</td>
+                        <td><partial name="_Status" model="s.Status" /></td>
+                        <td class="text-end">@Hospital.Money(s.OpeningCash)</td>
+                        <td class="text-end">@Hospital.Money(s.ExpectedCash)</td>
+                        <td class="text-end">@(s.CountedCash is { } c ? Hospital.Money(c) : "—")</td>
+                        <td class="text-end">@(s.Variance is { } v ? Hospital.Money(v) : "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

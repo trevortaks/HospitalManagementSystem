@@ -53,29 +53,16 @@ public sealed class InventoryController(IHttpClientFactory f) : AppController(f)
     }
 
     [HttpGet("items")]
-    public async Task<IActionResult> Items([FromQuery] Guid? categoryId, [FromQuery] bool? lowStockOnly, CancellationToken cancellationToken)
+    public async Task<IActionResult> Items([FromQuery] ListQuery query, [FromQuery] Guid? categoryId, [FromQuery] bool? lowStockOnly, CancellationToken cancellationToken)
     {
         var client = Api();
-
-        var qs = new List<string>();
-        if (categoryId.HasValue) qs.Add($"categoryId={categoryId}");
-        if (lowStockOnly == true) qs.Add("lowStockOnly=true");
-        var url = "/api/inventory/items" + (qs.Any() ? "?" + string.Join("&", qs) : "");
-
-        var items = await client.GetFromJsonAsync<IReadOnlyList<InventoryItemResponse>>(url, cancellationToken) ?? [];
-        var cats = await GetIfAllowedAsync<IReadOnlyList<InventoryCategoryResponse>>(
-            client, "/api/inventory/categories?activeOnly=true", cancellationToken) ?? [];
-
-        ViewBag.Categories = cats;
-        ViewBag.CategoryId = categoryId;
-        ViewBag.LowStockOnly = lowStockOnly;
-        ViewData["Title"] = "Inventory Items";
-        ViewData["ActivePage"] = "Inventory";
-        return View(items);
+        ViewBag.Categories = await GetIfAllowedAsync<IReadOnlyList<InventoryCategoryResponse>>(client, "/api/inventory/categories?activeOnly=true", cancellationToken) ?? [];
+        return View(await GetPageAsync<InventoryItemResponse>(client, "/api/inventory/items/search", query, cancellationToken,
+            ("categoryId", categoryId?.ToString()), ("lowStockOnly", lowStockOnly == true ? "true" : null)));
     }
 
     [HttpGet("items/{id:guid}")]
-    public async Task<IActionResult> ItemDetail(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> ItemDetail(Guid id, CancellationToken cancellationToken, [FromQuery] int page = 1)
     {
         var client = Api();
         var itemResponse = await client.GetAsync($"/api/inventory/items/{id}", cancellationToken);
@@ -83,10 +70,7 @@ public sealed class InventoryController(IHttpClientFactory f) : AppController(f)
         var item = await itemResponse.Content.ReadFromJsonAsync<InventoryItemResponse>(cancellationToken);
         if (item is null) return NotFound();
 
-        var txs = await client.GetFromJsonAsync<IReadOnlyList<StockTransactionResponse>>(
-            $"/api/inventory/items/{id}/transactions", cancellationToken) ?? [];
-
-        ViewBag.Transactions = txs;
+        ViewBag.Transactions = await GetPageAsync<StockTransactionResponse>(client, $"/api/inventory/items/{id}/transactions/search", new ListQuery(Page: page), cancellationToken);
         ViewBag.Stock = await client.GetFromJsonAsync<StockLevel>($"/api/inventory/items/{id}/stock", cancellationToken);
         ViewData["Title"] = item.Name;
         ViewData["ActivePage"] = "Inventory";

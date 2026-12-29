@@ -29,8 +29,8 @@ Phase 1, 2 and 3 are the current milestone.
 - [x] Exact versions in `Directory.Packages.props`; EF Core 10.0.16 with Npgsql provider 10.0.4
 - [x] Aspire 9.5.2 to 13.6.5; vulnerable indirect packages overridden. The scan reports none
 - [x] CI on pull requests: restore, vulnerability scan, build, tests with PostgreSQL. The deploy runs the same job
-- [ ] 40 nullable warnings (`CS8604`) where a service re-reads a row it just saved
-- [ ] `BCrypt.Net-Core` is unmaintained; `BCrypt.Net-Next` reads the same hashes. Needs a test with existing hashes
+- [x] 40 nullable warnings (`CS8604`) where a service re-reads a row it just saved: fixed in Phase 14
+- [x] `BCrypt.Net-Core` is unmaintained: replaced in Phase 12
 
 ### Phase 2: security and authentication
 Details are in [SECURITY.md](SECURITY.md).
@@ -101,7 +101,10 @@ Baseline when this work began: 386 tests, 374 passing and 12 skipped without Pos
 - "Undo check-in" gives a new queue number at the next check-in.
 
 ### Resume here
-Phases 1 to 9 are finished. What remains open is listed under each phase as its known limits.
+Phases 1 to 15 are finished on the branch `claude/determined-noether-xkmim1`; 10 to 15 are not yet merged or deployed. There is no
+Phase 16 yet. Before a merge: let the checks on GitHub run in a pull request, and take a backup, because a merge deploys. Before use:
+the hospital confirms the money rules (Phase 13) and decides which messages patients get (Phase 15, off until then), and somebody
+tries the real mail server. What remains open is listed under each phase as its known limits; the best next work is there too.
 
 ### Phase 6: pharmacy, inventory and billing
 - [x] Dispensing takes from stock, once, in the same transaction (`StockLedger`). The pharmacy links a medication to a stock item on its Stock item page; without a link, dispensing works as before. When the records have too little, a reason is required and the shortage is listed under Stock to Check. Recorded stock goes below zero until it is corrected, so a delivery entered late makes it right by itself
@@ -111,7 +114,6 @@ Phases 1 to 9 are finished. What remains open is listed under each phase as its 
 - [x] Printable receipt for each payment, with the balance right after it. Payments and invoices are signed by the signed-in user, and a payment cannot exceed the balance
 
 Known limits of Phase 6:
-- Amounts have no currency sign, except for the `$` on the stock, purchasing and revenue pages. There is no currency setting.
 - Medications are charged by quantity dispensed; there is no price per box.
 - There are no refunds: an issued invoice can be voided, but a payment cannot be taken back in the system.
 - A service that is no longer wanted after the invoice was issued is listed for accounts, who decide by hand.
@@ -155,3 +157,140 @@ Known limits of Phase 9:
 - Short lists that staff keep themselves (medications, stock items, suppliers, wards, staff) still load whole.
 - A patient's own page and the doctors' dashboard still load all of that patient's or doctor's records.
 - Printed documents carry the name "Hospital Management System"; there is no setting for the hospital's name and address.
+
+## Phases 10 to 15
+
+Baseline when this work began (commit `c93b350`): 552 tests, all passing with PostgreSQL and a browser.
+Order: 10, 11, 12, 13, 14, 15. Each phase is finished when its criteria hold and are tested.
+
+### Phase 10: backup and disaster recovery
+See [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md).
+- [x] Backups run on a schedule of their own (systemd), next to the unchanged dump before each deploy
+- [x] Database and uploaded files in one set, from one snapshot; encrypted with `age`, for a public key only
+- [x] A set is complete and verified before it counts; a failed, interrupted or killed run never removes a good one
+- [x] Expiry by day, week and month; one run at a time; a full disk is reported, not worked around
+- [x] Optional copy off the server with restic, read back after each copy; tested with an S3-compatible store
+- [x] Restores only into new, isolated databases and volumes. The recovery of the live system is a procedure by hand, which was carried out once on a copy of the production stack
+- [x] `test-recovery.sh` in CI: a complete backup and restore with the application reading the result, and the failure cases
+- [x] System Status page and bell for Admins; the application only reads times and sizes
+
+Before it protects anything, **an operator has to set it up on the server**, keep the key safe and approve the recovery objectives.
+
+Known limits of Phase 10:
+- One backup a day by default, so up to a day can be lost. There is no continuous archiving.
+- A recovery test needs the secret key, so it is not scheduled. System Status reminds after 90 days.
+- Whoever takes over the server can delete the remote copies too, unless the storage forbids it (object lock).
+- The backup needs the Docker names of the production stack, or settings that name others.
+
+### Phase 11: hospital configuration
+- [x] An Admin sets name, trading name, addresses, contact, registration and tax number, logo, footer and date display at `/settings`. Each save is checked, audited and adds a new version (`HospitalProfile`); nothing is overwritten
+- [x] All printed documents carry them (`_DocumentBrand`, `_DocumentFoot`). An invoice points to the version it was issued with and a payment to the one it was recorded with, so both print the same later. Documents from before keep the former heading
+- [x] One currency, written as its code ("USD 1,234.50") on all pages (`HospitalCurrency`). It is fixed by the first invoice, payment or purchase order in it; before that, existing amounts need a confirmation. Nothing is converted
+- [x] Usual length of appointments and slots, how far ahead patients book, and separate notices for cancelling and rescheduling (`AppointmentPolicy`). Without them all stays as it was; staff are not limited by the rules for patients
+- [x] The logo is judged by its bytes (PNG or JPEG), and stored file names cannot lead out of their folder
+
+Known limits of Phase 11:
+- Prescriptions, reports and summaries show the hospital's present details, also when an old one is printed again.
+- Logos are not re-encoded, and a replaced one stays in storage for the documents that show it.
+- Currencies with three decimals, such as KWD, are not offered: amounts are stored with two.
+- Fields for typing a date or time, the calendar's headings and times that scripts add follow the browser or a fixed format, not the date display setting.
+- A currency chosen by mistake cannot be changed in the application once it is fixed.
+
+### Phase 12: accounts and authentication
+- [x] `/users` for Admins (`AccountAdminService`): search, role and status, profile, email, activation, sign-out everywhere, new password, history, whether a patient's record is connected. The last active Admin stays, also when two Admins deactivate each other at the same moment
+- [x] Forgotten passwords (`AccountRecoveryService`): a link by email, or one that an Admin hands over, which needs no email. Random, stored as a hash, works once, limited in time and to three an hour. The answer is the same for unknown accounts and is given before the account is looked up. The secret stands behind the `#` of the link, so no server logs it
+- [x] Ended sessions: sign-in tokens carry `User.SessionStamp`. A new password, deactivation, a new authenticator app and "Sign out everywhere" change it. Tokens from before the upgrade stay valid until then
+- [x] Everyone changes their own password at `/account`
+- [x] Confirming email addresses, off by default: `Invite` asks, `Required` makes patients confirm before they ask to be connected to a record. Nobody is ever kept from signing in
+- [x] `BCrypt.Net-Next` instead of the unmaintained `BCrypt.Net-Core`. Tests hold hashes made by the old library. No hash is changed, and the old library reads the new ones, so a rollback works
+- [x] Sessions that survive a deploy (`SESSION_STORE=Database`): encrypted in the database with keys in a volume of the web app
+- [x] Authenticator app (TOTP) for staff who want it, once the operator has set `MFA_KEY`: enrolment with QR code, ten recovery codes, reset by another Admin or by the operator
+- [x] Email over SMTP with required encryption; off until configured. Development and tests write files instead
+
+Known limits of Phase 12:
+- Emails about accounts were not retried; since Phase 15 they are. The email that an Admin sends from an account is still sent at once, so the Admin sees whether it left.
+- The role and the username of an account cannot be changed; a new account is needed.
+- Nobody is obliged to use an authenticator app, and there is no "trust this device".
+- Wrong passwords are limited (ten a minute per username) but not listed in the history of the account.
+- The API sees all visitors under the address of the web app, so the audit log has no addresses of visitors.
+- Real mail servers were not tried: the tests use a small server of their own, without encryption.
+
+### Phase 13: financial operations
+- [x] Refunds, in full or in part, and reversals of payments (`RefundService`): asked for with a reason, approved by somebody else, printed as a receipt. Payments are never changed; `PaymentAdjustments` beside them says what was taken back. Row locks and the id of the form keep simultaneous and repeated requests from giving back more than was paid
+- [x] Approving a refund and confirming that the money went back are two steps. When it cannot be given back, a third record makes the payment count again
+- [x] Credit notes for issued invoices, line by line (`CreditNoteService`), for cancelled services, wrong charges and other adjustments. A cancelled order that is credited in full is closed and never charged again
+- [x] Cashier shifts (`CashierService`): opening cash, totals by method, expected and counted cash, explained differences, review by somebody else, printable report
+- [x] Reports (`FinancialReportService`): daily collections, revenue by department and service, balances of patients and insurers with the age of the debt, refunds and credit notes, shifts
+- [x] The reports page compares the totals of every invoice with its records and names those that differ. Tests prove that the reports add up to the transactions and to each other
+- [x] PostgreSQL refuses to change or delete payments, their adjustments and the lines of credit notes
+- [x] Rules for money at `/finance/rules` (Admins), with a history in the audit log
+
+Decisions for the hospital to confirm. The first five are settings and start on the careful side:
+
+| Question | Until decided |
+| --- | --- |
+| Up to which amount may accounts managers approve refunds and credit notes? | None: only Admins approve |
+| May people approve what they asked for, or review their own shift? | No |
+| May people give back cash that they took themselves? | No |
+| Does cash need an open shift? | No. The collections report shows cash taken outside shifts |
+| When is a debt old? | Groups of 30, 60 and 90 days from the day of issue |
+| How do discount and tax of an invoice count when one line is credited? | Spread over the lines by price. Not a setting |
+| On which day does revenue count? | The day of issue; credit notes on the day of approval. Not a setting |
+| Who may take payments? | Admins and accounts managers, as before; not reception |
+
+Known limits of Phase 13:
+- Nothing is sent to a bank, card or mobile money provider. People return the money themselves and record the reference.
+- An approved credit note cannot be taken back; a new invoice is needed.
+- Cash that is taken to the bank or added during a shift cannot be recorded; it shows as a difference to explain.
+- Balances are those of today, not of an earlier day. Every report covers at most a year.
+- Voiding an invoice also takes it out of the revenue of its old period. It is refused once something was paid or credited.
+- Invoices from before this release count on the day they were created, in the department their doctor is in now.
+- The approval of a claim does not record a payment; insurers' money is entered as a payment, as before.
+
+### Phase 14: performance
+Numbers before and after, query plans and how to measure: [PERFORMANCE.md](PERFORMANCE.md).
+- [x] The patient page shows counts and the ten latest appointments. Its other tabs load when opened (`/patients/{id}/records/{part}`), with ten records and a link to the list of that patient, which has search, order and pages. A count is given only to those who may read the list itself (`PatientRecordService`); a test compares the two
+- [x] The pages of doctors and nurses work the same way
+- [x] Dashboards, reports, HR and quality summaries and predictions count in the database (`AnalyticsService` and others). A test compares the sums of PostgreSQL with the records themselves
+- [x] In pages, with search, filters and order: medications, stock items and their history, suppliers, doctors, nurses, employees, leave, equipment, maintenance, incidents, feedback and charge items. The API has a `search` for each next to the former full list, which stays for other programs
+- [x] Forms look up medications, stock items, suppliers, equipment and employees by typing (`_SearchPick`) instead of loading all of them
+- [x] Synthetic data of any size (`SyntheticHospital`), a measuring tool, and a test in CI that fails when a page reads more because there is more (`PageCostTests`)
+- [x] Five indexes for the lists that open with the newest first (migration `NewestFirstIndexes`)
+- [x] No nullable warnings, solved instead of silenced. One advisory remains (`ASPIRE010`, about an optional Aspire tool for local development)
+
+Known limits of Phase 14:
+- Times were measured with one person at a time on one machine. How many people the server can carry at once was not measured.
+- The balances and revenue reports of finance read every open invoice, or every invoice of the period. Balances shows the 100 who owe the most until asked for everyone.
+- Searching for text goes through the whole list in the database. Fast enough at the measured size; an index for it needs a PostgreSQL extension.
+- Some pick lists still offer everything: staff, rooms, wards, laboratory panels, insurers, and the charge items on an invoice.
+- A patient sees all their own appointments, prescriptions and visits in the portal on one page each.
+- The migration builds its indexes while the API starts, which holds up writing to those tables for moments; longer with millions of rows.
+
+### Phase 15: notifications and communication
+- [x] Notifications per person (`Notices`, `NotificationService`), saved in the transaction of the change they tell about: appointments booked, moved, cancelled and near; requests for a patient record and their answers; decisions on leave, refunds and credit notes; stock shortages. Read and unread, history, "mark all as read", and a choice per kind at `/notifications/preferences`
+- [x] The bell keeps the counts of work with its number. What happened to the person is a separate part with a dot. Patients have the bell too, without work
+- [x] Nobody is told twice (unique event per person in the database), nobody is told what they did themselves, and nobody can read those of others
+- [x] Outbox (`OutboxMessages`, `MessageDeliveryService`): written with the change, sent by a worker in the API, retried eight times, safe with several servers and after a crash. It holds no texts, addresses or secrets. Emails about accounts go through it as well
+- [x] Emails and text messages about appointments, reminders a chosen number of hours before, and the answer to a request for a record. All off until an Admin ticks them. What changed before it was sent is not sent
+- [x] Own words per message with a sample, limited to placeholders that cannot give away anything clinical
+- [x] Patients say no to emails or text messages on their record, through staff or in the portal
+- [x] Failed messages: list, "try again", "set aside", and a count under the bell of Admins
+- [x] An interface for SMS providers with a local test provider that is refused outside Development
+
+Decisions for the hospital:
+
+| Question | Until decided |
+| --- | --- |
+| Which messages do patients get, by email or by text? | None |
+| Did patients agree to be contacted? | Records start with yes, but nothing is sent before the first question is answered |
+| How long before an appointment does the reminder come? | 24 hours, inside the application only |
+
+Known limits of Phase 15:
+- No SMS provider is connected; which one is for the hospital to choose.
+- No real mail server was tried. Mail that a server accepts and later returns as undeliverable shows as sent.
+- A message can arrive twice if the API stops at the moment it leaves.
+- Walk-ins, a staff member setting "Confirmed", and lifting a no-show send nothing.
+- Changing a doctor's hours tells nobody; appointments that no longer fit are listed for staff as before.
+- Notifications and the outbox are never cleaned up. How long to keep them is for the hospital to decide.
+- The bell loads with each page and when it is opened; there is no push.
+- Messages are in English.

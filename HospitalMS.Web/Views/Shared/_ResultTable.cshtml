@@ -21,8 +21,8 @@
                         else { <span class="patient-name">@r.PatientName</span> }
                         <div class="patient-mrn">@r.PatientMrn@if (opensPatients) { <text> · </text><a asp-controller="Encounters" asp-action="Detail" asp-route-id="@r.EncounterId">Encounter</a> }</div>
                     </td>
-                    <td>@Clock.ToLocal(r.OrderedAtUtc).ToString("d MMM yyyy, HH:mm")<div class="patient-mrn">@r.OrderedByName</div></td>
-                    <td>@r.Status@if (r.ResultedAtUtc is { } resulted) { <div class="patient-mrn">@Clock.ToLocal(resulted).ToString("d MMM yyyy, HH:mm")</div> }</td>
+                    <td>@Clock.ToLocal(r.OrderedAtUtc).ToString(Clock.DateTimeFormat)<div class="patient-mrn">@r.OrderedByName</div></td>
+                    <td>@r.Status@if (r.ResultedAtUtc is { } resulted) { <div class="patient-mrn">@Clock.ToLocal(resulted).ToString(Clock.DateTimeFormat)</div> }</td>
                     <td><partial name="_ReviewCell" model="new ResultReview(r.Kind, r.Id, r.State is ResultState.AwaitingReview or ResultState.Reviewed, r.State == ResultState.Reviewed ? r.ReviewedAtUtc : null, r.ReviewedByName)" /></td>
                 </tr>
             }

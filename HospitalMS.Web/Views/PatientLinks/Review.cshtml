@@ -23,7 +23,7 @@
             <div class="dash-card-header"><h2 class="dash-card-title">What the person told us</h2></div>
             <div class="pf-body">
                 <dl class="row mb-0">
-                    <dt class="col-5">Date of Birth</dt><dd class="col-7">@r.DateOfBirth.ToString("MMM d, yyyy")</dd>
+                    <dt class="col-5">Date of Birth</dt><dd class="col-7">@r.DateOfBirth.ToString(Clock.DateFormat)</dd>
                     <dt class="col-5">Phone</dt><dd class="col-7">@r.PhoneNumber</dd>
                     <dt class="col-5">MRN given</dt><dd class="col-7">@(r.MedicalRecordNumber ?? "—")</dd>
                     <dt class="col-5">Account</dt><dd class="col-7">@r.Username</dd>
@@ -49,7 +49,7 @@
                                 <tr>
                                     <td>
                                         <div class="pt-fullname">@m.Name</div>
-                                        <div class="pt-mrn-sub">@m.MedicalRecordNumber · born @m.DateOfBirth.ToString("MMM d, yyyy") · @(m.PhoneNumber ?? "no phone")</div>
+                                        <div class="pt-mrn-sub">@m.MedicalRecordNumber · born @m.DateOfBirth.ToString(Clock.DateFormat) · @(m.PhoneNumber ?? "no phone")</div>
                                         <div class="small">
                                             Name @(m.SameName ? "matches" : "differs"),
                                             date of birth @(m.SameDateOfBirth ? "matches" : "differs"),
