@@ -244,6 +244,7 @@ SETTINGS
 backup remote-init || die "the remote repository could not be created"
 # Storage that does not answer: a port where nothing listens.
 sed "s/:$S3_PORT\//:9\//" "$WORK/backup.env" > "$WORK/variant.env"
+echo BACKUP_REMOTE_ANSWER_SECONDS=5 >> "$WORK/variant.env"
 code=0; CONFIG=$WORK/variant.env backup run || code=$?
 [ "$code" = 3 ] || die "exit code $code instead of 3 while the storage is down"
 [ "$(status last-attempt .outcome)" = succeeded ] && [ "$(status remote '.outcome + " " + .failure')" = "failed remote" ] || die "the status must tell local and remote apart"

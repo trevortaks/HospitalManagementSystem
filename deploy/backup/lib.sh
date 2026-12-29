@@ -50,7 +50,7 @@ set_option() {
     BACKUP_KEEP_DAILY|BACKUP_KEEP_WEEKLY|BACKUP_KEEP_MONTHLY|BACKUP_MIN_FREE_MB|BACKUP_MAX_AGE_HOURS|\
     BACKUP_POSTGRES_CONTAINER|BACKUP_POSTGRES_USER|BACKUP_POSTGRES_DB|BACKUP_FILES_VOLUME|BACKUP_RELEASE_FILE|\
     BACKUP_REMOTE_REPOSITORY|BACKUP_REMOTE_PASSWORD_FILE|BACKUP_REMOTE_CREDENTIALS_FILE|BACKUP_REMOTE_VERIFY|\
-    BACKUP_REMOTE_KEEP_DAILY|BACKUP_REMOTE_KEEP_WEEKLY|BACKUP_REMOTE_KEEP_MONTHLY|BACKUP_REMOTE_ATTEMPTS)
+    BACKUP_REMOTE_KEEP_DAILY|BACKUP_REMOTE_KEEP_WEEKLY|BACKUP_REMOTE_KEEP_MONTHLY|BACKUP_REMOTE_ATTEMPTS|BACKUP_REMOTE_ANSWER_SECONDS)
       printf -v "$1" %s "$2" ;;
     *) fail configuration "Unknown setting $1 in $CONFIG_FILE." ;;
   esac
@@ -74,7 +74,7 @@ load_config() {
   BACKUP_REMOTE_REPOSITORY="" BACKUP_REMOTE_PASSWORD_FILE="" BACKUP_REMOTE_CREDENTIALS_FILE=""
   BACKUP_REMOTE_VERIFY=full
   BACKUP_REMOTE_KEEP_DAILY="" BACKUP_REMOTE_KEEP_WEEKLY="" BACKUP_REMOTE_KEEP_MONTHLY=""
-  BACKUP_REMOTE_ATTEMPTS=3
+  BACKUP_REMOTE_ATTEMPTS=3 BACKUP_REMOTE_ANSWER_SECONDS=120
 
   if [ -f "$CONFIG_FILE" ]; then
     must_be_private "$CONFIG_FILE"
@@ -89,7 +89,7 @@ load_config() {
     [ -n "${!name}" ] || { local same=BACKUP_KEEP_$kind; printf -v "$name" %s "${!same}"; }
   done
   for name in BACKUP_KEEP_DAILY BACKUP_KEEP_WEEKLY BACKUP_KEEP_MONTHLY BACKUP_MIN_FREE_MB BACKUP_MAX_AGE_HOURS \
-    BACKUP_REMOTE_KEEP_DAILY BACKUP_REMOTE_KEEP_WEEKLY BACKUP_REMOTE_KEEP_MONTHLY BACKUP_REMOTE_ATTEMPTS; do
+    BACKUP_REMOTE_KEEP_DAILY BACKUP_REMOTE_KEEP_WEEKLY BACKUP_REMOTE_KEEP_MONTHLY BACKUP_REMOTE_ATTEMPTS BACKUP_REMOTE_ANSWER_SECONDS; do
     is_number "$name" "${!name}"
   done
   [ $((10#$BACKUP_KEEP_DAILY + 10#$BACKUP_KEEP_WEEKLY + 10#$BACKUP_KEEP_MONTHLY)) -gt 0 ] ||
@@ -206,7 +206,7 @@ run_restic() ( # in a subshell, so that nothing else sees the credentials
   [ -z "$BACKUP_REMOTE_CREDENTIALS_FILE" ] || read_pairs "$BACKUP_REMOTE_CREDENTIALS_FILE" export_credential
   export RESTIC_REPOSITORY=$BACKUP_REMOTE_REPOSITORY RESTIC_PASSWORD_FILE=$BACKUP_REMOTE_PASSWORD_FILE
   export RESTIC_PROGRESS_FPS=0 TZ=UTC
-  exec restic --quiet "$@"
+  exec ${RESTIC_LIMIT:+timeout "$RESTIC_LIMIT"} restic --quiet "$@"
 )
 
 retry() {
@@ -220,7 +220,8 @@ retry() {
 }
 
 # Snapshots are named by a tag, set=<id>, because the path differs between machines.
-remote_snapshots() { run_restic snapshots --json --tag hospitalms-backup; }
+# With a limit: from version 0.17 restic itself goes on asking for 15 minutes when nobody answers.
+remote_snapshots() { RESTIC_LIMIT=$BACKUP_REMOTE_ANSWER_SECONDS run_restic snapshots --json --tag hospitalms-backup; }
 
 remote_ids() { # snapshots as JSON; newest first
   jq -r '.[].tags[]? | select(startswith("set=")) | .[4:]' <<<"$1" | grep -E "$SET_PATTERN" | sort -ru || true
