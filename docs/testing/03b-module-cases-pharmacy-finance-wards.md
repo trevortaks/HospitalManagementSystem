@@ -17,7 +17,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). |
 | Test data | TP-02, M-01, 1 tablet, three times a day, 5 days, "After food" |
-| Requirements | PHA-01 |
+| Requirements | REQ-PHA-01 |
 | Related cases | E2E-07 |
 | Actual result | |
 | Status | Not Run |
@@ -38,7 +38,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). ST-01 has P1 20 and P2 100. RX-01 needs 30 for this test. |
 | Test data | As in the steps |
-| Requirements | PHA-02 |
+| Requirements | REQ-PHA-02 |
 | Related cases | PHA-001 |
 | Actual result | |
 | Status | Not Run |
@@ -61,7 +61,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). RX-02 is Dispensed. |
 | Test data | As in the steps |
-| Requirements | PHA-05 |
+| Requirements | REQ-PHA-05 |
 | Related cases | NEG-05 |
 | Actual result | |
 | Status | Not Run |
@@ -82,7 +82,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). Prescription for M-05; ST-05 has only the expired batch C1. |
 | Test data | As in the steps |
-| Requirements | PHA-03 |
+| Requirements | REQ-PHA-03 |
 | Related cases | PHA-002 |
 | Actual result | |
 | Status | Not Run |
@@ -103,7 +103,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). ST-01 shows 15 tablets; 20 are on the shelf; the prescription needs 20. |
 | Test data | As in the steps |
-| Requirements | PHA-04 |
+| Requirements | REQ-PHA-04 |
 | Related cases | INV-008 |
 | Actual result | |
 | Status | Not Run |
@@ -124,7 +124,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). |
 | Test data | 0, -1, empty, 1.5 |
-| Requirements | PHA-02 |
+| Requirements | REQ-PHA-02 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -146,7 +146,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). Prescription for M-06. |
 | Test data | As in the steps |
-| Requirements | PHA-02 |
+| Requirements | REQ-PHA-02 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -167,7 +167,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). Active RX-01. |
 | Test data | As in the steps |
-| Requirements | PHA-05 |
+| Requirements | REQ-PHA-05 |
 | Related cases | INP-006 |
 | Actual result | |
 | Status | Not Run |
@@ -190,7 +190,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). RX needs 20, the shelf has 12. |
 | Test data | As in the steps |
-| Requirements | PHA-07 |
+| Requirements | REQ-PHA-07 |
 | Related cases | PHA-005 |
 | Actual result | |
 | Status | Not Run |
@@ -211,7 +211,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). |
 | Test data | As in the steps |
-| Requirements | PHA-07 |
+| Requirements | REQ-PHA-07 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -231,7 +231,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor), qa.pharm (Pharmacist). TP-10 has "Penicillin - rash". |
 | Test data | M-02 Amoxicillin |
-| Requirements | PHA-06 |
+| Requirements | REQ-PHA-06 |
 | Related cases | PAT-009 |
 | Actual result | |
 | Status | Not Run |
@@ -239,7 +239,7 @@
 | Step | Action | Expected result |
 | ---: | --- | --- |
 | 1 | As doctor prescribe M-02 for TP-10. | Recommended: a warning that must be confirmed. Record the actual result. |
-| 2 | As pharmacist open the dispense page. | The allergy is visible before dispensing. A safe manual check is agreed until PHA-06 is decided. |
+| 2 | As pharmacist open the dispense page. | The allergy is visible before dispensing. A safe manual check is agreed until REQ-PHA-06 is decided. |
 
 <a id="pha-012"></a>
 #### PHA-012 · Controlled substance
@@ -252,7 +252,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). M-03 is marked as Controlled. |
 | Test data | As in the steps |
-| Requirements | PHA-08 |
+| Requirements | REQ-PHA-08 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -260,7 +260,7 @@
 | Step | Action | Expected result |
 | ---: | --- | --- |
 | 1 | Dispense 1 of M-03. | The controlled mark is visible; stock falls by one. |
-| 2 | Look for a second signature and register. | None exists. The paper register stays compulsory until PHA-08 is decided. |
+| 2 | Look for a second signature and register. | None exists. The paper register stays compulsory until REQ-PHA-08 is decided. |
 
 <a id="pha-013"></a>
 #### PHA-013 · Maintain medications
@@ -273,7 +273,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor), qa.admin (Admin). |
 | Test data | As in the steps |
-| Requirements | CFG-02 |
+| Requirements | REQ-CFG-02 |
 | Related cases | SEC-08 |
 | Actual result | |
 | Status | Not Run |
@@ -295,7 +295,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). |
 | Test data | RX-04; M-07; an encounter of TP-02 with patient TP-08 |
-| Requirements | PHA-01, ENC-06 |
+| Requirements | REQ-PHA-01, REQ-ENC-06 |
 | Related cases | INT-04 |
 | Actual result | |
 | Status | Not Run |
@@ -319,7 +319,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). |
 | Test data | TP-08; CONS-OUT × 1, LAB-GLU × 2; discount 5.00; tax 0 |
-| Requirements | BIL-01 |
+| Requirements | REQ-BIL-01 |
 | Related cases | E2E-01 |
 | Actual result | |
 | Status | Not Run |
@@ -341,7 +341,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). |
 | Test data | As in the steps |
-| Requirements | BIL-01 |
+| Requirements | REQ-BIL-01 |
 | Related cases | BIL-001 |
 | Actual result | |
 | Status | Not Run |
@@ -363,7 +363,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). INV-B Issued, 100.00. |
 | Test data | As in the steps |
-| Requirements | BIL-02, BIL-03 |
+| Requirements | REQ-BIL-02, REQ-BIL-03 |
 | Related cases | BIL-004 |
 | Actual result | |
 | Status | Not Run |
@@ -385,7 +385,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). INV-C has a balance of 40.00. |
 | Test data | 0; -5; 10.005; 40.01; method "Cheque"; payment on the draft INV-A |
-| Requirements | BIL-03 |
+| Requirements | REQ-BIL-03 |
 | Related cases | NEG-06 |
 | Actual result | |
 | Status | Not Run |
@@ -406,7 +406,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). INV-D is Paid. |
 | Test data | As in the steps |
-| Requirements | BIL-04, DOC-01 |
+| Requirements | REQ-BIL-04, REQ-DOC-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -426,7 +426,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). One Issued without payments, INV-C with a payment, INV-E with a claim. |
 | Test data | As in the steps |
-| Requirements | BIL-07 |
+| Requirements | REQ-BIL-07 |
 | Related cases | FIN-005 |
 | Actual result | |
 | Status | Not Run |
@@ -448,7 +448,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). A visit with consultation, FBC, XRay and 30 tablets of M-01, all priced. |
 | Test data | As in the steps |
-| Requirements | BIL-05 |
+| Requirements | REQ-BIL-05 |
 | Related cases | INT-06 |
 | Actual result | |
 | Status | Not Run |
@@ -469,7 +469,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). CT (no price) was requested. |
 | Test data | As in the steps |
-| Requirements | BIL-05 |
+| Requirements | REQ-BIL-05 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -491,7 +491,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager), qa.doctor (Doctor). The visit's invoice with FBC is Issued; the sample was not taken. |
 | Test data | As in the steps |
-| Requirements | BIL-06 |
+| Requirements | REQ-BIL-06 |
 | Related cases | FIN-006 |
 | Actual result | |
 | Status | Not Run |
@@ -513,7 +513,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). |
 | Test data | As in the steps |
-| Requirements | BIL-01 |
+| Requirements | REQ-BIL-01 |
 | Related cases | SEC-08 |
 | Actual result | |
 | Status | Not Run |
@@ -534,7 +534,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | CONS-NEW 60.00; CONS-NEW again; price -5 |
-| Requirements | CFG-02, BIL-05 |
+| Requirements | REQ-CFG-02, REQ-BIL-05 |
 | Related cases | INT-06 |
 | Actual result | |
 | Status | Not Run |
@@ -555,7 +555,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). Draft of 100.00. |
 | Test data | As in the steps |
-| Requirements | BIL-08 |
+| Requirements | REQ-BIL-08 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -579,7 +579,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). INV-D paid 100.00; an open shift. |
 | Test data | As in the steps |
-| Requirements | FIN-01, FIN-02 |
+| Requirements | REQ-FIN-01, REQ-FIN-02 |
 | Related cases | E2E-11 |
 | Actual result | |
 | Status | Not Run |
@@ -602,7 +602,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager), qa.admin (Admin). |
 | Test data | As in the steps |
-| Requirements | FIN-02 |
+| Requirements | REQ-FIN-02 |
 | Related cases | NEG-14 |
 | Actual result | |
 | Status | Not Run |
@@ -625,7 +625,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin), qa.accounts (AccountsManager). Two requests by qa.accounts. |
 | Test data | As in the steps |
-| Requirements | FIN-01 |
+| Requirements | REQ-FIN-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -647,7 +647,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). 60.00 was recorded on the wrong invoice. |
 | Test data | As in the steps |
-| Requirements | FIN-01 |
+| Requirements | REQ-FIN-01 |
 | Related cases | NEG-15 |
 | Actual result | |
 | Status | Not Run |
@@ -668,7 +668,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). Approved bank refund. |
 | Test data | As in the steps |
-| Requirements | FIN-01 |
+| Requirements | REQ-FIN-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -691,7 +691,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). INV-B Issued, 100.00, lines 50 + 50. |
 | Test data | As in the steps |
-| Requirements | FIN-03 |
+| Requirements | REQ-FIN-03 |
 | Related cases | BIL-009 |
 | Actual result | |
 | Status | Not Run |
@@ -713,7 +713,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). |
 | Test data | Opening cash 100.00; cash payments 40.00 and 60.00; card 50.00; cash refund 10.00 |
-| Requirements | FIN-04 |
+| Requirements | REQ-FIN-04 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -736,7 +736,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). |
 | Test data | As in the steps |
-| Requirements | FIN-04 |
+| Requirements | REQ-FIN-04 |
 | Related cases | FIN-007 |
 | Actual result | |
 | Status | Not Run |
@@ -757,7 +757,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). A day with FIN-001, FIN-006 and FIN-007. |
 | Test data | As in the steps |
-| Requirements | FIN-05 |
+| Requirements | REQ-FIN-05 |
 | Related cases | REP-003 |
 | Actual result | |
 | Status | Not Run |
@@ -778,7 +778,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). |
 | Test data | 366 days; last day before first; one day; a payment at 23:59 and one at 00:01 |
-| Requirements | FIN-05 |
+| Requirements | REQ-FIN-05 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -798,7 +798,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | Approval by accounts up to 50.00; cash only in an open shift; remove method Card while adding "Voucher" |
-| Requirements | CFG-01, FIN-02 |
+| Requirements | REQ-CFG-01, REQ-FIN-02 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -824,7 +824,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). |
 | Test data | TP-06, IP-01, POL-6001, valid one year, primary |
-| Requirements | INS-01 |
+| Requirements | REQ-INS-01 |
 | Related cases | E2E-08 |
 | Actual result | |
 | Status | Not Run |
@@ -846,7 +846,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). INV-E, 150.00, Issued. |
 | Test data | As in the steps |
-| Requirements | INS-02, INS-03 |
+| Requirements | REQ-INS-02, REQ-INS-03 |
 | Related cases | INS-001 |
 | Actual result | |
 | Status | Not Run |
@@ -869,7 +869,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). |
 | Test data | As in the steps |
-| Requirements | INS-03 |
+| Requirements | REQ-INS-03 |
 | Related cases | INS-002 |
 | Actual result | |
 | Status | Not Run |
@@ -890,7 +890,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). |
 | Test data | Draft INV-A; policy of TP-07 for TP-06; POL-7001 (expired); amount 9999 on 150.00; number CLM-1 again; a second open claim |
-| Requirements | INS-02, INS-04 |
+| Requirements | REQ-INS-02, REQ-INS-04 |
 | Related cases | INS-001 |
 | Actual result | |
 | Status | Not Run |
@@ -911,7 +911,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). POL-6002 without claims, POL-6001 with a claim. |
 | Test data | As in the steps |
-| Requirements | INS-01 |
+| Requirements | REQ-INS-01 |
 | Related cases | DAT-05 |
 | Actual result | |
 | Status | Not Run |
@@ -932,7 +932,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). |
 | Test data | As in the steps |
-| Requirements | INS-05 |
+| Requirements | REQ-INS-05 |
 | Related cases | E2E-08 |
 | Actual result | |
 | Status | Not Run |
@@ -955,7 +955,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | "Test Ward", General, 2 beds, beds T1 Standard and T2 Isolation |
-| Requirements | WRD-01 |
+| Requirements | REQ-WRD-01 |
 | Related cases | DAT-01 |
 | Actual result | |
 | Status | Not Run |
@@ -977,7 +977,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). G3 is Cleaning. |
 | Test data | As in the steps |
-| Requirements | WRD-02 |
+| Requirements | REQ-WRD-02 |
 | Related cases | INP-004 |
 | Actual result | |
 | Status | Not Run |
@@ -999,7 +999,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). G4 OutOfService, G5 Reserved. |
 | Test data | As in the steps |
-| Requirements | WRD-02 |
+| Requirements | REQ-WRD-02 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1019,7 +1019,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). W-01 has TP-05. |
 | Test data | As in the steps |
-| Requirements | WRD-04 |
+| Requirements | REQ-WRD-04 |
 | Related cases | INP-001 |
 | Actual result | |
 | Status | Not Run |
@@ -1040,7 +1040,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). G6 is an isolation bed. |
 | Test data | As in the steps |
-| Requirements | WRD-03 |
+| Requirements | REQ-WRD-03 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1048,7 +1048,7 @@
 | Step | Action | Expected result |
 | ---: | --- | --- |
 | 1 | Reserve G6. | Reserved, without a patient's name. |
-| 2 | Look for a warning when a patient who needs isolation is admitted to a standard bed. | None exists. Record for WRD-03. |
+| 2 | Look for a warning when a patient who needs isolation is admitted to a standard bed. | None exists. Record for REQ-WRD-03. |
 
 
 ### Inpatient care and discharge
@@ -1064,7 +1064,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). TP-02 has an open encounter; G2 is Available. |
 | Test data | As in the steps |
-| Requirements | INP-01 |
+| Requirements | REQ-INP-01 |
 | Related cases | E2E-04 |
 | Actual result | |
 | Status | Not Run |
@@ -1086,7 +1086,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). |
 | Test data | As in the steps |
-| Requirements | INP-01 |
+| Requirements | REQ-INP-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1110,7 +1110,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor), qa.nurse (Nurse). TP-05 is admitted. |
 | Test data | As in the steps |
-| Requirements | INP-03 |
+| Requirements | REQ-INP-03 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1132,7 +1132,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). TP-05 in G1; I1 Available. |
 | Test data | As in the steps |
-| Requirements | INP-02 |
+| Requirements | REQ-INP-02 |
 | Related cases | E2E-05 |
 | Actual result | |
 | Status | Not Run |
@@ -1154,7 +1154,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). TP-05 has M-01 three times a day. |
 | Test data | As in the steps |
-| Requirements | INP-04 |
+| Requirements | REQ-INP-04 |
 | Related cases | E2E-04 |
 | Actual result | |
 | Status | Not Run |
@@ -1177,7 +1177,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse), qa.doctor (Doctor). The 20:00 dose is due; two nurses have the page open. |
 | Test data | As in the steps |
-| Requirements | INP-04 |
+| Requirements | REQ-INP-04 |
 | Related cases | NEG-07 |
 | Actual result | |
 | Status | Not Run |
@@ -1199,7 +1199,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). TP-05 has been in W-01 for 3 nights; NIGHT-GEN 100.00. |
 | Test data | As in the steps |
-| Requirements | INP-05, INP-06 |
+| Requirements | REQ-INP-05, REQ-INP-06 |
 | Related cases | E2E-10 |
 | Actual result | |
 | Status | Not Run |
@@ -1221,7 +1221,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). |
 | Test data | As in the steps |
-| Requirements | INP-05, INP-06 |
+| Requirements | REQ-INP-05, REQ-INP-06 |
 | Related cases | INP-007 |
 | Actual result | |
 | Status | Not Run |
@@ -1243,7 +1243,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). Discharge approved, patient still there, fever returns. |
 | Test data | As in the steps |
-| Requirements | INP-05, INP-06 |
+| Requirements | REQ-INP-05, REQ-INP-06 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1264,7 +1264,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). |
 | Test data | As in the steps |
-| Requirements | DOC-01 |
+| Requirements | REQ-DOC-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1284,7 +1284,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). TP-05 has a pending lab order, an Active prescription and an unpaid draft. |
 | Test data | As in the steps |
-| Requirements | INP-07 |
+| Requirements | REQ-INP-07 |
 | Related cases | NEG-20 |
 | Actual result | |
 | Status | Not Run |
@@ -1305,7 +1305,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). |
 | Test data | In 22:00, out 07:00 next day; in 08:00, out 17:00 the same day; transfer from General to ICU on day 2 of 3 |
-| Requirements | INP-06 |
+| Requirements | REQ-INP-06 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1328,11 +1328,11 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). |
 | Test data | As in the steps |
-| Requirements | INP-08 |
+| Requirements | REQ-INP-08 |
 | Related cases | INP-004 |
 | Actual result | |
 | Status | Not Run |
 
 | Step | Action | Expected result |
 | ---: | --- | --- |
-| 1 | Look for an admission request with approval, acceptance by the receiving ward, a diet order and a care plan. | None exists; notes are used. Record for INP-08. |
+| 1 | Look for an admission request with approval, acceptance by the receiving ward, a diet order and a care plan. | None exists; notes are used. Record for REQ-INP-08. |

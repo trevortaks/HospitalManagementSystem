@@ -17,7 +17,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). One free slot; eight patients. |
 | Test data | As in the steps |
-| Requirements | APT-02 |
+| Requirements | REQ-APT-02 |
 | Related cases | APT-002, DAT-06 |
 | Actual result | |
 | Status | Not Run |
@@ -38,7 +38,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist), qa.nurse (Nurse). |
 | Test data | As in the steps |
-| Requirements | REC-01 |
+| Requirements | REQ-REC-01 |
 | Related cases | REC-003 |
 | Actual result | |
 | Status | Not Run |
@@ -58,7 +58,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor), qa.nurse (Nurse). Only G2 is Available. |
 | Test data | As in the steps |
-| Requirements | INP-01 |
+| Requirements | REQ-INP-01 |
 | Related cases | DAT-06 |
 | Actual result | |
 | Status | Not Run |
@@ -81,7 +81,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). |
 | Test data | As in the steps |
-| Requirements | ENC-01 |
+| Requirements | REQ-ENC-01 |
 | Related cases | ENC-001 |
 | Actual result | |
 | Status | Not Run |
@@ -101,7 +101,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). RX-01, 15; stock 120. |
 | Test data | As in the steps |
-| Requirements | PHA-02 |
+| Requirements | REQ-PHA-02 |
 | Related cases | PHA-003 |
 | Actual result | |
 | Status | Not Run |
@@ -123,7 +123,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). INV-B, balance 100.00. |
 | Test data | As in the steps |
-| Requirements | BIL-03 |
+| Requirements | REQ-BIL-03 |
 | Related cases | BIL-004, DAT-06 |
 | Actual result | |
 | Status | Not Run |
@@ -145,7 +145,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). |
 | Test data | As in the steps |
-| Requirements | INP-04 |
+| Requirements | REQ-INP-04 |
 | Related cases | INP-006 |
 | Actual result | |
 | Status | Not Run |
@@ -165,7 +165,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). ST-01 has 15; two prescriptions of 15. |
 | Test data | As in the steps |
-| Requirements | INV-02 |
+| Requirements | REQ-INV-02 |
 | Related cases | PHA-002 |
 | Actual result | |
 | Status | Not Run |
@@ -185,7 +185,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). |
 | Test data | Random id; "123"; id of another kind of record |
-| Requirements | NFR-06 |
+| Requirements | REQ-NFR-06 |
 | Related cases | DAT-02 |
 | Actual result | |
 | Status | Not Run |
@@ -206,7 +206,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). |
 | Test data | O'Brien-Müller; 李小龙; emoji; 10,000 characters in the notes; `<script>alert(1)</script>`; `'; DROP TABLE x;--` |
-| Requirements | PAT-03, SEC-06 |
+| Requirements | REQ-PAT-03, REQ-SEC-06 |
 | Related cases | SEC-16 |
 | Actual result | |
 | Status | Not Run |
@@ -226,7 +226,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). |
 | Test data | 29 Feb of a normal year; 31 April; midnight; the hour that is skipped or repeated when the clock changes |
-| Requirements | APT-01 |
+| Requirements | REQ-APT-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -246,7 +246,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor), qa.reception (Receptionist). |
 | Test data | Cancelled to CheckedIn; Completed to InProgress; NoShow to InProgress; Scheduled to WaitingForDoctor; any to "Banana" |
-| Requirements | APT-04 |
+| Requirements | REQ-APT-04 |
 | Related cases | APT-009 |
 | Actual result | |
 | Status | Not Run |
@@ -266,7 +266,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). FBC is already Ordered for this visit. |
 | Test data | As in the steps |
-| Requirements | IMG-01, LAB-01 |
+| Requirements | REQ-IMG-01, REQ-LAB-01 |
 | Related cases | BIL-007 |
 | Actual result | |
 | Status | Not Run |
@@ -287,7 +287,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager), qa.admin (Admin), qa.hr (HRManager). |
 | Test data | As in the steps |
-| Requirements | FIN-02, PRO-03, HR-03 |
+| Requirements | REQ-FIN-02, REQ-PRO-03, REQ-HR-03 |
 | Related cases | FIN-002, PRO-004, HR-004 |
 | Actual result | |
 | Status | Not Run |
@@ -311,7 +311,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). INV-B. |
 | Test data | As in the steps |
-| Requirements | FIN-01 |
+| Requirements | REQ-FIN-01 |
 | Related cases | FIN-004, FIN-005 |
 | Actual result | |
 | Status | Not Run |
@@ -333,7 +333,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). PO-03, 50. |
 | Test data | As in the steps |
-| Requirements | PRO-02 |
+| Requirements | REQ-PRO-02 |
 | Related cases | PRO-002 |
 | Actual result | |
 | Status | Not Run |
@@ -353,7 +353,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). |
 | Test data | As in the steps |
-| Requirements | NFR-06 |
+| Requirements | REQ-NFR-06 |
 | Related cases | DAT-07 |
 | Actual result | |
 | Status | Not Run |
@@ -376,7 +376,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). The idle time is set to 2 minutes in the test system. |
 | Test data | As in the steps |
-| Requirements | SEC-04 |
+| Requirements | REQ-SEC-04 |
 | Related cases | SEC-05 |
 | Actual result | |
 | Status | Not Run |
@@ -396,7 +396,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). |
 | Test data | As in the steps |
-| Requirements | SEC-06 |
+| Requirements | REQ-SEC-06 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -416,7 +416,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor), qa.nurse (Nurse). |
 | Test data | As in the steps |
-| Requirements | INP-05 |
+| Requirements | REQ-INP-05 |
 | Related cases | INP-011 |
 | Actual result | |
 | Status | Not Run |
@@ -439,14 +439,14 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). TP-08 was admitted instead of TP-02. |
 | Test data | As in the steps |
-| Requirements | INP-01 |
+| Requirements | REQ-INP-01 |
 | Related cases | WRD-002 |
 | Actual result | |
 | Status | Not Run |
 
 | Step | Action | Expected result |
 | ---: | --- | --- |
-| 1 | Look for a way to cancel the admission. | None exists. The way today: approve the discharge with a note, record leaving, take the night off the draft, clean the bed. Record for INP-08. |
+| 1 | Look for a way to cancel the admission. | None exists. The way today: approve the discharge with a note, record leaving, take the night off the draft, clean the bed. Record for REQ-INP-08. |
 
 <a id="neg-22"></a>
 #### NEG-22 · Work on a record that is no longer current
@@ -459,7 +459,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist), qa.doctor (Doctor). |
 | Test data | TP-13 (deceased); a patient deleted in another browser; a deactivated doctor |
-| Requirements | PAT-10 |
+| Requirements | REQ-PAT-10 |
 | Related cases | PAT-014 |
 | Actual result | |
 | Status | Not Run |
@@ -481,7 +481,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). Test system. |
 | Test data | As in the steps |
-| Requirements | NFR-06 |
+| Requirements | REQ-NFR-06 |
 | Related cases | DAT-07 |
 | Actual result | |
 | Status | Not Run |
@@ -502,7 +502,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | As in the steps |
-| Requirements | NFR-06 |
+| Requirements | REQ-NFR-06 |
 | Related cases | NFR-07 |
 | Actual result | |
 | Status | Not Run |
@@ -522,7 +522,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). Batch with today's date as expiry. |
 | Test data | As in the steps |
-| Requirements | INV-02 |
+| Requirements | REQ-INV-02 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -546,7 +546,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.patient (Patient), qa.reception (Receptionist). |
 | Test data | As in the steps |
-| Requirements | POR-03, APT-02 |
+| Requirements | REQ-POR-03, REQ-APT-02 |
 | Related cases | POR-003 |
 | Actual result | |
 | Status | Not Run |
@@ -566,7 +566,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse), qa.doctor (Doctor). |
 | Test data | As in the steps |
-| Requirements | REC-02, TRI-01 |
+| Requirements | REQ-REC-02, REQ-TRI-01 |
 | Related cases | TRI-001 |
 | Actual result | |
 | Status | Not Run |
@@ -586,7 +586,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor), qa.lab (LabTechnician). |
 | Test data | As in the steps |
-| Requirements | LAB-01, RES-01 |
+| Requirements | REQ-LAB-01, REQ-RES-01 |
 | Related cases | LAB-002 |
 | Actual result | |
 | Status | Not Run |
@@ -609,7 +609,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor), qa.pharm (Pharmacist). |
 | Test data | As in the steps |
-| Requirements | ENC-06, PHA-01 |
+| Requirements | REQ-ENC-06, REQ-PHA-01 |
 | Related cases | PHA-014 |
 | Actual result | |
 | Status | Not Run |
@@ -629,7 +629,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor), qa.radio (Radiologist). |
 | Test data | As in the steps |
-| Requirements | IMG-01, RES-01 |
+| Requirements | REQ-IMG-01, REQ-RES-01 |
 | Related cases | IMG-002 |
 | Actual result | |
 | Status | Not Run |
@@ -649,7 +649,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin), qa.accounts (AccountsManager). |
 | Test data | Consultation, Lab, Imaging, Medication, Accommodation |
-| Requirements | BIL-05, ENC-04 |
+| Requirements | REQ-BIL-05, REQ-ENC-04 |
 | Related cases | BIL-007, BIL-011 |
 | Actual result | |
 | Status | Not Run |
@@ -670,7 +670,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist), qa.accounts (AccountsManager). |
 | Test data | As in the steps |
-| Requirements | PHA-02, INV-02, BIL-05 |
+| Requirements | REQ-PHA-02, REQ-INV-02, REQ-BIL-05 |
 | Related cases | PHA-002 |
 | Actual result | |
 | Status | Not Run |
@@ -691,7 +691,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor), qa.accounts (AccountsManager). |
 | Test data | As in the steps |
-| Requirements | BIL-06 |
+| Requirements | REQ-BIL-06 |
 | Related cases | LAB-009, BIL-009 |
 | Actual result | |
 | Status | Not Run |
@@ -714,7 +714,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse), qa.accounts (AccountsManager). |
 | Test data | As in the steps |
-| Requirements | INP-06, BIL-05 |
+| Requirements | REQ-INP-06, REQ-BIL-05 |
 | Related cases | INP-012 |
 | Actual result | |
 | Status | Not Run |
@@ -734,7 +734,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist), qa.accounts (AccountsManager). |
 | Test data | As in the steps |
-| Requirements | PRO-02, INV-02 |
+| Requirements | REQ-PRO-02, REQ-INV-02 |
 | Related cases | PRO-001 |
 | Actual result | |
 | Status | Not Run |
@@ -754,7 +754,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). |
 | Test data | As in the steps |
-| Requirements | INS-02, BIL-02 |
+| Requirements | REQ-INS-02, REQ-BIL-02 |
 | Related cases | INS-002 |
 | Actual result | |
 | Status | Not Run |
@@ -774,7 +774,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager), qa.admin (Admin). |
 | Test data | As in the steps |
-| Requirements | FIN-01, FIN-04, FIN-05 |
+| Requirements | REQ-FIN-01, REQ-FIN-04, REQ-FIN-05 |
 | Related cases | FIN-009 |
 | Actual result | |
 | Status | Not Run |
@@ -797,7 +797,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.hr (HRManager), qa.admin (Admin). |
 | Test data | As in the steps |
-| Requirements | HR-01, ADM-02 |
+| Requirements | REQ-HR-01, REQ-ADM-02 |
 | Related cases | HR-006 |
 | Actual result | |
 | Status | Not Run |
@@ -817,7 +817,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.hr (HRManager), qa.reception (Receptionist), qa.doctor (Doctor). |
 | Test data | As in the steps |
-| Requirements | HR-02, SCH-02, APT-03 |
+| Requirements | REQ-HR-02, REQ-SCH-02, REQ-APT-03 |
 | Related cases | HR-003, SCH-003 |
 | Actual result | |
 | Status | Not Run |
@@ -841,7 +841,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Accounts of the roles in section 13. |
 | Test data | As in the steps |
-| Requirements | MSG-01, REC-02 |
+| Requirements | REQ-MSG-01, REQ-REC-02 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -861,7 +861,7 @@ Limits that belong to one form are tested in its module. This part holds paralle
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). Test accounts for mail and text messages; an external calendar program. |
 | Test data | As in the steps |
-| Requirements | SCH-03, APT-06 |
+| Requirements | REQ-SCH-03, REQ-APT-06 |
 | Related cases | SCH-005 |
 | Actual result | |
 | Status | Not Run |
@@ -886,7 +886,7 @@ The queries are in [queries.sql](queries.sql). Run them on a test copy with a re
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | MRN, username, invoice number, order number, claim number, item code, charge code, panel code, bed number in ward, room number, equipment code, department name |
-| Requirements | PAT-02, CFG-02 |
+| Requirements | REQ-PAT-02, REQ-CFG-02 |
 | Related cases | PAT-003 |
 | Actual result | |
 | Status | Not Run |
@@ -908,7 +908,7 @@ The queries are in [queries.sql](queries.sql). Run them on a test copy with a re
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | PAT-03 |
+| Requirements | REQ-PAT-03 |
 | Related cases | PAT-005 |
 | Actual result | |
 | Status | Not Run |
@@ -928,7 +928,7 @@ The queries are in [queries.sql](queries.sql). Run them on a test copy with a re
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | NFR-06 |
+| Requirements | REQ-NFR-06 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -948,7 +948,7 @@ The queries are in [queries.sql](queries.sql). Run them on a test copy with a re
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | ENC-06 |
+| Requirements | REQ-ENC-06 |
 | Related cases | INT-04 |
 | Actual result | |
 | Status | Not Run |
@@ -968,7 +968,7 @@ The queries are in [queries.sql](queries.sql). Run them on a test copy with a re
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | As in the steps |
-| Requirements | PAT-06 |
+| Requirements | REQ-PAT-06 |
 | Related cases | PAT-012, INS-005 |
 | Actual result | |
 | Status | Not Run |
@@ -992,7 +992,7 @@ The queries are in [queries.sql](queries.sql). Run them on a test copy with a re
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | APT-02, INP-01, BIL-03 |
+| Requirements | REQ-APT-02, REQ-INP-01, REQ-BIL-03 |
 | Related cases | NEG-01, NEG-03, NEG-06 |
 | Actual result | |
 | Status | Not Run |
@@ -1012,7 +1012,7 @@ The queries are in [queries.sql](queries.sql). Run them on a test copy with a re
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | NFR-06 |
+| Requirements | REQ-NFR-06 |
 | Related cases | NEG-17, NEG-23 |
 | Actual result | |
 | Status | Not Run |
@@ -1036,7 +1036,7 @@ The queries are in [queries.sql](queries.sql). Run them on a test copy with a re
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist), qa.doctor (Doctor). |
 | Test data | Appointment, encounter notes, discharge summary, stock item, settings |
-| Requirements | APT-08 |
+| Requirements | REQ-APT-08 |
 | Related cases | PAT-008 |
 | Actual result | |
 | Status | Not Run |
@@ -1059,7 +1059,7 @@ The queries are in [queries.sql](queries.sql). Run them on a test copy with a re
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | BIL-02, FIN-01 |
+| Requirements | REQ-BIL-02, REQ-FIN-01 |
 | Related cases | FIN-009 |
 | Actual result | |
 | Status | Not Run |
@@ -1079,7 +1079,7 @@ The queries are in [queries.sql](queries.sql). Run them on a test copy with a re
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | ENC-03 |
+| Requirements | REQ-ENC-03 |
 | Related cases | ENC-004 |
 | Actual result | |
 | Status | Not Run |
@@ -1099,7 +1099,7 @@ The queries are in [queries.sql](queries.sql). Run them on a test copy with a re
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | LAB-02, IMG-02 |
+| Requirements | REQ-LAB-02, REQ-IMG-02 |
 | Related cases | LAB-005, IMG-003 |
 | Actual result | |
 | Status | Not Run |
@@ -1119,7 +1119,7 @@ The queries are in [queries.sql](queries.sql). Run them on a test copy with a re
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | FIN-01 |
+| Requirements | REQ-FIN-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1142,7 +1142,7 @@ The queries are in [queries.sql](queries.sql). Run them on a test copy with a re
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | REP-01 |
+| Requirements | REQ-REP-01 |
 | Related cases | REP-001, REP-003 |
 | Actual result | |
 | Status | Not Run |
@@ -1162,7 +1162,7 @@ The queries are in [queries.sql](queries.sql). Run them on a test copy with a re
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | CFG-01 |
+| Requirements | REQ-CFG-01 |
 | Related cases | CFG-004 |
 | Actual result | |
 | Status | Not Run |
@@ -1182,7 +1182,7 @@ The queries are in [queries.sql](queries.sql). Run them on a test copy with a re
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | INV-02 |
+| Requirements | REQ-INV-02 |
 | Related cases | PRO-001 |
 | Actual result | |
 | Status | Not Run |
@@ -1202,7 +1202,7 @@ The queries are in [queries.sql](queries.sql). Run them on a test copy with a re
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). A copy of the previous release's schema with invented data. |
 | Test data | As in the steps |
-| Requirements | NFR-02 |
+| Requirements | REQ-NFR-02 |
 | Related cases | NFR-15 |
 | Actual result | |
 | Status | Not Run |

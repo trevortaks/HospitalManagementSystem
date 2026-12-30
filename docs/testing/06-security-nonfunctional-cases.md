@@ -17,7 +17,7 @@ The access cases for each role are in section 5.
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Accounts of the roles in section 13. |
 | Test data | As in the steps |
-| Requirements | SEC-01, SEC-03 |
+| Requirements | REQ-SEC-01, REQ-SEC-03 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -39,7 +39,7 @@ The access cases for each role are in section 5.
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Nobody is signed in. |
 | Test data | As in the steps |
-| Requirements | SEC-03 |
+| Requirements | REQ-SEC-03 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -60,7 +60,7 @@ The access cases for each role are in section 5.
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Accounts of the roles in section 13. |
 | Test data | As in the steps |
-| Requirements | SEC-03 |
+| Requirements | REQ-SEC-03 |
 | Related cases | ADM-003 |
 | Actual result | |
 | Status | Not Run |
@@ -82,7 +82,7 @@ The access cases for each role are in section 5.
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). |
 | Test data | As in the steps |
-| Requirements | SEC-05 |
+| Requirements | REQ-SEC-05 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -104,7 +104,7 @@ The access cases for each role are in section 5.
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Accounts of the roles in section 13. |
 | Test data | As in the steps |
-| Requirements | SEC-04 |
+| Requirements | REQ-SEC-04 |
 | Related cases | NEG-18 |
 | Actual result | |
 | Status | Not Run |
@@ -126,7 +126,7 @@ The access cases for each role are in section 5.
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). A user is signed in on web and has an API token. |
 | Test data | As in the steps |
-| Requirements | SEC-04, ADM-02 |
+| Requirements | REQ-SEC-04, REQ-ADM-02 |
 | Related cases | ADM-002, HR-006 |
 | Actual result | |
 | Status | Not Run |
@@ -149,14 +149,14 @@ The access cases for each role are in section 5.
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). |
 | Test data | As in the steps |
-| Requirements | SEC-08 |
+| Requirements | REQ-SEC-08 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
 
 | Step | Action | Expected result |
 | ---: | --- | --- |
-| 1 | Sign in on two browsers. | Both work; there is no limit. Record for SEC-08. |
+| 1 | Sign in on two browsers. | Both work; there is no limit. Record for REQ-SEC-08. |
 
 <a id="sec-08"></a>
 #### SEC-08 · Role by menu, address and API
@@ -169,7 +169,7 @@ The access cases for each role are in section 5.
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Accounts of the roles in section 13. |
 | Test data | As in the steps |
-| Requirements | SEC-02 |
+| Requirements | REQ-SEC-02 |
 | Related cases | ACC-A-00 |
 | Actual result | |
 | Status | Not Run |
@@ -190,7 +190,7 @@ The access cases for each role are in section 5.
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.patient (Patient). qa.patient and ids of TP-12's appointment, prescription, invoice and encounter. |
 | Test data | As in the steps |
-| Requirements | POR-02 |
+| Requirements | REQ-POR-02 |
 | Related cases | POR-004 |
 | Actual result | |
 | Status | Not Run |
@@ -211,7 +211,7 @@ The access cases for each role are in section 5.
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse), qa.reception (Receptionist), qa.pharm (Pharmacist). |
 | Test data | As in the steps |
-| Requirements | PAT-07 |
+| Requirements | REQ-PAT-07 |
 | Related cases | PAT-010 |
 | Actual result | |
 | Status | Not Run |
@@ -232,7 +232,7 @@ The access cases for each role are in section 5.
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor), qa.nurse (Nurse). |
 | Test data | As in the steps |
-| Requirements | SEC-07 |
+| Requirements | REQ-SEC-07 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -252,7 +252,7 @@ The access cases for each role are in section 5.
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | As in the steps |
-| Requirements | AUD-01, AUD-02 |
+| Requirements | REQ-AUD-01, REQ-AUD-02 |
 | Related cases | AUD-001 |
 | Actual result | |
 | Status | Not Run |
@@ -275,7 +275,7 @@ The access cases for each role are in section 5.
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Nobody is signed in. |
 | Test data | As in the steps |
-| Requirements | SEC-01 |
+| Requirements | REQ-SEC-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -296,7 +296,7 @@ The access cases for each role are in section 5.
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). |
 | Test data | As in the steps |
-| Requirements | SEC-06 |
+| Requirements | REQ-SEC-06 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -317,7 +317,7 @@ The access cases for each role are in section 5.
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | SEC-06 |
+| Requirements | REQ-SEC-06 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -337,7 +337,7 @@ The access cases for each role are in section 5.
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist), qa.patient (Patient). |
 | Test data | `<script>alert(1)</script>`, `"><img src=x onerror=alert(1)>`, `' OR 1=1--` |
-| Requirements | SEC-06 |
+| Requirements | REQ-SEC-06 |
 | Related cases | NEG-10 |
 | Actual result | |
 | Status | Not Run |
@@ -359,7 +359,7 @@ The access cases for each role are in section 5.
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | SEC-06 |
+| Requirements | REQ-SEC-06 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -381,7 +381,7 @@ The access cases for each role are in section 5.
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Accounts of the roles in section 13. |
 | Test data | role "Admin" at sign-up; isActive, createdByUserId, status and amounts in update requests |
-| Requirements | SEC-06 |
+| Requirements | REQ-SEC-06 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -404,7 +404,7 @@ The access cases for each role are in section 5.
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). |
 | Test data | As in the steps |
-| Requirements | SCH-03 |
+| Requirements | REQ-SCH-03 |
 | Related cases | SCH-005 |
 | Actual result | |
 | Status | Not Run |
@@ -425,7 +425,7 @@ The access cases for each role are in section 5.
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | SVG with a script, an HTML file named .png, 2001 × 2001 pixels |
-| Requirements | CFG-01 |
+| Requirements | REQ-CFG-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -445,7 +445,7 @@ The access cases for each role are in section 5.
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | REP-03, DOC-01 |
+| Requirements | REQ-REP-03, REQ-DOC-01 |
 | Related cases | REP-007 |
 | Actual result | |
 | Status | Not Run |
@@ -465,7 +465,7 @@ The access cases for each role are in section 5.
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | NFR-03, SEC-03 |
+| Requirements | REQ-NFR-03, REQ-SEC-03 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -486,7 +486,7 @@ The access cases for each role are in section 5.
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Written permission of the hospital; a test system with invented data. |
 | Test data | As in the steps |
-| Requirements | SEC-02 |
+| Requirements | REQ-SEC-02 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -533,7 +533,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Accounts of the roles in section 13. Database of at least 20,000 patients and 60,000 visits (the PageMeasurements tool makes it). |
 | Test data | As in the steps |
-| Requirements | NFR-01 |
+| Requirements | REQ-NFR-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -553,7 +553,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Accounts of the roles in section 13. |
 | Test data | 150 signed-in users for 60 minutes: 40 reception, 40 nurses, 40 doctors, 10 laboratory and imaging, 10 pharmacy, 10 accounts; 400 visits run through E2E-01 |
-| Requirements | NFR-01 |
+| Requirements | REQ-NFR-01 |
 | Related cases | NFR-04 |
 | Actual result | |
 | Status | Not Run |
@@ -576,7 +576,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse), qa.doctor (Doctor). |
 | Test data | 60 admissions, 40 transfers and 60 discharges in one hour, 300 inpatients, medication round for 100 patients at 08:00 |
-| Requirements | NFR-01 |
+| Requirements | REQ-NFR-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -596,7 +596,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Accounts of the roles in section 13. |
 | Test data | As in the steps |
-| Requirements | NFR-01 |
+| Requirements | REQ-NFR-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -616,7 +616,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Accounts of the roles in section 13. |
 | Test data | As in the steps |
-| Requirements | NFR-01 |
+| Requirements | REQ-NFR-01 |
 | Related cases | NEG-01 |
 | Actual result | |
 | Status | Not Run |
@@ -636,7 +636,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Accounts of the roles in section 13. |
 | Test data | As in the steps |
-| Requirements | NFR-02 |
+| Requirements | REQ-NFR-02 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -656,7 +656,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | NFR-02 |
+| Requirements | REQ-NFR-02 |
 | Related cases | NEG-24 |
 | Actual result | |
 | Status | Not Run |
@@ -679,7 +679,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | NFR-01 |
+| Requirements | REQ-NFR-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -699,7 +699,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | NFR-02 |
+| Requirements | REQ-NFR-02 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -720,7 +720,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Backup set up on a test server as in BACKUP_AND_RECOVERY.md. |
 | Test data | As in the steps |
-| Requirements | NFR-03 |
+| Requirements | REQ-NFR-03 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -741,7 +741,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | NFR-03 |
+| Requirements | REQ-NFR-03 |
 | Related cases | NFR-10 |
 | Actual result | |
 | Status | Not Run |
@@ -762,7 +762,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist), qa.nurse (Nurse), qa.doctor (Doctor). |
 | Test data | 5 people for each role; tasks: register and check in, triage, consultation with order |
-| Requirements | NFR-04 |
+| Requirements | REQ-NFR-04 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -782,7 +782,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Accounts of the roles in section 13. |
 | Test data | As in the steps |
-| Requirements | NFR-04 |
+| Requirements | REQ-NFR-04 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -803,7 +803,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Accounts of the roles in section 13. |
 | Test data | Current Chrome, Edge, Firefox, Safari; 1366 × 768, a tablet of 768 px, a phone of 375 px |
-| Requirements | NFR-04 |
+| Requirements | REQ-NFR-04 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -826,7 +826,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | NFR-02 |
+| Requirements | REQ-NFR-02 |
 | Related cases | DAT-16, E2E-15 |
 | Actual result | |
 | Status | Not Run |
@@ -848,7 +848,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | As in the steps |
-| Requirements | AUD-01 |
+| Requirements | REQ-AUD-01 |
 | Related cases | SEC-12 |
 | Actual result | |
 | Status | Not Run |
@@ -868,7 +868,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | As in the steps |
-| Requirements | NFR-05 |
+| Requirements | REQ-NFR-05 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -888,7 +888,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Accounts of the roles in section 13. |
 | Test data | As in the steps |
-| Requirements | NFR-06 |
+| Requirements | REQ-NFR-06 |
 | Related cases | NEG-09 |
 | Actual result | |
 | Status | Not Run |
@@ -908,7 +908,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Accounts of the roles in section 13. |
 | Test data | 10 % lost packets, 500 ms delay; 30 seconds without network |
-| Requirements | NFR-06 |
+| Requirements | REQ-NFR-06 |
 | Related cases | NEG-17, MSG-003 |
 | Actual result | |
 | Status | Not Run |
@@ -928,7 +928,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | SEC-06 |
+| Requirements | REQ-SEC-06 |
 | Related cases | SEC-23 |
 | Actual result | |
 | Status | Not Run |
@@ -948,7 +948,7 @@ Proposals, to be approved by the hospital (Q-17). PERFORMANCE.md shows medians b
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. |
 | Test data | As in the steps |
-| Requirements | NFR-02 |
+| Requirements | REQ-NFR-02 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |

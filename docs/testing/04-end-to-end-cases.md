@@ -17,7 +17,7 @@ Run each with one person for each role, in the order of the steps. The role stan
 | Priority | Critical |
 | Starting conditions | Standard test data (section 13) is loaded. Each role is signed in with its own account. TP-01 is not registered; qa.doctor works today; prices are set; ST-01 has at least 15. |
 | Test data | TP-01; vitals of TRI-001; FBC; M-01, 15 tablets |
-| Requirements | APT-04, ENC-04, LAB-03, PHA-02, BIL-05 |
+| Requirements | REQ-APT-04, REQ-ENC-04, REQ-LAB-03, REQ-PHA-02, REQ-BIL-05 |
 | Related cases | PAT-001, LAB-001, PHA-002, BIL-007 |
 | Actual result | |
 | Status | Not Run |
@@ -55,7 +55,7 @@ Run each with one person for each role, in the order of the steps. The role stan
 | Priority | Critical |
 | Starting conditions | Standard test data (section 13) is loaded. Each role is signed in with its own account. TP-08 has no appointment today; three patients wait. |
 | Test data | As in the steps |
-| Requirements | REC-01, BIL-05 |
+| Requirements | REQ-REC-01, REQ-BIL-05 |
 | Related cases | REC-002, REC-003 |
 | Actual result | |
 | Status | Not Run |
@@ -87,7 +87,7 @@ Run each with one person for each role, in the order of the steps. The role stan
 | Priority | Critical |
 | Starting conditions | Standard test data (section 13) is loaded. Each role is signed in with its own account. TP-04 arrives unconscious; I1 Available. |
 | Test data | As in the steps |
-| Requirements | PAT-11, REC-03, INP-01 |
+| Requirements | REQ-PAT-11, REQ-REC-03, REQ-INP-01 |
 | Related cases | PAT-015, REC-006 |
 | Actual result | |
 | Status | Not Run |
@@ -122,7 +122,7 @@ Run each with one person for each role, in the order of the steps. The role stan
 | Priority | Critical |
 | Starting conditions | Standard test data (section 13) is loaded. Each role is signed in with its own account. TP-02's consultation is in progress; G2 Available. |
 | Test data | As in the steps |
-| Requirements | INP-01, INP-03, INP-04 |
+| Requirements | REQ-INP-01, REQ-INP-03, REQ-INP-04 |
 | Related cases | INP-001, INP-005 |
 | Actual result | |
 | Status | Not Run |
@@ -156,7 +156,7 @@ Run each with one person for each role, in the order of the steps. The role stan
 | Priority | Critical |
 | Starting conditions | Standard test data (section 13) is loaded. Each role is signed in with its own account. TP-05 in G1 since yesterday; I1 and G7 Available. |
 | Test data | As in the steps |
-| Requirements | INP-02, INP-06 |
+| Requirements | REQ-INP-02, REQ-INP-06 |
 | Related cases | INP-004, INP-012 |
 | Actual result | |
 | Status | Not Run |
@@ -175,7 +175,7 @@ Run each with one person for each role, in the order of the steps. The role stan
 | Consistency to check | At every moment the patient has exactly one bed; prescriptions, chart and notes stay with the stay. |
 | Unsuccessful paths | I1 becomes occupied by another patient in the same second: one transfer wins, the other patient stays in the old bed. |
 | Interruption and recovery | Stop the API during a transfer in a test system: afterwards the patient is in the old or the new bed, never in both or none. |
-| Permission and approval checks | Reception cannot transfer. No acceptance by the receiving ward exists (gap INP-08). |
+| Permission and approval checks | Reception cannot transfer. No acceptance by the receiving ward exists (gap REQ-INP-08). |
 | Final system state | Discharged, beds clean, bill correct. |
 
 <a id="e2e-06"></a>
@@ -189,7 +189,7 @@ Run each with one person for each role, in the order of the steps. The role stan
 | Priority | Critical |
 | Starting conditions | Standard test data (section 13) is loaded. Each role is signed in with its own account. TP-02's visit is in progress. |
 | Test data | As in the steps |
-| Requirements | LAB-01, LAB-02, LAB-03, RES-01, BIL-06 |
+| Requirements | REQ-LAB-01, REQ-LAB-02, REQ-LAB-03, REQ-RES-01, REQ-BIL-06 |
 | Related cases | LAB-002, LAB-005, LAB-007 |
 | Actual result | |
 | Status | Not Run |
@@ -224,7 +224,7 @@ Run each with one person for each role, in the order of the steps. The role stan
 | Priority | Critical |
 | Starting conditions | Standard test data (section 13) is loaded. Each role is signed in with its own account. RX-06 for M-04; ST-04 is 0. |
 | Test data | As in the steps |
-| Requirements | PHA-01, PHA-02, PHA-04, PRO-01 |
+| Requirements | REQ-PHA-01, REQ-PHA-02, REQ-PHA-04, REQ-PRO-01 |
 | Related cases | PHA-002, PHA-005, PRO-001 |
 | Actual result | |
 | Status | Not Run |
@@ -258,7 +258,7 @@ Run each with one person for each role, in the order of the steps. The role stan
 | Priority | Critical |
 | Starting conditions | Standard test data (section 13) is loaded. Each role is signed in with its own account. TP-06 with POL-6001. |
 | Test data | As in the steps |
-| Requirements | INS-01, INS-02, INS-03, BIL-03 |
+| Requirements | REQ-INS-01, REQ-INS-02, REQ-INS-03, REQ-BIL-03 |
 | Related cases | INS-002, INS-003 |
 | Actual result | |
 | Status | Not Run |
@@ -292,7 +292,7 @@ Run each with one person for each role, in the order of the steps. The role stan
 | Priority | High |
 | Starting conditions | Standard test data (section 13) is loaded. Each role is signed in with its own account. TP-05 is admitted; OT-1 exists as a room. Theatre is not a module. |
 | Test data | As in the steps |
-| Requirements | THR-01 |
+| Requirements | REQ-THR-01 |
 | Related cases | THR-001, THR-002 |
 | Actual result | |
 | Status | Not Run |
@@ -325,7 +325,7 @@ Run each with one person for each role, in the order of the steps. The role stan
 | Priority | Critical |
 | Starting conditions | Standard test data (section 13) is loaded. Each role is signed in with its own account. TP-05 admitted 3 nights ago; all results are in. |
 | Test data | As in the steps |
-| Requirements | INP-05, INP-06, BIL-03 |
+| Requirements | REQ-INP-05, REQ-INP-06, REQ-BIL-03 |
 | Related cases | INP-007, INP-008, INP-011 |
 | Actual result | |
 | Status | Not Run |
@@ -360,7 +360,7 @@ Run each with one person for each role, in the order of the steps. The role stan
 | Priority | Critical |
 | Starting conditions | Standard test data (section 13) is loaded. Each role is signed in with its own account. TP-08's invoice with FBC 20.00 and consultation 50.00 is Paid; the sample was never taken. |
 | Test data | As in the steps |
-| Requirements | BIL-06, FIN-01, FIN-03 |
+| Requirements | REQ-BIL-06, REQ-FIN-01, REQ-FIN-03 |
 | Related cases | BIL-009, FIN-001, FIN-006 |
 | Actual result | |
 | Status | Not Run |
@@ -394,7 +394,7 @@ Run each with one person for each role, in the order of the steps. The role stan
 | Priority | High |
 | Starting conditions | Standard test data (section 13) is loaded. Each role is signed in with its own account. TP-14 was discharged Home 10 days ago. |
 | Test data | As in the steps |
-| Requirements | INP-01, REP-02 |
+| Requirements | REQ-INP-01, REQ-REP-02 |
 | Related cases | INP-008, REP-006 |
 | Actual result | |
 | Status | Not Run |
@@ -426,7 +426,7 @@ Run each with one person for each role, in the order of the steps. The role stan
 | Priority | High |
 | Starting conditions | Standard test data (section 13) is loaded. Each role is signed in with its own account. TP-12 exists; no account. |
 | Test data | As in the steps |
-| Requirements | POR-01, POR-03, MSG-01 |
+| Requirements | REQ-POR-01, REQ-POR-03, REQ-MSG-01 |
 | Related cases | POR-001, POR-003 |
 | Actual result | |
 | Status | Not Run |
@@ -438,7 +438,7 @@ Run each with one person for each role, in the order of the steps. The role stan
 | 3 | [Patient] Book tomorrow 10:00. | Scheduled; reception sees it. |
 | 4 | [Receptionist] Check in on the day. | The normal visit begins. |
 | 5 | [Doctor] Prescribe and complete. | Completed. |
-| 6 | [Patient] Open My Visits and My Prescriptions. | The visit and prescription are there; results and invoices are not (gap POR-04). |
+| 6 | [Patient] Open My Visits and My Prescriptions. | The visit and prescription are there; results and invoices are not (gap REQ-POR-04). |
 
 | For the whole workflow | |
 | --- | --- |
@@ -460,7 +460,7 @@ Run each with one person for each role, in the order of the steps. The role stan
 | Priority | High |
 | Starting conditions | Standard test data (section 13) is loaded. Each role is signed in with its own account. qa.doctor has 3 appointments next Tuesday. |
 | Test data | As in the steps |
-| Requirements | HR-02, SCH-02, MSG-01 |
+| Requirements | REQ-HR-02, REQ-SCH-02, REQ-MSG-01 |
 | Related cases | HR-003, SCH-003 |
 | Actual result | |
 | Status | Not Run |
@@ -492,7 +492,7 @@ Run each with one person for each role, in the order of the steps. The role stan
 | Priority | High |
 | Starting conditions | Standard test data (section 13) is loaded. Each role is signed in with its own account. Empty test database. |
 | Test data | As in the steps |
-| Requirements | ADM-01, CFG-01, CFG-02 |
+| Requirements | REQ-ADM-01, REQ-CFG-01, REQ-CFG-02 |
 | Related cases | NFR-15 |
 | Actual result | |
 | Status | Not Run |

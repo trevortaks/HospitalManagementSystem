@@ -17,7 +17,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | As in the steps |
-| Requirements | THR-01 |
+| Requirements | REQ-THR-01 |
 | Related cases | E2E-09 |
 | Actual result | |
 | Status | Not Run |
@@ -38,7 +38,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin), qa.doctor (Doctor). Room OT-1; TP-05 admitted. |
 | Test data | As in the steps |
-| Requirements | THR-01, FAC-01 |
+| Requirements | REQ-THR-01, REQ-FAC-01 |
 | Related cases | E2E-09 |
 | Actual result | |
 | Status | Not Run |
@@ -61,7 +61,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). |
 | Test data | Category "Dressings"; item DR-01 "Bandage", unit piece, reorder level 20 |
-| Requirements | INV-01 |
+| Requirements | REQ-INV-01 |
 | Related cases | DAT-01 |
 | Actual result | |
 | Status | Not Run |
@@ -82,7 +82,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). |
 | Test data | ST-02, 50, batch A9, expires in 18 months |
-| Requirements | INV-02 |
+| Requirements | REQ-INV-02 |
 | Related cases | INT-10 |
 | Actual result | |
 | Status | Not Run |
@@ -104,7 +104,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). DR-01 has 30. |
 | Test data | As in the steps |
-| Requirements | INV-02 |
+| Requirements | REQ-INV-02 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -126,7 +126,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). ST-05 batch C1, 15, expired. |
 | Test data | As in the steps |
-| Requirements | INV-02 |
+| Requirements | REQ-INV-02 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -146,7 +146,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). ST-01 shows 120; 118 are counted. |
 | Test data | As in the steps |
-| Requirements | INV-02 |
+| Requirements | REQ-INV-02 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -167,7 +167,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). ST-04 is 0; ST-01 batch P1 expires in 30 days. |
 | Test data | As in the steps |
-| Requirements | INV-03 |
+| Requirements | REQ-INV-03 |
 | Related cases | REP-005 |
 | Actual result | |
 | Status | Not Run |
@@ -188,7 +188,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). |
 | Test data | As in the steps |
-| Requirements | INV-01 |
+| Requirements | REQ-INV-01 |
 | Related cases | SEC-08 |
 | Actual result | |
 | Status | Not Run |
@@ -209,7 +209,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). PHA-005 left a shortage of 5. |
 | Test data | As in the steps |
-| Requirements | PHA-04 |
+| Requirements | REQ-PHA-04 |
 | Related cases | PHA-005 |
 | Actual result | |
 | Status | Not Run |
@@ -230,14 +230,14 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). |
 | Test data | As in the steps |
-| Requirements | INV-04 |
+| Requirements | REQ-INV-04 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
 
 | Step | Action | Expected result |
 | ---: | --- | --- |
-| 1 | Look for a request from a ward, a transfer between stores, a count sheet and a stock value. | None exists. Record for INV-04. |
+| 1 | Look for a request from a ward, a transfer between stores, a count sheet and a stock value. | None exists. Record for REQ-INV-04. |
 
 
 ### Purchasing
@@ -253,7 +253,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). |
 | Test data | SU-01; ST-04 × 100 at 4.00 |
-| Requirements | PRO-01 |
+| Requirements | REQ-PRO-01 |
 | Related cases | INT-10 |
 | Actual result | |
 | Status | Not Run |
@@ -278,7 +278,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). PO-03 Approved, 50. |
 | Test data | Receive 60; receive 0; receive on the Draft PO-01; receive on PO-04 |
-| Requirements | PRO-02 |
+| Requirements | REQ-PRO-02 |
 | Related cases | NEG-16 |
 | Actual result | |
 | Status | Not Run |
@@ -301,7 +301,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist). PO-01 Draft, PO-04 Received, one PartiallyReceived. |
 | Test data | As in the steps |
-| Requirements | PRO-01 |
+| Requirements | REQ-PRO-01 |
 | Related cases | PRO-002 |
 | Actual result | |
 | Status | Not Run |
@@ -323,7 +323,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist), qa.admin (Admin). |
 | Test data | Quantity -5; cost -1; no line; supplier SU-02 |
-| Requirements | PRO-03 |
+| Requirements | REQ-PRO-03 |
 | Related cases | NEG-14 |
 | Actual result | |
 | Status | Not Run |
@@ -344,7 +344,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | As in the steps |
-| Requirements | PRO-01 |
+| Requirements | REQ-PRO-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -354,7 +354,7 @@
 | 1 | Add a supplier, deactivate SU-02. | New orders offer the first and not SU-02; old orders still show it. |
 
 
-### taff records and leave
+### Staff records and leave
 
 <a id="hr-001"></a>
 #### HR-001 · Create an employee record
@@ -367,7 +367,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.hr (HRManager). qa.nurse2 has an account and no employee record. |
 | Test data | "Staff nurse", FullTime, Nursing, hired today, 900.00 |
-| Requirements | HR-01 |
+| Requirements | REQ-HR-01 |
 | Related cases | ADM-001 |
 | Actual result | |
 | Status | Not Run |
@@ -389,7 +389,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.hr (HRManager). |
 | Test data | As in the steps |
-| Requirements | HR-01 |
+| Requirements | REQ-HR-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -410,7 +410,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.hr (HRManager). qa.doctor has two appointments next Tuesday. |
 | Test data | As in the steps |
-| Requirements | HR-02, SCH-02 |
+| Requirements | REQ-HR-02, REQ-SCH-02 |
 | Related cases | INT-14 |
 | Actual result | |
 | Status | Not Run |
@@ -433,7 +433,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.hr (HRManager). |
 | Test data | End before start; overlap with approved leave; leave of qa.hr reviewed by qa.hr |
-| Requirements | HR-02, HR-03 |
+| Requirements | REQ-HR-02, REQ-HR-03 |
 | Related cases | HR-003 |
 | Actual result | |
 | Status | Not Run |
@@ -454,7 +454,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.hr (HRManager). Leave approved for next month. |
 | Test data | As in the steps |
-| Requirements | HR-03 |
+| Requirements | REQ-HR-03 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -476,7 +476,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.hr (HRManager), qa.admin (Admin). qa.nurse2 is active and signed in. |
 | Test data | As in the steps |
-| Requirements | HR-01, ADM-02 |
+| Requirements | REQ-HR-01, REQ-ADM-02 |
 | Related cases | SEC-06 |
 | Actual result | |
 | Status | Not Run |
@@ -497,14 +497,14 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.hr (HRManager). |
 | Test data | As in the steps |
-| Requirements | HR-04 |
+| Requirements | REQ-HR-04 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
 
 | Step | Action | Expected result |
 | ---: | --- | --- |
-| 1 | Look for a duty roster of nurses and a leave balance. | None exists; only doctors have hours. Record for HR-04. |
+| 1 | Look for a duty roster of nurses and a leave balance. | None exists; only doctors have hours. Record for REQ-HR-04. |
 
 
 ### Accounts
@@ -520,7 +520,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | As in the steps |
-| Requirements | ADM-01 |
+| Requirements | REQ-ADM-01 |
 | Related cases | HR-001 |
 | Actual result | |
 | Status | Not Run |
@@ -541,7 +541,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). qa.nurse2 is signed in. |
 | Test data | As in the steps |
-| Requirements | ADM-02 |
+| Requirements | REQ-ADM-02 |
 | Related cases | SEC-06 |
 | Actual result | |
 | Status | Not Run |
@@ -563,7 +563,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | As in the steps |
-| Requirements | ADM-01 |
+| Requirements | REQ-ADM-01 |
 | Related cases | SEC-03 |
 | Actual result | |
 | Status | Not Run |
@@ -585,7 +585,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). qa.doctor is signed in on two devices. |
 | Test data | As in the steps |
-| Requirements | ADM-01, SEC-04 |
+| Requirements | REQ-ADM-01, REQ-SEC-04 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -605,7 +605,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). A nurse becomes a receptionist. |
 | Test data | As in the steps |
-| Requirements | ADM-01 |
+| Requirements | REQ-ADM-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -628,7 +628,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | Name, address, phone, logo PNG of 300 KB, currency, foot text |
-| Requirements | CFG-01, DOC-01 |
+| Requirements | REQ-CFG-01, REQ-DOC-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -649,7 +649,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | Length 30, horizon 60 days, notice 24 hours |
-| Requirements | CFG-01 |
+| Requirements | REQ-CFG-01 |
 | Related cases | POR-003 |
 | Actual result | |
 | Status | Not Run |
@@ -670,7 +670,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). The settings are open in two browsers. |
 | Test data | As in the steps |
-| Requirements | CFG-01 |
+| Requirements | REQ-CFG-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -690,7 +690,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). Appointments and payments exist. |
 | Test data | As in the steps |
-| Requirements | CFG-01 |
+| Requirements | REQ-CFG-01 |
 | Related cases | DAT-14 |
 | Actual result | |
 | Status | Not Run |
@@ -710,7 +710,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). At least one invoice exists. |
 | Test data | As in the steps |
-| Requirements | CFG-01 |
+| Requirements | REQ-CFG-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -733,7 +733,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin), qa.pharm (Pharmacist), qa.doctor (Doctor). |
 | Test data | As in the steps |
-| Requirements | MSG-01 |
+| Requirements | REQ-MSG-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -755,7 +755,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). Email is configured with a test mailbox; reminder 24 hours before. |
 | Test data | As in the steps |
-| Requirements | MSG-01, MSG-02 |
+| Requirements | REQ-MSG-01, REQ-MSG-02 |
 | Related cases | APT-006 |
 | Actual result | |
 | Status | Not Run |
@@ -776,7 +776,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | As in the steps |
-| Requirements | MSG-02 |
+| Requirements | REQ-MSG-02 |
 | Related cases | NFR-19 |
 | Actual result | |
 | Status | Not Run |
@@ -798,7 +798,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | As in the steps |
-| Requirements | MSG-01 |
+| Requirements | REQ-MSG-01 |
 | Related cases | PAT-016 |
 | Actual result | |
 | Status | Not Run |
@@ -820,7 +820,7 @@
 | Priority | Low |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | Subject 150 and 151, email 2000 and 2001, SMS 300 and 301 characters |
-| Requirements | MSG-01 |
+| Requirements | REQ-MSG-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -843,7 +843,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.patient (Patient), qa.reception (Receptionist). TP-01 exists; no account. |
 | Test data | As in the steps |
-| Requirements | POR-01 |
+| Requirements | REQ-POR-01 |
 | Related cases | SEC-09 |
 | Actual result | |
 | Status | Not Run |
@@ -865,7 +865,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). A request with a birth date that does not match TP-02. |
 | Test data | As in the steps |
-| Requirements | POR-01 |
+| Requirements | REQ-POR-01 |
 | Related cases | POR-001 |
 | Actual result | |
 | Status | Not Run |
@@ -888,7 +888,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.patient (Patient). Notice 2 hours; qa.doctor has free slots. |
 | Test data | As in the steps |
-| Requirements | POR-03 |
+| Requirements | REQ-POR-03 |
 | Related cases | INT-01 |
 | Actual result | |
 | Status | Not Run |
@@ -911,7 +911,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.patient (Patient). TP-11 and TP-12 both have appointments and prescriptions. |
 | Test data | As in the steps |
-| Requirements | POR-02 |
+| Requirements | REQ-POR-02 |
 | Related cases | SEC-09 |
 | Actual result | |
 | Status | Not Run |
@@ -932,7 +932,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.patient (Patient). |
 | Test data | As in the steps |
-| Requirements | POR-02 |
+| Requirements | REQ-POR-02 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -953,7 +953,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.patient (Patient). TP-11 has a reviewed result and an open invoice. |
 | Test data | As in the steps |
-| Requirements | POR-04 |
+| Requirements | REQ-POR-04 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -976,7 +976,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). Counted test data. |
 | Test data | As in the steps |
-| Requirements | REP-01 |
+| Requirements | REQ-REP-01 |
 | Related cases | DAT-13 |
 | Actual result | |
 | Status | Not Run |
@@ -997,7 +997,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin), qa.doctor (Doctor). |
 | Test data | As in the steps |
-| Requirements | REP-01 |
+| Requirements | REQ-REP-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1017,7 +1017,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). Payments 100, 40, 60; refund 30; reversal 40. |
 | Test data | As in the steps |
-| Requirements | REP-01, FIN-05 |
+| Requirements | REQ-REP-01, REQ-FIN-05 |
 | Related cases | FIN-009 |
 | Actual result | |
 | Status | Not Run |
@@ -1038,7 +1038,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). W-01 has 7 beds, 1 occupied, 1 out of service. |
 | Test data | As in the steps |
-| Requirements | REP-01 |
+| Requirements | REQ-REP-01 |
 | Related cases | WRD-002 |
 | Actual result | |
 | Status | Not Run |
@@ -1058,7 +1058,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.pharm (Pharmacist), qa.admin (Admin). |
 | Test data | As in the steps |
-| Requirements | REP-01, INV-03 |
+| Requirements | REQ-REP-01, REQ-INV-03 |
 | Related cases | INV-006 |
 | Actual result | |
 | Status | Not Run |
@@ -1078,7 +1078,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor), qa.admin (Admin). Patient aged 70 with 3 diagnoses, an encounter 10 days ago and 2 prescriptions. |
 | Test data | As in the steps |
-| Requirements | REP-02 |
+| Requirements | REQ-REP-02 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1099,14 +1099,14 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.accounts (AccountsManager). |
 | Test data | As in the steps |
-| Requirements | REP-03 |
+| Requirements | REQ-REP-03 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
 
 | Step | Action | Expected result |
 | ---: | --- | --- |
-| 1 | Look for a CSV or Excel export and a report by diagnosis. | None exists; pages can be printed. Record for REP-03. |
+| 1 | Look for a CSV or Excel export and a report by diagnosis. | None exists; pages can be printed. Record for REQ-REP-03. |
 
 
 ### Quality and incidents
@@ -1122,7 +1122,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). |
 | Test data | "Fall in ward W-01", AdverseEvent, Moderate |
-| Requirements | QUA-01 |
+| Requirements | REQ-QUA-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1144,7 +1144,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). |
 | Test data | Empty title; severity "Zzz"; another user as reporter; start an investigation on a Closed one |
-| Requirements | QUA-01 |
+| Requirements | REQ-QUA-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1164,7 +1164,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). |
 | Test data | Overall 0, 1, 5, 6; staff rating 99 |
-| Requirements | QUA-01 |
+| Requirements | REQ-QUA-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1187,7 +1187,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin), qa.nurse (Nurse). XR-1 is Active. |
 | Test data | As in the steps |
-| Requirements | FAC-01 |
+| Requirements | REQ-FAC-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1209,7 +1209,7 @@
 | Priority | Low |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | As in the steps |
-| Requirements | FAC-01 |
+| Requirements | REQ-FAC-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1233,7 +1233,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). qa.reception changed TP-02's phone today. |
 | Test data | As in the steps |
-| Requirements | AUD-01 |
+| Requirements | REQ-AUD-01 |
 | Related cases | SEC-12 |
 | Actual result | |
 | Status | Not Run |
@@ -1254,7 +1254,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | As in the steps |
-| Requirements | AUD-01, AUD-02 |
+| Requirements | REQ-AUD-01, REQ-AUD-02 |
 | Related cases | SEC-12 |
 | Actual result | |
 | Status | Not Run |

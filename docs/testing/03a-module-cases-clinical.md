@@ -17,7 +17,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). TP-01 is not in the system. |
 | Test data | TP-01; gender Female, phone, blood group O+, address, known allergies "None known", next of kin "Tapiwa Testperson, sibling" |
-| Requirements | PAT-01 |
+| Requirements | REQ-PAT-01 |
 | Related cases | E2E-01 |
 | Actual result | |
 | Status | Not Run |
@@ -40,7 +40,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). |
 | Test data | MRN QA-1020, Mina Minimum, 2 Feb 2000, mina@example.test |
-| Requirements | PAT-01 |
+| Requirements | REQ-PAT-01 |
 | Related cases | PAT-001 |
 | Actual result | |
 | Status | Not Run |
@@ -61,7 +61,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). TP-02 exists with MRN QA-1002. |
 | Test data | MRN QA-1002, other name and birth date |
-| Requirements | PAT-02 |
+| Requirements | REQ-PAT-02 |
 | Related cases | DAT-01 |
 | Actual result | |
 | Status | Not Run |
@@ -82,7 +82,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). TP-02 exists. |
 | Test data | TP-03 |
-| Requirements | PAT-08 |
+| Requirements | REQ-PAT-08 |
 | Related cases | PAT-011 |
 | Actual result | |
 | Status | Not Run |
@@ -90,7 +90,7 @@
 | Step | Action | Expected result |
 | ---: | --- | --- |
 | 1 | Before registering, search for "Blessing Sample". | TP-02 is found with birth date and phone, so the duplicate is seen by hand. |
-| 2 | Register TP-03 anyway. | Recommended: a warning shows TP-02 and asks for a decision. Today no warning exists; record the result for the owner of PAT-08. |
+| 2 | Register TP-03 anyway. | Recommended: a warning shows TP-02 and asks for a decision. Today no warning exists; record the result for the owner of REQ-PAT-08. |
 
 <a id="pat-005"></a>
 #### PAT-005 · Refuse impossible personal data in the form
@@ -103,7 +103,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). |
 | Test data | Birth date tomorrow; birth date 1 Jan 1800; email "blessing"; first name of three spaces; MRN of 33 characters |
-| Requirements | PAT-03 |
+| Requirements | REQ-PAT-03 |
 | Related cases | PAT-002, DAT-02 |
 | Actual result | |
 | Status | Not Run |
@@ -124,7 +124,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). TP-01 to TP-14 exist, with 30 or more other patients. |
 | Test data | As in the steps |
-| Requirements | PAT-04 |
+| Requirements | REQ-PAT-04 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -147,7 +147,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). TP-02 exists. |
 | Test data | New phone, new address, next of kin "Memory Sample, mother" |
-| Requirements | PAT-05 |
+| Requirements | REQ-PAT-05 |
 | Related cases | PAT-008 |
 | Actual result | |
 | Status | Not Run |
@@ -169,7 +169,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist), qa.nurse (Nurse). TP-02 is open in edit in two browsers. |
 | Test data | As in the steps |
-| Requirements | PAT-05 |
+| Requirements | REQ-PAT-05 |
 | Related cases | DAT-08 |
 | Actual result | |
 | Status | Not Run |
@@ -190,7 +190,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor), qa.pharm (Pharmacist). TP-10 exists without an allergy. |
 | Test data | "Penicillin - rash" |
-| Requirements | PAT-05 |
+| Requirements | REQ-PAT-05 |
 | Related cases | PHA-011 |
 | Actual result | |
 | Status | Not Run |
@@ -212,7 +212,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor), qa.nurse (Nurse), qa.reception (Receptionist). TP-02 has an appointment, encounter, prescription, lab result, imaging report and paid invoice. |
 | Test data | As in the steps |
-| Requirements | PAT-07 |
+| Requirements | REQ-PAT-07 |
 | Related cases | SEC-10 |
 | Actual result | |
 | Status | Not Run |
@@ -235,7 +235,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). TP-02 and TP-03 both exist, each with one appointment. |
 | Test data | As in the steps |
-| Requirements | PAT-09 |
+| Requirements | REQ-PAT-09 |
 | Related cases | PAT-004 |
 | Actual result | |
 | Status | Not Run |
@@ -256,7 +256,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). TP-02 has at least one appointment. |
 | Test data | As in the steps |
-| Requirements | PAT-06 |
+| Requirements | REQ-PAT-06 |
 | Related cases | DAT-05 |
 | Actual result | |
 | Status | Not Run |
@@ -277,7 +277,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). Patient QA-1020 exists without any record. |
 | Test data | As in the steps |
-| Requirements | PAT-06 |
+| Requirements | REQ-PAT-06 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -299,7 +299,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). TP-13's last stay ended with type Died. |
 | Test data | As in the steps |
-| Requirements | PAT-10 |
+| Requirements | REQ-PAT-10 |
 | Related cases | NEG-22 |
 | Actual result | |
 | Status | Not Run |
@@ -320,14 +320,14 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). |
 | Test data | TP-04, estimated birth date, email of the hospital's test mailbox |
-| Requirements | PAT-11 |
+| Requirements | REQ-PAT-11 |
 | Related cases | E2E-03 |
 | Actual result | |
 | Status | Not Run |
 
 | Step | Action | Expected result |
 | ---: | --- | --- |
-| 1 | Register TP-04 with the agreed placeholder values. | Saved in less than one minute of typing. The need to enter a birth date and an email is recorded as a finding for PAT-11. |
+| 1 | Register TP-04 with the agreed placeholder values. | Saved in less than one minute of typing. The need to enter a birth date and an email is recorded as a finding for REQ-PAT-11. |
 | 2 | After care, edit the name, birth date and contact data. | The same record, with all care entries, now shows the real identity. |
 
 <a id="pat-016"></a>
@@ -341,7 +341,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.patient (Patient), qa.reception (Receptionist). TP-02 with email and phone. |
 | Test data | As in the steps |
-| Requirements | PAT-05, MSG-01 |
+| Requirements | REQ-PAT-05, REQ-MSG-01 |
 | Related cases | MSG-004 |
 | Actual result | |
 | Status | Not Run |
@@ -365,7 +365,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). qa.doctor works Monday to Friday 08:00–16:00. |
 | Test data | TP-02, qa.doctor, next working day 09:00–09:30, type Consultation, reason "Headache" |
-| Requirements | APT-01 |
+| Requirements | REQ-APT-01 |
 | Related cases | E2E-01 |
 | Actual result | |
 | Status | Not Run |
@@ -388,7 +388,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). APT-001 done. |
 | Test data | TP-08, qa.doctor, same day 09:15 |
-| Requirements | APT-02 |
+| Requirements | REQ-APT-02 |
 | Related cases | NEG-01 |
 | Actual result | |
 | Status | Not Run |
@@ -409,7 +409,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). TP-02 has 09:00–09:30 with qa.doctor. |
 | Test data | TP-02, qa.doctor2, 09:15 |
-| Requirements | APT-02 |
+| Requirements | REQ-APT-02 |
 | Related cases | APT-002 |
 | Actual result | |
 | Status | Not Run |
@@ -429,7 +429,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). |
 | Test data | Durations 4, 5, 480, 481 minutes; starts 1 hour ago, in 5 years minus a day, in 5 years plus a day |
-| Requirements | APT-01 |
+| Requirements | REQ-APT-01 |
 | Related cases | APT-001 |
 | Actual result | |
 | Status | Not Run |
@@ -450,7 +450,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). qa.doctor has leave on day D and a break 12:00–13:00 every day. |
 | Test data | As in the steps |
-| Requirements | APT-03, SCH-02 |
+| Requirements | REQ-APT-03, REQ-SCH-02 |
 | Related cases | SCH-003 |
 | Actual result | |
 | Status | Not Run |
@@ -473,7 +473,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). TP-02 is booked with qa.doctor tomorrow 09:00. |
 | Test data | As in the steps |
-| Requirements | APT-01, APT-08 |
+| Requirements | REQ-APT-01, REQ-APT-08 |
 | Related cases | MSG-002 |
 | Actual result | |
 | Status | Not Run |
@@ -495,7 +495,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). TP-08 is booked tomorrow 11:00. |
 | Test data | As in the steps |
-| Requirements | APT-07 |
+| Requirements | REQ-APT-07 |
 | Related cases | APT-008 |
 | Actual result | |
 | Status | Not Run |
@@ -518,7 +518,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). Today's appointment of TP-02 is Confirmed and its time has passed. |
 | Test data | As in the steps |
-| Requirements | APT-04, APT-07 |
+| Requirements | REQ-APT-04, REQ-APT-07 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -540,7 +540,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist), qa.nurse (Nurse), qa.doctor (Doctor). One appointment for each row of the transition table in section 3. |
 | Test data | As in the steps |
-| Requirements | APT-04 |
+| Requirements | REQ-APT-04 |
 | Related cases | E2E-01, NEG-12 |
 | Actual result | |
 | Status | Not Run |
@@ -562,7 +562,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). TP-02 is booked in 5 days. |
 | Test data | As in the steps |
-| Requirements | APT-05 |
+| Requirements | REQ-APT-05 |
 | Related cases | REC-001 |
 | Actual result | |
 | Status | Not Run |
@@ -582,7 +582,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). A clean database. |
 | Test data | As in the steps |
-| Requirements | APT-02 |
+| Requirements | REQ-APT-02 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -603,7 +603,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). TP-02's consultation with qa.doctor is in progress. |
 | Test data | As in the steps |
-| Requirements | APT-01 |
+| Requirements | REQ-APT-01 |
 | Related cases | E2E-01 |
 | Actual result | |
 | Status | Not Run |
@@ -624,7 +624,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). One appointment that never took place, one completed. |
 | Test data | As in the steps |
-| Requirements | APT-09 |
+| Requirements | REQ-APT-09 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -648,7 +648,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | qa.doctor2, Monday 08:00–12:00 and 13:00–16:00, slot 20 minutes |
-| Requirements | SCH-01 |
+| Requirements | REQ-SCH-01 |
 | Related cases | APT-005 |
 | Actual result | |
 | Status | Not Run |
@@ -669,7 +669,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | 12:00–11:00; 08:00–12:00 with 11:00–13:00; slot 4 and 241 minutes; last day before first day |
-| Requirements | SCH-01 |
+| Requirements | REQ-SCH-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -689,7 +689,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). qa.doctor has three appointments tomorrow. |
 | Test data | As in the steps |
-| Requirements | SCH-01, SCH-02 |
+| Requirements | REQ-SCH-01, REQ-SCH-02 |
 | Related cases | INT-14 |
 | Actual result | |
 | Status | Not Run |
@@ -711,7 +711,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). |
 | Test data | As in the steps |
-| Requirements | SCH-01 |
+| Requirements | REQ-SCH-01 |
 | Related cases | SEC-08 |
 | Actual result | |
 | Status | Not Run |
@@ -732,7 +732,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). |
 | Test data | As in the steps |
-| Requirements | SCH-03 |
+| Requirements | REQ-SCH-03 |
 | Related cases | SEC-19 |
 | Actual result | |
 | Status | Not Run |
@@ -757,7 +757,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). TP-02 has a Confirmed appointment today. |
 | Test data | As in the steps |
-| Requirements | REC-02, APT-04 |
+| Requirements | REQ-REC-02, REQ-APT-04 |
 | Related cases | E2E-01 |
 | Actual result | |
 | Status | Not Run |
@@ -779,7 +779,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). |
 | Test data | TP-01, qa.doctor, reason "Fever" |
-| Requirements | REC-01 |
+| Requirements | REQ-REC-01 |
 | Related cases | E2E-02 |
 | Actual result | |
 | Status | Not Run |
@@ -801,7 +801,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist), qa.nurse (Nurse). |
 | Test data | As in the steps |
-| Requirements | REC-01 |
+| Requirements | REQ-REC-01 |
 | Related cases | NEG-02 |
 | Actual result | |
 | Status | Not Run |
@@ -822,7 +822,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). TP-08 was checked in instead of TP-02. |
 | Test data | As in the steps |
-| Requirements | APT-04 |
+| Requirements | REQ-APT-04 |
 | Related cases | REC-001 |
 | Actual result | |
 | Status | Not Run |
@@ -843,7 +843,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.reception (Receptionist). Five visits in different states. |
 | Test data | As in the steps |
-| Requirements | REC-02 |
+| Requirements | REQ-REC-02 |
 | Related cases | INT-02 |
 | Actual result | |
 | Status | Not Run |
@@ -864,14 +864,14 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). Three patients wait; TP-04 arrives as an emergency. |
 | Test data | As in the steps |
-| Requirements | REC-03, TRI-03 |
+| Requirements | REQ-REC-03, REQ-TRI-03 |
 | Related cases | E2E-03 |
 | Actual result | |
 | Status | Not Run |
 
 | Step | Action | Expected result |
 | ---: | --- | --- |
-| 1 | Check in TP-04 and look for a priority setting. | None exists; order is by arrival. Record the finding for REC-03 and TRI-03. |
+| 1 | Check in TP-04 and look for a priority setting. | None exists; order is by arrival. Record the finding for REQ-REC-03 and REQ-TRI-03. |
 | 2 | Follow the agreed manual rule (call the doctor, nurse sends TP-04 on at once). | The doctor can start TP-04 first, whatever the queue number. |
 
 
@@ -888,7 +888,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). TP-02 is CheckedIn. |
 | Test data | BP 128/82, temperature 38.4, heart rate 96, respiratory rate 18, SpO2 97, weight 70.5, height 172 |
-| Requirements | TRI-01 |
+| Requirements | REQ-TRI-01 |
 | Related cases | E2E-01 |
 | Actual result | |
 | Status | Not Run |
@@ -910,7 +910,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). |
 | Test data | Temperature 0, 60, 60.1; heart rate 500, 501; SpO2 100, 101; weight 700, 701; systolic 400, 401 |
-| Requirements | TRI-01 |
+| Requirements | REQ-TRI-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -930,7 +930,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). TP-09 (child) and TP-02 (adult) are in triage. |
 | Test data | Heart rate 125 for both |
-| Requirements | TRI-02 |
+| Requirements | REQ-TRI-02 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -950,7 +950,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). TRI-001 done, visit not started. |
 | Test data | As in the steps |
-| Requirements | TRI-01 |
+| Requirements | REQ-TRI-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -972,7 +972,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). Two CheckedIn visits. |
 | Test data | As in the steps |
-| Requirements | APT-04 |
+| Requirements | REQ-APT-04 |
 | Related cases | APT-009 |
 | Actual result | |
 | Status | Not Run |
@@ -996,7 +996,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). TP-02 is WaitingForDoctor for qa.doctor. |
 | Test data | As in the steps |
-| Requirements | ENC-01 |
+| Requirements | REQ-ENC-01 |
 | Related cases | E2E-01 |
 | Actual result | |
 | Status | Not Run |
@@ -1018,7 +1018,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). |
 | Test data | Complaint "Fever for 3 days", findings, plan; diagnosis J06.9, Primary, "Acute upper respiratory infection" |
-| Requirements | ENC-02 |
+| Requirements | REQ-ENC-02 |
 | Related cases | ENC-001 |
 | Actual result | |
 | Status | Not Run |
@@ -1040,7 +1040,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). ENC-002 done; CONS-OUT is priced. |
 | Test data | As in the steps |
-| Requirements | ENC-04, BIL-05 |
+| Requirements | REQ-ENC-04, REQ-BIL-05 |
 | Related cases | INT-06 |
 | Actual result | |
 | Status | Not Run |
@@ -1062,7 +1062,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). ENC-003 done. |
 | Test data | As in the steps |
-| Requirements | ENC-03 |
+| Requirements | REQ-ENC-03 |
 | Related cases | DAT-10 |
 | Actual result | |
 | Status | Not Run |
@@ -1084,7 +1084,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.nurse (Nurse). Open encounter of TP-02. |
 | Test data | As in the steps |
-| Requirements | ENC-02, ENC-05 |
+| Requirements | REQ-ENC-02, REQ-ENC-05 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1105,7 +1105,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). |
 | Test data | TP-08, qa.doctor, Outpatient |
-| Requirements | ENC-01, ENC-05 |
+| Requirements | REQ-ENC-01, REQ-ENC-05 |
 | Related cases | NEG-04 |
 | Actual result | |
 | Status | Not Run |
@@ -1126,7 +1126,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). TP-02's encounter has notes, diagnosis, vitals, an order and a prescription. |
 | Test data | As in the steps |
-| Requirements | ENC-02, DOC-01 |
+| Requirements | REQ-ENC-02, REQ-DOC-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1146,7 +1146,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). TP-02 waits for qa.doctor, who is called away. |
 | Test data | As in the steps |
-| Requirements | ENC-01 |
+| Requirements | REQ-ENC-01 |
 | Related cases | DAT-08 |
 | Actual result | |
 | Status | Not Run |
@@ -1170,7 +1170,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). TP-02's visit is in progress; LAB-FBC is priced. |
 | Test data | As in the steps |
-| Requirements | LAB-01, BIL-05 |
+| Requirements | REQ-LAB-01, REQ-BIL-05 |
 | Related cases | E2E-06 |
 | Actual result | |
 | Status | Not Run |
@@ -1192,7 +1192,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.lab (LabTechnician). |
 | Test data | Haemoglobin 13.2 g/dL, 12–16, Normal; White cells 15.1 10⁹/L, 4–11, H |
-| Requirements | LAB-02, LAB-03 |
+| Requirements | REQ-LAB-02, REQ-LAB-03 |
 | Related cases | LAB-001 |
 | Actual result | |
 | Status | Not Run |
@@ -1214,7 +1214,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). |
 | Test data | As in the steps |
-| Requirements | RES-01 |
+| Requirements | REQ-RES-01 |
 | Related cases | LAB-002 |
 | Actual result | |
 | Status | Not Run |
@@ -1235,7 +1235,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.lab (LabTechnician), qa.doctor (Doctor). LAB-003 done. |
 | Test data | As in the steps |
-| Requirements | RES-01 |
+| Requirements | REQ-RES-01 |
 | Related cases | LAB-006 |
 | Actual result | |
 | Status | Not Run |
@@ -1256,7 +1256,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.lab (LabTechnician). One Ordered order, one Resulted and reviewed. |
 | Test data | As in the steps |
-| Requirements | LAB-04 |
+| Requirements | REQ-LAB-04 |
 | Related cases | LAB-002, DAT-11 |
 | Actual result | |
 | Status | Not Run |
@@ -1279,7 +1279,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.lab (LabTechnician). Haemoglobin was typed as 3.2 instead of 13.2. |
 | Test data | As in the steps |
-| Requirements | LAB-06 |
+| Requirements | REQ-LAB-06 |
 | Related cases | LAB-004 |
 | Actual result | |
 | Status | Not Run |
@@ -1300,7 +1300,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.lab (LabTechnician). |
 | Test data | Potassium 7.1 mmol/L, flag HH |
-| Requirements | LAB-07 |
+| Requirements | REQ-LAB-07 |
 | Related cases | E2E-06 |
 | Actual result | |
 | Status | Not Run |
@@ -1321,7 +1321,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.lab (LabTechnician). Collected order with a haemolysed sample. |
 | Test data | As in the steps |
-| Requirements | LAB-05 |
+| Requirements | REQ-LAB-05 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1342,7 +1342,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). Priced order, status Ordered, invoice still Draft. |
 | Test data | As in the steps |
-| Requirements | LAB-02, BIL-06 |
+| Requirements | REQ-LAB-02, REQ-BIL-06 |
 | Related cases | INT-08 |
 | Actual result | |
 | Status | Not Run |
@@ -1363,7 +1363,7 @@
 | Priority | Medium |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.admin (Admin). |
 | Test data | Code CRP |
-| Requirements | CFG-02 |
+| Requirements | REQ-CFG-02 |
 | Related cases | DAT-01 |
 | Actual result | |
 | Status | Not Run |
@@ -1384,7 +1384,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.lab (LabTechnician). LAB-002 done. |
 | Test data | As in the steps |
-| Requirements | DOC-01 |
+| Requirements | REQ-DOC-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1407,7 +1407,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). |
 | Test data | TP-02, XRay, Chest, indication "Cough 3 weeks" |
-| Requirements | IMG-01 |
+| Requirements | REQ-IMG-01 |
 | Related cases | INT-05 |
 | Actual result | |
 | Status | Not Run |
@@ -1428,7 +1428,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.radio (Radiologist). |
 | Test data | As in the steps |
-| Requirements | IMG-01, IMG-02 |
+| Requirements | REQ-IMG-01, REQ-IMG-02 |
 | Related cases | IMG-001 |
 | Actual result | |
 | Status | Not Run |
@@ -1450,7 +1450,7 @@
 | Priority | Critical |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.radio (Radiologist). One Requested and one Reported request. |
 | Test data | "Banana"; Reported without a report; Requested for the reported one; empty report text |
-| Requirements | IMG-03 |
+| Requirements | REQ-IMG-03 |
 | Related cases | IMG-002 |
 | Actual result | |
 | Status | Not Run |
@@ -1470,7 +1470,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). One Requested, one Reported. |
 | Test data | As in the steps |
-| Requirements | IMG-02, BIL-06 |
+| Requirements | REQ-IMG-02, REQ-BIL-06 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1491,7 +1491,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.doctor (Doctor). |
 | Test data | As in the steps |
-| Requirements | RES-01 |
+| Requirements | REQ-RES-01 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
@@ -1512,7 +1512,7 @@
 | Priority | High |
 | Preconditions | Standard test data (section 13) is loaded. Signed in: qa.radio (Radiologist). |
 | Test data | As in the steps |
-| Requirements | IMG-04 |
+| Requirements | REQ-IMG-04 |
 | Related cases | – |
 | Actual result | |
 | Status | Not Run |
