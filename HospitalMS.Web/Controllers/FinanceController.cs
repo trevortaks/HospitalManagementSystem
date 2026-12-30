@@ -159,22 +159,25 @@ public sealed class FinanceController(IHttpClientFactory f, HospitalClock clock)
     // ── Cashier ──────────────────────────────────────────────────────────────
 
     [HttpGet("cashier")]
-    public Task<IActionResult> Cashier(CancellationToken ct) => ShowCashierAsync(null, null, null, ct);
+    public Task<IActionResult> Cashier(CancellationToken ct) => ShowCashierAsync(null, null, null, null, ct);
 
-    private async Task<IActionResult> ShowCashierAsync(string? counted, string? explanation, string? error, CancellationToken ct)
+    private async Task<IActionResult> ShowCashierAsync(string? counted, Dictionary<string, decimal>? other, string? explanation, string? error, CancellationToken ct)
     {
-        using var response = await Api().GetAsync("/api/finance/shifts/current", ct);
+        var client = Api();
+        var rates = (await client.GetFromJsonAsync<ExchangeRates>("/api/finance/exchange-rates", ct))!;
+        using var response = await client.GetAsync("/api/finance/shifts/current", ct);
         response.EnsureSuccessStatusCode();
         var shift = response.StatusCode == HttpStatusCode.NoContent ? null : await response.Content.ReadFromJsonAsync<ShiftReport>(ct);
-        return View("Cashier", new CashierPage(shift, counted, explanation, error));
+        IReadOnlyList<string> currencies = [.. rates.Latest.Select(r => r.Currency).Union(shift?.Shift.Other.Select(o => o.Currency) ?? []).Order(StringComparer.Ordinal)];
+        return View("Cashier", new CashierPage(shift, currencies, counted, explanation, error, other));
     }
 
     [HttpPost("cashier/open")]
-    public async Task<IActionResult> OpenShift([FromForm] decimal openingCash, CancellationToken ct)
+    public async Task<IActionResult> OpenShift([FromForm] OpenShiftRequest entry, CancellationToken ct)
     {
-        if (!ModelState.IsValid) return await ShowCashierAsync(null, null, "Enter the cash in the drawer as a number.", ct);
-        using var response = await Api().PostAsJsonAsync("/api/finance/shifts/open", new OpenShiftRequest(openingCash), ct);
-        if (!response.IsSuccessStatusCode) return await ShowCashierAsync(null, null, await MessageAsync(response, ct), ct);
+        if (!ModelState.IsValid) return await ShowCashierAsync(null, null, null, "Enter the cash in the drawer as a number.", ct);
+        using var response = await Api().PostAsJsonAsync("/api/finance/shifts/open", entry, ct);
+        if (!response.IsSuccessStatusCode) return await ShowCashierAsync(null, null, null, await MessageAsync(response, ct), ct);
         TempData["SuccessMessage"] = "Your shift is open. Payments that you record now belong to it.";
         return RedirectToAction(nameof(Cashier));
     }
@@ -182,9 +185,9 @@ public sealed class FinanceController(IHttpClientFactory f, HospitalClock clock)
     [HttpPost("cashier/close")]
     public async Task<IActionResult> CloseShift([FromForm] CloseShiftRequest entry, CancellationToken ct)
     {
-        if (!ModelState.IsValid) return await ShowCashierAsync(null, entry.Explanation, "Enter the counted cash as a number.", ct);
+        if (!ModelState.IsValid) return await ShowCashierAsync(null, entry.Other, entry.Explanation, "Enter the counted cash as a number.", ct);
         using var response = await Api().PostAsJsonAsync("/api/finance/shifts/close", entry, ct);
-        if (!response.IsSuccessStatusCode) return await ShowCashierAsync(Amount(entry.CountedCash), entry.Explanation, await MessageAsync(response, ct), ct);
+        if (!response.IsSuccessStatusCode) return await ShowCashierAsync(Amount(entry.CountedCash), entry.Other, entry.Explanation, await MessageAsync(response, ct), ct);
         TempData["SuccessMessage"] = "The shift is closed. This is its report.";
         return RedirectToAction(nameof(Shift), new { id = entry.ShiftId });
     }
@@ -199,6 +202,25 @@ public sealed class FinanceController(IHttpClientFactory f, HospitalClock clock)
     [HttpPost("shifts/{id:guid}/review")]
     public Task<IActionResult> ReviewShift(Guid id, string? note, CancellationToken ct) =>
         DecideAsync($"/api/finance/shifts/{id}/review", new DecisionRequest(note), "The shift is reviewed.", nameof(Shift), id, ct);
+
+    // ── Exchange rates ───────────────────────────────────────────────────────
+
+    [HttpGet("exchange-rates")]
+    public Task<IActionResult> ExchangeRates(CancellationToken ct) => ShowRatesAsync(null, null, null, ct);
+
+    private async Task<IActionResult> ShowRatesAsync(string? currency, string? rate, string? error, CancellationToken ct) =>
+        View("ExchangeRates", new ExchangeRatesPage((await Api().GetFromJsonAsync<ExchangeRates>("/api/finance/exchange-rates", ct))!, currency, rate, error));
+
+    [HttpPost("exchange-rates")]
+    public async Task<IActionResult> ExchangeRates([FromForm] SetExchangeRateRequest entry, CancellationToken ct)
+    {
+        if (!ModelState.IsValid) return await ShowRatesAsync(entry.Currency, null, "Enter the rate as a number, for example 25.40.", ct);
+        using var response = await Api().PostAsJsonAsync("/api/finance/exchange-rates", entry, ct);
+        if (!response.IsSuccessStatusCode)
+            return await ShowRatesAsync(entry.Currency, entry.Rate.ToString("0.######", CultureInfo.InvariantCulture), await MessageAsync(response, ct), ct);
+        TempData["SuccessMessage"] = "The rate is saved. It counts from now on.";
+        return RedirectToAction(nameof(ExchangeRates));
+    }
 
     // ── Reports ──────────────────────────────────────────────────────────────
 

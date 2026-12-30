@@ -37,6 +37,7 @@ No secret needs to be set up for this. Open `/auth/register` to create the first
 | Accounts | `/billing/unbilled` | Drafts to issue, charges that need a decision, finished encounters without an invoice |
 | Accounts | `/finance/refunds`, `/finance/credit-notes` | Refunds, reversed payments and credit notes: asked for on the invoice, approved, printed |
 | Accounts | `/finance/cashier` | Own cash shift: open, count, close; `/finance/shifts` for review and reports |
+| Accounts | `/finance/exchange-rates` | The day's rates at which patients may pay in another currency |
 | Accounts | `/finance/reports` | Collections, revenue, outstanding balances, corrections and shifts |
 | Admins | `/finance/rules` | Who approves refunds, cash rules, payment methods, age groups of debts |
 | Everyone who books | `/appointments/calendar` | Day, week and month, with free times |

@@ -12,10 +12,10 @@ else
                         <td><a asp-action="Shift" asp-route-id="@s.Id">@Clock.ToLocal(s.OpenedAtUtc).ToString(Clock.DateTimeFormat)</a></td>
                         <td>@s.CashierName</td>
                         <td><partial name="_Status" model="s.Status" /></td>
-                        <td class="text-end">@Hospital.Money(s.OpeningCash)</td>
-                        <td class="text-end">@Hospital.Money(s.ExpectedCash)</td>
-                        <td class="text-end">@(s.CountedCash is { } c ? Hospital.Money(c) : "—")</td>
-                        <td class="text-end">@(s.Variance is { } v ? Hospital.Money(v) : "—")</td>
+                        <td class="text-end">@Hospital.Money(s.OpeningCash)@foreach (var o in s.Other.Where(o => true)) { <div class="patient-mrn">@HospitalMS.Common.Money.HospitalCurrency.Format(o.Opening, o.Currency)</div> }</td>
+                        <td class="text-end">@Hospital.Money(s.ExpectedCash)@foreach (var o in s.Other.Where(o => true)) { <div class="patient-mrn">@HospitalMS.Common.Money.HospitalCurrency.Format(o.Expected, o.Currency)</div> }</td>
+                        <td class="text-end">@(s.CountedCash is { } c ? Hospital.Money(c) : "—")@foreach (var o in s.Other.Where(o => o.Counted is not null)) { <div class="patient-mrn">@HospitalMS.Common.Money.HospitalCurrency.Format(o.Counted!.Value, o.Currency)</div> }</td>
+                        <td class="text-end">@(s.Variance is { } v ? Hospital.Money(v) : "—")@foreach (var o in s.Other.Where(o => o.Variance is not null)) { <div class="patient-mrn">@HospitalMS.Common.Money.HospitalCurrency.Format(o.Variance!.Value, o.Currency)</div> }</td>
                     </tr>
                 }
             </tbody>

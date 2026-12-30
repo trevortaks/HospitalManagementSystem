@@ -7,6 +7,12 @@ public sealed class Payment
     public Guid RecordedByUserId { get; set; }
     public decimal Amount { get; set; }
     public string Method { get; set; } = PaymentMethod.Cash;
+
+    /// <summary>What was handed over, when that was not the hospital's currency. <see cref="Amount"/> is always in the hospital's.</summary>
+    public string? Currency { get; set; }
+    public decimal? CurrencyAmount { get; set; }
+    /// <summary>How much of <see cref="Currency"/> one unit of the hospital's currency was at that moment.</summary>
+    public decimal? ExchangeRate { get; set; }
     public string? ReferenceNumber { get; set; }
     public string? Notes { get; set; }
 

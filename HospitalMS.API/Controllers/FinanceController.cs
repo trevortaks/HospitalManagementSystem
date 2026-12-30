@@ -16,7 +16,8 @@ namespace HospitalMS.API.Controllers;
 [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager)]
 [RuleErrors]
 public sealed class FinanceController(
-    IRefundService refunds, ICreditNoteService credits, ICashierService cashier, IFinancialReportService reports, IHospitalSettingsService settings) : ControllerBase
+    IRefundService refunds, ICreditNoteService credits, ICashierService cashier, IFinancialReportService reports, IHospitalSettingsService settings,
+    IExchangeRateService rates) : ControllerBase
 {
     [HttpGet("rules")]
     public async Task<IActionResult> GetRules(CancellationToken ct) => Ok(await settings.GetFinancePolicyAsync(ct));
@@ -24,6 +25,14 @@ public sealed class FinanceController(
     [HttpPut("rules")]
     [RoleBasedAuth(UserRoles.Admin)]
     public async Task<IActionResult> SetRules([FromBody] UpdateFinancePolicyRequest request, CancellationToken ct) => Ok(await settings.SetFinancePolicyAsync(request, ct));
+
+    // ── Exchange rates ───────────────────────────────────────────────────────
+
+    [HttpGet("exchange-rates")]
+    public async Task<IActionResult> GetExchangeRates(CancellationToken ct) => Ok(await rates.GetAsync(ct));
+
+    [HttpPost("exchange-rates")]
+    public async Task<IActionResult> SetExchangeRate([FromBody] SetExchangeRateRequest request, CancellationToken ct) => Ok(await rates.SetAsync(request, ct));
 
     // ── Refunds and reversals ────────────────────────────────────────────────
 

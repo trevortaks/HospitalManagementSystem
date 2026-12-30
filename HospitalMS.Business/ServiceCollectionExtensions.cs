@@ -100,6 +100,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRefundService, RefundService>();
         services.AddScoped<ICreditNoteService, CreditNoteService>();
         services.AddScoped<ICashierService, CashierService>();
+        services.AddScoped<IExchangeRateService, ExchangeRateService>();
         services.AddScoped<IFinancialReportService, FinancialReportService>();
         services.AddScoped<IInsuranceService, InsuranceService>();
         services.AddScoped<ITariffService, TariffService>();

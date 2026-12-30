@@ -7,7 +7,20 @@
     @if (s.CountedCash is { } counted) { <dt>Counted</dt><dd>@Hospital.Money(counted)</dd> }
     @if (s.Variance is { } variance) { <dt>Difference</dt><dd>@(variance == 0 ? "None" : $"{Hospital.Money(Math.Abs(variance))} {(variance < 0 ? "missing" : "too much")}")</dd> }
 </dl>
+@foreach (var o in s.Other)
+{
+    string Money(decimal amount) => HospitalMS.Common.Money.HospitalCurrency.Format(amount, o.Currency);
+    <h2 class="dash-card-title mt-4">Cash in @o.Currency</h2>
+    <dl class="receipt-lines receipt-amounts">
+        <dt>Opening cash</dt><dd>@Money(o.Opening)</dd>
+        <dt>Cash in the shift</dt><dd>@Money(o.Expected - o.Opening)</dd>
+        <dt class="receipt-total">Cash that should be there</dt><dd class="receipt-total">@Money(o.Expected)</dd>
+        @if (o.Counted is { } found) { <dt>Counted</dt><dd>@Money(found)</dd> }
+        @if (o.Variance is { } off) { <dt>Difference</dt><dd>@(off == 0 ? "None" : $"{Money(Math.Abs(off))} {(off < 0 ? "missing" : "too much")}")</dd> }
+    </dl>
+}
 <h2 class="dash-card-title mt-4">By payment method</h2>
+@if (Model.Entries.Any(e => e.Currency is not null)) { <p class="pf-hint">Payments in other currencies are in here with their worth in @Hospital.Currency.</p> }
 <partial name="_MethodTable" model="Model.Methods" />
 <h2 class="dash-card-title mt-4">Payments and corrections (@Model.Entries.Count)</h2>
 @if (Model.Entries.Count == 0) { <p>Nothing was recorded.</p> }
@@ -23,7 +36,7 @@ else
                         <td>@Clock.ToLocal(e.AtUtc).ToString(Clock.TimeFormat)</td>
                         <td><a asp-controller="Billing" asp-action="InvoiceDetail" asp-route-id="@e.InvoiceId">@e.InvoiceNumber</a><div class="patient-mrn">@e.PatientName</div></td>
                         <td>@e.Kind<div class="patient-mrn">@ViewHelpers.Method(e.Method)</div></td>
-                        <td class="text-end">@Hospital.Money(e.Amount)</td>
+                        <td class="text-end">@Hospital.Money(e.Amount)@if (e.CurrencyAmount is { } handed) { <div class="patient-mrn">@HospitalMS.Common.Money.HospitalCurrency.Format(handed, e.Currency)</div> }</td>
                     </tr>
                 }
             </tbody>

@@ -11,7 +11,11 @@ public sealed record CreditNoteForm(Guid Id, CreditableInvoice Invoice, string? 
 public sealed record RefundPage(RefundResponse Refund, IReadOnlyList<string> Methods);
 
 /// <param name="Shift">Null when the person has no open shift.</param>
-public sealed record CashierPage(ShiftReport? Shift, string? Counted = null, string? Explanation = null, string? Error = null);
+/// <param name="Currencies">The other currencies whose cash is counted: those with a rate, and those in the drawer.</param>
+public sealed record CashierPage(
+    ShiftReport? Shift, IReadOnlyList<string> Currencies, string? Counted = null, string? Explanation = null, string? Error = null, Dictionary<string, decimal>? Other = null);
+
+public sealed record ExchangeRatesPage(ExchangeRates Rates, string? Currency = null, string? Rate = null, string? Error = null);
 
 public sealed record FinanceReportPage(
     string Name, DateOnly From, DateOnly To, object? Data, IReadOnlyList<LedgerDifference> Differences, string? Error = null)

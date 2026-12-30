@@ -36,7 +36,8 @@ public sealed record RefundResponse(
     Guid PaymentId, decimal PaymentAmount, string PaymentMethod, DateTime PaidAtUtc, string PaymentTakenBy,
     DateTime RequestedAtUtc, string RequestedBy, DateTime? DecidedAtUtc, string? DecidedBy, string? DecisionNote,
     DateTime? ClosedAtUtc, string? ClosedBy, string? ReturnMethod, string? ReturnReference, string? CloseNote, Guid? ShiftId,
-    HospitalIdentity Issuer, bool CanDecide = false, bool CanWithdraw = false, bool CanClose = false);
+    HospitalIdentity Issuer, bool CanDecide = false, bool CanWithdraw = false, bool CanClose = false,
+    string? Currency = null, decimal? CurrencyAmount = null, decimal? PaymentCurrencyAmount = null, decimal? ExchangeRate = null);
 
 // ── Credit notes ─────────────────────────────────────────────────────────────
 
@@ -62,9 +63,28 @@ public sealed record CreditableInvoice(Guid InvoiceId, string InvoiceNumber, str
 
 // ── Cashier ──────────────────────────────────────────────────────────────────
 
-public sealed record OpenShiftRequest(decimal OpeningCash);
+/// <param name="Other">Cash in other currencies, by currency.</param>
+public sealed record OpenShiftRequest(decimal OpeningCash, Dictionary<string, decimal>? Other = null);
 
-public sealed record CloseShiftRequest(Guid ShiftId, decimal CountedCash, string? Explanation = null);
+/// <param name="Other">Counted cash in other currencies, by currency.</param>
+public sealed record CloseShiftRequest(Guid ShiftId, decimal CountedCash, string? Explanation = null, Dictionary<string, decimal>? Other = null);
+
+/// <summary>One other currency in a drawer.</summary>
+public sealed record DrawerCash(string Currency, decimal Opening, decimal Expected, decimal? Counted)
+{
+    public decimal? Variance => Counted - Expected;
+}
+
+// ── Exchange rates ───────────────────────────────────────────────────────────
+
+/// <param name="Rate">How much of the currency is one unit of the hospital's.</param>
+public sealed record ExchangeRateResponse(string Currency, decimal Rate, DateOnly Day, bool IsToday, DateTime SetAtUtc, string SetBy);
+
+/// <param name="HospitalCurrency">Null when none was chosen; then there are no rates.</param>
+/// <param name="Latest">The last rate of each currency.</param>
+public sealed record ExchangeRates(string? HospitalCurrency, IReadOnlyList<ExchangeRateResponse> Latest, IReadOnlyList<ExchangeRateResponse> History);
+
+public sealed record SetExchangeRateRequest(string? Currency, decimal Rate);
 
 public sealed record MethodTotals(string Method, decimal Received, decimal Refunded, decimal Reversed)
 {
@@ -73,11 +93,13 @@ public sealed record MethodTotals(string Method, decimal Received, decimal Refun
 
 /// <param name="Kind">"Payment", or the kind of the refund.</param>
 /// <param name="Amount">Negative when it left the drawer or never was in it.</param>
-public sealed record ShiftEntry(DateTime AtUtc, string Kind, string Method, decimal Amount, Guid InvoiceId, string InvoiceNumber, string PatientName);
+/// <param name="CurrencyAmount">What it was in <paramref name="Currency"/>, when that is not the hospital's.</param>
+public sealed record ShiftEntry(
+    DateTime AtUtc, string Kind, string Method, decimal Amount, Guid InvoiceId, string InvoiceNumber, string PatientName, string? Currency, decimal? CurrencyAmount);
 
 public sealed record ShiftSummary(
     Guid Id, string CashierName, string Status, DateTime OpenedAtUtc, DateTime? ClosedAtUtc,
-    decimal OpeningCash, decimal ExpectedCash, decimal? CountedCash, decimal? Variance, string? ReviewedBy);
+    decimal OpeningCash, decimal ExpectedCash, decimal? CountedCash, decimal? Variance, string? ReviewedBy, IReadOnlyList<DrawerCash> Other);
 
 public sealed record ShiftReport(
     ShiftSummary Shift, string? VarianceExplanation, DateTime? ReviewedAtUtc, string? ReviewNote,
@@ -94,7 +116,10 @@ public sealed record DayCollections(DateOnly Day, IReadOnlyList<MethodTotals> Me
 /// <param name="OutsideShifts">Part of the cash received: not taken in a cashier's shift.</param>
 public sealed record CollectionsReport(
     DateOnly From, DateOnly To, IReadOnlyList<DayCollections> Days, IReadOnlyList<MethodTotals> Methods,
-    decimal WaitingToGoBack, decimal OutsideShifts);
+    decimal WaitingToGoBack, decimal OutsideShifts, IReadOnlyList<CurrencyTotals> OtherCurrencies);
+
+/// <summary>What the totals of the collections contain in one other currency, as it was handed over.</summary>
+public sealed record CurrencyTotals(string Currency, MethodTotals Totals);
 
 /// <summary>One entry of the ledger of adjustments. The amount is negative when it came off what was paid.</summary>
 public sealed record AdjustmentRow(

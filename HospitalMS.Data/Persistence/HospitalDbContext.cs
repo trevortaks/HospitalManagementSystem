@@ -66,6 +66,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
     public DbSet<CreditNote> CreditNotes => Set<CreditNote>();
     public DbSet<CreditNoteLine> CreditNoteLines => Set<CreditNoteLine>();
     public DbSet<CashierShift> CashierShifts => Set<CashierShift>();
+    public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
     public DbSet<InsuranceClaim> InsuranceClaims => Set<InsuranceClaim>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
@@ -876,6 +877,9 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.HasKey(p => p.Id);
             entity.Property(p => p.Amount).HasPrecision(18, 2);
             entity.Property(p => p.Method).HasMaxLength(30).IsRequired();
+            entity.Property(p => p.Currency).HasMaxLength(3);
+            entity.Property(p => p.CurrencyAmount).HasPrecision(18, 2);
+            entity.Property(p => p.ExchangeRate).HasPrecision(18, 6);
             entity.Property(p => p.ReferenceNumber).HasMaxLength(100);
             entity.Property(p => p.Notes).HasMaxLength(500);
 
@@ -904,6 +908,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.Property(r => r.Kind).HasMaxLength(20);
             entity.Property(r => r.Status).HasMaxLength(20);
             entity.Property(r => r.Amount).HasPrecision(18, 2);
+            entity.Property(r => r.CurrencyAmount).HasPrecision(18, 2);
             entity.Property(r => r.Reason).HasMaxLength(500);
             entity.Property(r => r.DecisionNote).HasMaxLength(500);
             entity.Property(r => r.ReturnMethod).HasMaxLength(30);
@@ -964,6 +969,25 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.HasOne(l => l.InvoiceLineItem).WithMany().HasForeignKey(l => l.InvoiceLineItemId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(l => new { l.CreditNoteId, l.InvoiceLineItemId }).IsUnique();
             entity.ToTable(t => t.HasCheckConstraint("CK_CreditNoteLines_Amount", "\"Amount\" > 0"));
+        });
+
+        modelBuilder.Entity<ExchangeRate>(entity =>
+        {
+            entity.Property(r => r.BaseCurrency).HasMaxLength(3);
+            entity.Property(r => r.Currency).HasMaxLength(3);
+            entity.Property(r => r.Rate).HasPrecision(18, 6);
+            entity.HasOne(r => r.SetByUser).WithMany().HasForeignKey(r => r.SetByUserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(r => new { r.BaseCurrency, r.Currency, r.Day });
+        });
+
+        modelBuilder.Entity<ShiftCurrencyCash>(entity =>
+        {
+            entity.HasKey(c => new { c.ShiftId, c.Currency });
+            entity.Property(c => c.Currency).HasMaxLength(3);
+            entity.Property(c => c.Opening).HasPrecision(18, 2);
+            entity.Property(c => c.Expected).HasPrecision(18, 2);
+            entity.Property(c => c.Counted).HasPrecision(18, 2);
+            entity.HasOne<CashierShift>().WithMany(s => s.OtherCash).HasForeignKey(c => c.ShiftId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<CashierShift>(entity =>

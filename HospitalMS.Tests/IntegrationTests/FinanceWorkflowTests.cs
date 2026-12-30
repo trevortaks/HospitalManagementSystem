@@ -122,4 +122,65 @@ public sealed class FinanceWorkflowTests() : WebWorkflow("Africa/Harare")
             Assert.Equal(HttpStatusCode.Forbidden, await doctor.StatusAsync(hidden));
         Assert.Equal(HttpStatusCode.Forbidden, await ann.StatusAsync(rules));
     }
+
+    [PostgresFact]
+    public async Task APatientPaysInAnotherCurrency_AtTheRateOfTheDay()
+    {
+        var record = await AddAsync(TestFixtures.CreatePatient());
+        var ann = await AddStaffAsync("ann", UserRoles.AccountsManager);
+        var admin = await AddStaffAsync("boss", UserRoles.Admin);
+        await AddStaffAsync("dr", UserRoles.Doctor);
+        var cashier = await SignInAsync("ann");
+        const string rates = "/finance/exchange-rates";
+        Assert.Contains("currency is not chosen yet", await cashier.OpenAsync(rates));
+        var profile = await AddAsync(new HospitalProfile { Name = "Clinic", Currency = "USD", CreatedByUserId = admin.Id });
+        var invoice = TestFixtures.CreateInvoice(patientId: record.Id, createdByUserId: ann.Id, status: InvoiceStatus.Issued, totalAmount: 80);
+        invoice.ProfileId = profile.Id;
+        await AddAsync(invoice);
+        var url = $"/billing/invoices/{invoice.Id}";
+
+        Assert.DoesNotContain("name=\"currency\"", await cashier.OpenAsync(url));
+        Assert.Contains("own currency", await cashier.SubmitAsync(rates, rates, ("Currency", "USD"), ("Rate", "1")));
+        Assert.Contains("1 USD = 25.4 ZWG", await cashier.SubmitAsync(rates, rates, ("Currency", "ZWG"), ("Rate", "25.4")));
+        var page = await cashier.SubmitAsync("/finance/cashier", "/finance/cashier/open", ("OpeningCash", "20"), ("Other[ZWG]", "100"));
+        Assert.Contains("Your shift is open", page);
+        Assert.Contains("Cash in ZWG", page);
+
+        page = (await cashier.OpenAsync(url)).Replace('\u00a0', ' ').Replace("&#xA0;", " ").Replace("&nbsp;", " ");
+        Assert.Contains("ZWG 2,032.00", page);
+        Assert.Contains("value=\"ZWG 25.4\"", page);
+        page = await cashier.SubmitAsync(url, $"{url}/payments", ("amount", "1016"), ("currency", "ZWG 25.4"), ("method", "Cash"));
+        Assert.Contains("Payment recorded.", page);
+        Assert.Contains("1,016.00 at 25.4", page);
+        Payment payment;
+        await using (var context = CreateContext()) payment = await context.Payments.SingleAsync();
+        Assert.Equal((40m, "ZWG", 1016m, 25.4m), (payment.Amount, payment.Currency, payment.CurrencyAmount, payment.ExchangeRate));
+        Assert.Contains("Rate for 1 USD", await cashier.OpenAsync($"{url}/payments/{payment.Id}/receipt"));
+
+        var ask = $"/finance/refunds/new?invoiceId={invoice.Id}&paymentId={payment.Id}";
+        page = await cashier.OpenAsync(ask);
+        Assert.Contains("goes back in ZWG", page);
+        await cashier.SubmitAsync(ask, "/finance/refunds/new",
+            ("invoiceId", invoice.Id.ToString()), ("PaymentId", payment.Id.ToString()), ("Kind", "Refund"), ("Id", Field(page, "Id")), ("Amount", "10"), ("Reason", "Paid too much"));
+        Refund refund;
+        await using (var context = CreateContext()) refund = await context.Refunds.SingleAsync();
+        Assert.Equal(254, refund.CurrencyAmount);
+        var refundUrl = $"/finance/refunds/{refund.Id}";
+        var boss = await SignInAsync("boss");
+        Assert.Contains("254.00", await boss.SubmitAsync(refundUrl, $"{refundUrl}/approve"));
+
+        Guid shift;
+        await using (var context = CreateContext()) shift = await context.CashierShifts.Select(s => s.Id).SingleAsync();
+        page = await cashier.SubmitAsync("/finance/cashier", "/finance/cashier/close", ("ShiftId", shift.ToString()), ("CountedCash", "20"), ("Other[ZWG]", "1100"));
+        Assert.Contains("16.00 is missing", page);
+        Assert.Contains("value=\"1100.00\"", page);
+        page = await cashier.SubmitAsync("/finance/cashier", "/finance/cashier/close", ("ShiftId", shift.ToString()), ("CountedCash", "20"), ("Other[ZWG]", "1116"));
+        Assert.Contains("Cashier report", page);
+        Assert.Contains("Of this, in other currencies", await cashier.OpenAsync("/finance/reports?name=collections"));
+        Assert.Contains("Missing in ZWG", await cashier.OpenAsync("/finance/reports?name=shifts"));
+
+        var doctor = await SignInAsync("dr");
+        Assert.DoesNotContain("name=\"currency\"", await doctor.OpenAsync(url));
+        Assert.Equal(HttpStatusCode.Forbidden, await doctor.StatusAsync(rates));
+    }
 }

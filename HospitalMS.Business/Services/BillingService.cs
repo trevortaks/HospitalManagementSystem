@@ -1,12 +1,16 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Money;
+using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace HospitalMS.Business.Services;
 
-public sealed class BillingService(HospitalDbContext dbContext) : IBillingService
+public sealed class BillingService(HospitalDbContext dbContext, HospitalClock? clock = null) : IBillingService
 {
+    private readonly HospitalClock _clock = clock ?? new();
+
     // ── Charge Items ─────────────────────────────────────────────────────────
 
     public async Task<IReadOnlyList<ChargeItemResponse>> GetAllChargeItemsAsync(bool? activeOnly = null, CancellationToken cancellationToken = default)
@@ -336,10 +340,26 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
 
             // Also catches the same payment sent twice.
             var balance = invoice.Balance();
-            if (request.Amount > balance)
-                throw new InvalidOperationException(balance <= 0
-                    ? "Nothing is left to be paid on this invoice."
-                    : $"Only {HospitalIdentity.From(invoice.Profile).Money(balance)} is still to be paid. Record that amount and give the rest back as change.");
+            if (balance <= 0) throw new InvalidOperationException("Nothing is left to be paid on this invoice.");
+            var own = await dbContext.GetCurrencyAsync(ct);
+            var currency = request.Currency == own || string.IsNullOrEmpty(request.Currency) ? null : request.Currency;
+            decimal? rate = null;
+            if (currency is not null)
+            {
+                rate = own is null ? null : await dbContext.GetRateAsync(own, currency, _clock.Today, ct);
+                if (rate is null) throw new InvalidOperationException($"There is no exchange rate for {currency} today. Enter it under Exchange rates first.");
+                if (request.ExchangeRate is { } shown && shown != rate)
+                    throw new InvalidOperationException($"The rate for {currency} was changed to {rate:0.######}. Check the amount with the patient and record it again.");
+            }
+            var due = rate is null ? balance : Conversion.ToSettle(balance, rate.Value);
+            if (request.Amount > due)
+            {
+                var most = HospitalIdentity.From(invoice.Profile).Money(balance);
+                if (currency is not null) most = $"{HospitalCurrency.Format(due, currency)} ({most})";
+                throw new InvalidOperationException($"Only {most} is still to be paid. Record that amount and give the rest back as change.");
+            }
+            var amount = rate is null ? request.Amount : Conversion.Pays(request.Amount, rate.Value, balance);
+            if (amount <= 0) throw new ArgumentException("This amount is too small to pay anything of the invoice.");
 
             var payment = new Payment
             {
@@ -347,14 +367,17 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
                 ProfileId = profileId,
                 ShiftId = shiftId,
                 RecordedByUserId = request.RecordedByUserId,
-                Amount = request.Amount,
+                Amount = amount,
+                Currency = currency,
+                CurrencyAmount = currency is null ? null : request.Amount,
+                ExchangeRate = rate,
                 Method = request.Method,
                 ReferenceNumber = request.ReferenceNumber,
                 Notes = request.Notes
             };
             dbContext.Payments.Add(payment);
 
-            invoice.PaidAmount += request.Amount;
+            invoice.PaidAmount += amount;
             invoice.Settle();
             await dbContext.SaveChangesAsync(ct);
             if (transaction is not null) await transaction.CommitAsync(ct);
@@ -383,7 +406,8 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
             invoice.Id, invoice.InvoiceNumber, invoice.PatientName, invoice.PatientMrn,
             payment.Amount, payment.Method, payment.ReferenceNumber, name.Length > 0 ? name : payment.RecordedByName, payment.PaidAtUtc,
             invoice.TotalAmount, before, invoice.TotalAmount - credited - before - payment.Amount, invoice.Status == InvoiceStatus.Voided,
-            HospitalIdentity.From(by.Profile), credited, payment.TakenBack);
+            HospitalIdentity.From(by.Profile), credited, payment.TakenBack,
+            payment.Currency, payment.CurrencyAmount, payment.ExchangeRate);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
@@ -432,7 +456,8 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         i.Payments.Select(p => new PaymentResponse(
             p.Id, p.InvoiceId, p.Amount, p.Method,
             p.ReferenceNumber, p.Notes,
-            p.RecordedByUser.Username, p.PaidAtUtc, -p.Adjustments.Sum(a => a.Amount))).ToArray(),
+            p.RecordedByUser.Username, p.PaidAtUtc, -p.Adjustments.Sum(a => a.Amount),
+            p.Currency, p.CurrencyAmount, p.ExchangeRate)).ToArray(),
         CreditedAmount: i.CreditedAmount,
         Corrections: [.. i.Refunds.Select(r => new InvoiceCorrection(r.Id, r.Number, r.Kind, r.Status, r.Amount, r.Reason, r.RequestedAtUtc, r.PaymentId))
             .Concat(i.CreditNotes.Select(n => new InvoiceCorrection(n.Id, n.Number, InvoiceCorrection.CreditNote, n.Status, n.Amount, n.Reason, n.RequestedAtUtc, null)))

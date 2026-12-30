@@ -205,7 +205,7 @@
                             @foreach (var p in Model.Payments)
                             {
                                 <tr>
-                                    <td><strong>@issuer.Money(p.Amount)</strong>@if (p.TakenBack > 0) { <div class="patient-mrn">@issuer.Money(p.TakenBack) refunded or reversed</div> }</td>
+                                    <td><strong>@issuer.Money(p.Amount)</strong>@if (p.CurrencyAmount is { } handed) { <div class="patient-mrn">@HospitalMS.Common.Money.HospitalCurrency.Format(handed, p.Currency) at @p.ExchangeRate!.Value.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture)</div> }@if (p.TakenBack > 0) { <div class="patient-mrn">@issuer.Money(p.TakenBack) refunded or reversed</div> }</td>
                                     <td>@p.Method</td>
                                     <td>@(p.ReferenceNumber ?? "—")</td>
                                     <td>@p.RecordedByName</td>
@@ -230,14 +230,26 @@
 
             @if (canCorrect && issued && Model.BalanceDue > 0)
             {
+                var rates = (ExchangeRateResponse[]?)ViewBag.Rates ?? [];
+                string Rate(decimal rate) => rate.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
                 <div class="pf-body no-print" style="border-top:1px solid var(--border-color);margin-top:.5rem">
                     <div class="pf-section-title mb-3" style="font-size:.85rem">Record Payment</div>
                     <form asp-action="RecordPayment" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 align-items-end flex-wrap">
                         @Html.AntiForgeryToken()
                         <div class="pf-field" style="width:120px">
                             <label class="pf-label">Amount</label>
-                            <input name="amount" type="number" step="0.01" min="0.01" max="@Model.BalanceDue.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" class="pf-input" placeholder="0.00" required />
+                            <input name="amount" type="number" step="0.01" min="0.01" max="@(rates.Length > 0 ? null : Model.BalanceDue.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))" class="pf-input" placeholder="0.00" required />
                         </div>
+                        @if (rates.Length > 0)
+                        {
+                            <div class="pf-field" style="width:110px">
+                                <label class="pf-label" for="payCurrency">Currency</label>
+                                <select id="payCurrency" name="currency" class="pf-input">
+                                    <option value="">@Hospital.Currency</option>
+                                    @foreach (var r in rates) { <option value="@r.Currency @Rate(r.Rate)">@r.Currency</option> }
+                                </select>
+                            </div>
+                        }
                         <div class="pf-field" style="width:140px">
                             <label class="pf-label">Method</label>
                             <select name="method" class="pf-input">
@@ -253,6 +265,14 @@
                         </div>
                         <button type="submit" class="btn-primary-dash" style="margin-bottom:.1rem">Record</button>
                     </form>
+                    @foreach (var r in rates)
+                    {
+                        <div class="pf-hint mt-2">To pay all of it in @r.Currency: <strong>@HospitalMS.Common.Money.HospitalCurrency.Format(HospitalMS.Business.Services.Conversion.ToSettle(Model.BalanceDue, r.Rate), r.Currency)</strong>, at today's rate of @Rate(r.Rate) for 1 @Hospital.Currency.</div>
+                    }
+                    @if (rates.Length == 0 && Hospital.Currency is not null)
+                    {
+                        <div class="pf-hint mt-2">To take another currency, enter today's <a asp-controller="Finance" asp-action="ExchangeRates">exchange rate</a>.</div>
+                    }
                 </div>
             }
         </div>

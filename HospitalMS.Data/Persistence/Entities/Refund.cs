@@ -16,6 +16,8 @@ public sealed class Refund
     public Guid PaymentId { get; set; }
     public Payment Payment { get; set; } = null!;
     public decimal Amount { get; set; }
+    /// <summary>What goes back in the currency of the payment, at the payment's rate. Null when it was made in the hospital's currency.</summary>
+    public decimal? CurrencyAmount { get; set; }
     public required string Reason { get; set; }
     public string Status { get; set; } = RefundStatus.Requested;
 

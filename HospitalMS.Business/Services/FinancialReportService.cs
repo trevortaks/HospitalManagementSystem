@@ -29,18 +29,21 @@ public sealed class FinancialReportService(HospitalDbContext dbContext, Hospital
     {
         var (from, to) = FinanceRules.Range(clock, period);
         var entries = (await dbContext.Payments.AsNoTracking().Where(p => p.PaidAtUtc >= from && p.PaidAtUtc < to)
-                .Select(p => new { AtUtc = p.PaidAtUtc, p.Method, Kind = "Payment", p.Amount, p.ShiftId }).ToListAsync(cancellationToken))
+                .Select(p => new { AtUtc = p.PaidAtUtc, p.Method, Kind = "Payment", p.Amount, p.ShiftId, p.Currency, p.CurrencyAmount }).ToListAsync(cancellationToken))
             .Concat(await dbContext.PaymentAdjustments.AsNoTracking().Where(a => a.CreatedAtUtc >= from && a.CreatedAtUtc < to)
-                .Select(a => new { AtUtc = a.CreatedAtUtc, a.Payment.Method, a.Kind, a.Amount, a.ShiftId }).ToListAsync(cancellationToken))
-            .Select(e => (Day: clock.LocalDate(e.AtUtc), e.Method, e.Kind, e.Amount, e.ShiftId)).ToList();
+                .Select(a => new { AtUtc = a.CreatedAtUtc, a.Payment.Method, a.Kind, a.Amount, a.ShiftId, a.Payment.Currency,
+                    CurrencyAmount = a.Amount < 0 ? -a.Refund.CurrencyAmount : a.Refund.CurrencyAmount }).ToListAsync(cancellationToken))
+            .Select(e => (Day: clock.LocalDate(e.AtUtc), e.Method, e.Kind, e.Amount, e.ShiftId, e.Currency, e.CurrencyAmount)).ToList();
         var waiting = await dbContext.Refunds
             .Where(r => r.Kind == RefundKind.Refund && r.Status == RefundStatus.Approved && r.DecidedAtUtc >= from && r.DecidedAtUtc < to)
             .SumAsync(r => r.Amount, cancellationToken);
         return new CollectionsReport(period.From, period.To,
             [.. entries.GroupBy(e => e.Day).OrderBy(g => g.Key).Select(g => new DayCollections(g.Key, Totals(g)))], Totals(entries), waiting,
-            entries.Where(e => e.Kind == "Payment" && e.Method == PaymentMethod.Cash && e.ShiftId is null).Sum(e => e.Amount));
+            entries.Where(e => e.Kind == "Payment" && e.Method == PaymentMethod.Cash && e.ShiftId is null).Sum(e => e.Amount),
+            [.. entries.Where(e => e.Currency is not null).GroupBy(e => e.Currency!).OrderBy(g => g.Key, StringComparer.Ordinal)
+                .SelectMany(g => Totals(g.Select(e => e with { Amount = e.CurrencyAmount ?? 0 })).Select(t => new CurrencyTotals(g.Key, t)))]);
 
-        static IReadOnlyList<MethodTotals> Totals(IEnumerable<(DateOnly Day, string Method, string Kind, decimal Amount, Guid? ShiftId)> entries) =>
+        static IReadOnlyList<MethodTotals> Totals(IEnumerable<(DateOnly Day, string Method, string Kind, decimal Amount, Guid? ShiftId, string? Currency, decimal? CurrencyAmount)> entries) =>
             [.. entries.GroupBy(e => e.Method).OrderBy(g => g.Key).Select(g => new MethodTotals(g.Key,
                 g.Where(e => e.Kind == "Payment").Sum(e => e.Amount),
                 -g.Where(e => e.Kind is AdjustmentKind.Refund or AdjustmentKind.RefundFailed).Sum(e => e.Amount),

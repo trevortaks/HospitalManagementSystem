@@ -66,7 +66,10 @@ public sealed class RefundService(HospitalDbContext dbContext, ICurrentUser curr
 
             var payment = await dbContext.Payments.AsNoTracking().Where(p => p.Id == request.PaymentId).Select(p => new
             {
-                p.Amount,
+                p.Amount, p.CurrencyAmount,
+                CurrencyLeft = p.CurrencyAmount - dbContext.Refunds
+                    .Where(r => r.PaymentId == p.Id && (r.Status == RefundStatus.Requested || r.Status == RefundStatus.Approved || r.Status == RefundStatus.Returned))
+                    .Sum(r => r.CurrencyAmount ?? 0),
                 Left = p.Amount + p.Adjustments.Sum(a => a.Amount)
                     - dbContext.Refunds.Where(r => r.PaymentId == p.Id && r.Status == RefundStatus.Requested).Sum(r => r.Amount)
             }).SingleAsync(cancellationToken);
@@ -79,10 +82,14 @@ public sealed class RefundService(HospitalDbContext dbContext, ICurrentUser curr
                     ? "Nothing of this payment is left to give back."
                     : $"Only {payment.Left:0.00} of this payment can still be given back.");
 
+            decimal? currencyAmount = payment.CurrencyAmount is { } paid
+                ? Conversion.GivesBack(payment.Amount, paid, payment.CurrencyLeft!.Value, payment.Left - amount) : null;
+            if (currencyAmount == 0) throw new ArgumentException("This amount is too small to give back in the currency of the payment.");
+
             dbContext.Refunds.Add(new Refund
             {
                 Id = request.Id, Number = FinanceRules.NewNumber(request.Kind == RefundKind.Refund ? "RFD" : "REV", clock), Kind = request.Kind,
-                InvoiceId = invoiceId, PaymentId = request.PaymentId, Amount = amount, Reason = reason,
+                InvoiceId = invoiceId, PaymentId = request.PaymentId, Amount = amount, CurrencyAmount = currencyAmount, Reason = reason,
                 RequestedAtUtc = clock.UtcNow, RequestedByUserId = currentUser.Id
             });
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -207,5 +214,6 @@ public sealed class RefundService(HospitalDbContext dbContext, ICurrentUser curr
         HospitalIdentity.From(r.Profile),
         r.Status == RefundStatus.Requested && policy.WhyNotApprove(currentUser, r.Amount, r.RequestedByUserId) is null,
         r.Status == RefundStatus.Requested && r.RequestedByUserId == currentUser.Id,
-        r.Status == RefundStatus.Approved && r.Kind == RefundKind.Refund);
+        r.Status == RefundStatus.Approved && r.Kind == RefundKind.Refund,
+        r.Payment.Currency, r.CurrencyAmount, r.Payment.CurrencyAmount, r.Payment.ExchangeRate);
 }

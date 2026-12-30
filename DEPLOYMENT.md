@@ -189,6 +189,18 @@ be negative, and quantities start at 1.
 invoices and accepts payments up to that. Do not take payments on credited invoices while it runs. Refunds are part of
 the paid amount it uses, and recorded payments, refunds and credit notes stay as they are.
 
+## Payments in another currency
+
+The release that adds them creates `ExchangeRates` and `ShiftCurrencyCash` and adds empty columns to `Payments` and `Refunds`.
+No existing amount is changed, and nothing changes for hospitals that enter no rate.
+
+1. An Admin chooses the hospital's own currency in **Settings**. Invoices and reports are in it.
+2. Every day, someone from accounts enters the rate at `/finance/exchange-rates`. Without a rate for the day, only the hospital's
+   currency is accepted.
+
+**Rollback:** the previous release runs on the new schema, but counts cash in other currencies as if it were the hospital's, and
+does not say in which currency a refund goes back. Close all cashier shifts and finish such refunds first.
+
 ## Settings for appointments
 
 This release adds tables, columns and indexes at the first start of the API and changes no existing row. The

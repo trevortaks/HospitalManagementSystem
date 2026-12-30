@@ -51,7 +51,10 @@ public sealed record PaymentResponse(
     string? Notes,
     string RecordedByName,
     DateTime PaidAtUtc,
-    decimal TakenBack = 0);
+    decimal TakenBack = 0,
+    string? Currency = null,
+    decimal? CurrencyAmount = null,
+    decimal? ExchangeRate = null);
 
 /// <summary>A refund, reversal or credit note of an invoice, whether it was approved or not.</summary>
 public sealed record InvoiceCorrection(
@@ -66,15 +69,21 @@ public sealed record PaymentReceipt(
     string ReceiptNumber, Guid InvoiceId, string InvoiceNumber, string PatientName, string PatientMrn,
     decimal Amount, string Method, string? ReferenceNumber, string ReceivedByName, DateTime PaidAtUtc,
     decimal InvoiceTotal, decimal PaidBefore, decimal BalanceAfter, bool InvoiceVoided,
-    HospitalIdentity Issuer, decimal CreditedBefore = 0, decimal TakenBack = 0);
+    HospitalIdentity Issuer, decimal CreditedBefore = 0, decimal TakenBack = 0,
+    string? Currency = null, decimal? CurrencyAmount = null, decimal? ExchangeRate = null);
 
+/// <param name="Amount">In <paramref name="Currency"/>.</param>
+/// <param name="Currency">What the patient pays in. Null: the hospital's currency.</param>
+/// <param name="ExchangeRate">The rate that was shown for it. The payment is refused when another one counts by now.</param>
 public sealed record RecordPaymentRequest(
     Guid InvoiceId,
     decimal Amount,
     string Method,
     Guid RecordedByUserId,
     string? ReferenceNumber = null,
-    string? Notes = null);
+    string? Notes = null,
+    string? Currency = null,
+    decimal? ExchangeRate = null);
 
 /// <param name="Issuer">The hospital as it was when the invoice was issued. Null on a draft and in lists.</param>
 public sealed record InvoiceResponse(

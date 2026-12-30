@@ -45,6 +45,11 @@
         <dt>Invoice total</dt><dd>@Model.Issuer.Money(Model.InvoiceTotal)</dd>
         @if (Model.CreditedBefore > 0) { <dt>Credited before</dt><dd>@Model.Issuer.Money(Model.CreditedBefore)</dd> }
         <dt>Paid before</dt><dd>@Model.Issuer.Money(Model.PaidBefore)</dd>
+        @if (Model.CurrencyAmount is { } handed)
+        {
+            <dt>Received</dt><dd>@HospitalMS.Common.Money.HospitalCurrency.Format(handed, Model.Currency)</dd>
+            <dt>Rate for 1 @Model.Issuer.Currency</dt><dd>@Model.ExchangeRate!.Value.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture)</dd>
+        }
         <dt class="receipt-total">This payment</dt><dd class="receipt-total">@Model.Issuer.Money(Model.Amount)</dd>
         <dt>Still to be paid</dt><dd>@Model.Issuer.Money(Model.BalanceAfter)</dd>
     </dl>

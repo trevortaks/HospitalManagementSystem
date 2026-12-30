@@ -313,3 +313,15 @@ Known limits:
 - Codes that are priced by a rule ("cost + 40%", "by report") have no amount. The rule is shown.
 - Diagnosis codes, practice numbers and modifiers are not on the claim.
 - Medicines in the pharmacy's stock are not linked to tariff codes; their charge items are.
+
+### After Phase 15: payments in another currency
+- [x] Patients can pay in another currency, for example ZWG where the hospital works in USD, on days that have a rate for it (`ExchangeRates`, `ExchangeRateService`, `/finance/exchange-rates`). Invoices, balances, debts and reports stay in the hospital's currency
+- [x] A payment keeps what was handed over and its rate; the invoice, the receipt and the collections report show both. A payment is refused when the rate was changed after the page was opened
+- [x] Refunds go back in the currency of the payment at its own rate, and all parts together are exactly what was handed over
+- [x] A cashier's drawer is opened and counted in each currency for itself, and a difference in one never hides in another
+
+Known limits:
+- The rate is typed by hand, for today only. Admins and accounts managers may enter it, the same people who take payments; every rate stays listed with the person who entered it.
+- Change is given in the currency of the payment. A payment partly in one currency and partly in another is recorded as two.
+- Gains and losses because a currency changed its worth after the payment are not worked out.
+- Tariffs keep their own exchange rate; the day's rates are not used for claims yet.

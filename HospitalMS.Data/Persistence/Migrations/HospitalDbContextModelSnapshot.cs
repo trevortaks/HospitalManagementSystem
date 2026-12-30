@@ -1175,6 +1175,46 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.ToTable("Equipment");
                 });
 
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.ExchangeRate", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("BaseCurrency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<DateTime>("SetAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SetByUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SetByUserId");
+
+                    b.HasIndex("BaseCurrency", "Currency", "Day");
+
+                    b.ToTable("ExchangeRates");
+                });
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.GoodsReceipt", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2713,6 +2753,18 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<decimal?>("CurrencyAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("ExchangeRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
                     b.Property<Guid>("InvoiceId")
                         .HasColumnType("uuid");
 
@@ -3080,6 +3132,10 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Property<Guid?>("ClosedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("CurrencyAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<DateTime?>("DecidedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -3216,6 +3272,32 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Rooms");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.ShiftCurrencyCash", b =>
+                {
+                    b.Property<Guid>("ShiftId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<decimal?>("Counted")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("Expected")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("Opening")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("ShiftId", "Currency");
+
+                    b.ToTable("ShiftCurrencyCash");
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.StockBatch", b =>
@@ -4253,6 +4335,17 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Navigation("LocationRoom");
                 });
 
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.ExchangeRate", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.User", "SetByUser")
+                        .WithMany()
+                        .HasForeignKey("SetByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("SetByUser");
+                });
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.GoodsReceipt", b =>
                 {
                     b.HasOne("HospitalMS.Data.Persistence.Entities.PurchaseOrder", "PurchaseOrder")
@@ -5074,6 +5167,15 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Navigation("Shift");
                 });
 
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.ShiftCurrencyCash", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.CashierShift", null)
+                        .WithMany("OtherCash")
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.StockBatch", b =>
                 {
                     b.HasOne("HospitalMS.Data.Persistence.Entities.InventoryItem", "Item")
@@ -5259,6 +5361,11 @@ namespace HospitalMS.Data.Persistence.Migrations
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.Bed", b =>
                 {
                     b.Navigation("Allocations");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.CashierShift", b =>
+                {
+                    b.Navigation("OtherCash");
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.ClinicalEncounter", b =>

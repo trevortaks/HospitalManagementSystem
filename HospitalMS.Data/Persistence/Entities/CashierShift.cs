@@ -15,12 +15,24 @@ public sealed class CashierShift
     /// <summary>What should have been in the drawer when it was closed. Kept, so that the report says the same for ever.</summary>
     public decimal? ExpectedCash { get; set; }
     public decimal? CountedCash { get; set; }
+    /// <summary>The cash in other currencies, each counted for itself. The amounts above are only the hospital's own currency.</summary>
+    public ICollection<ShiftCurrencyCash> OtherCash { get; set; } = [];
     public string? VarianceExplanation { get; set; }
 
     public DateTime? ReviewedAtUtc { get; set; }
     public Guid? ReviewedByUserId { get; set; }
     public User? ReviewedByUser { get; set; }
     public string? ReviewNote { get; set; }
+}
+
+/// <summary>What a drawer held of one other currency.</summary>
+public sealed class ShiftCurrencyCash
+{
+    public Guid ShiftId { get; set; }
+    public required string Currency { get; set; }
+    public decimal Opening { get; set; }
+    public decimal? Expected { get; set; }
+    public decimal? Counted { get; set; }
 }
 
 public static class ShiftStatus

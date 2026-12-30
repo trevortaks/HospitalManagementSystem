@@ -47,6 +47,7 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
 
         // Null for those who cannot take payments or correct them.
         ViewBag.PaymentMethods = (await GetIfAllowedAsync<FinancePolicy>(client, "/api/finance/rules", cancellationToken))?.PaymentMethods;
+        ViewBag.Rates = (await GetIfAllowedAsync<ExchangeRates>(client, "/api/finance/exchange-rates", cancellationToken))?.Latest.Where(r => r.IsToday).ToArray();
         ViewBag.ChargeItems = chargeItems;
         ViewBag.Claims = claims;
         ViewBag.Policies = policies;
@@ -167,10 +168,15 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
     /// <summary>Records a payment as the signed-in user.</summary>
     [HttpPost("invoices/{id:guid}/payments")]
     public Task<IActionResult> RecordPayment(Guid id, [FromForm] decimal amount, [FromForm] string method,
-        [FromForm] string? referenceNumber, [FromForm] string? notes, CancellationToken cancellationToken) =>
-        ChangeInvoiceAsync(id, c => c.PostAsJsonAsync($"/api/invoices/{id}/payments",
-            new RecordPaymentRequest(id, amount, method, UserId!.Value, referenceNumber, notes), cancellationToken),
+        [FromForm] string? referenceNumber, [FromForm] string? notes, [FromForm] string? currency, CancellationToken cancellationToken)
+    {
+        // "ZWG 25.4": the currency with the rate that the page showed.
+        var parts = (currency ?? "").Split(' ');
+        decimal? rate = parts.Length == 2 && decimal.TryParse(parts[1], System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var shown) ? shown : null;
+        return ChangeInvoiceAsync(id, c => c.PostAsJsonAsync($"/api/invoices/{id}/payments",
+            new RecordPaymentRequest(id, amount, method, UserId!.Value, referenceNumber, notes, parts[0].Length == 0 ? null : parts[0], rate), cancellationToken),
             "Payment recorded. The receipt is in the list of payments.", "The payment could not be recorded.", cancellationToken);
+    }
 
     private async Task<IActionResult> ChangeInvoiceAsync(
         Guid id, Func<HttpClient, Task<HttpResponseMessage>> send, string? done, string failed, CancellationToken cancellationToken)

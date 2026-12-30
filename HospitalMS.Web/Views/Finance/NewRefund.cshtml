@@ -22,6 +22,7 @@
             <p>
                 @if (reversal) { <text>For a payment that was recorded by mistake or never arrived. No money goes back. To give money back, <a asp-action="NewRefund" asp-route-invoiceId="@Model.Invoice.Id" asp-route-paymentId="@p.Id">refund it</a>.</text> }
                 else { <text>For money that the hospital has and gives back. @issuer.Money(Model.Left) of this payment can be given back.</text> }
+                @if (p.CurrencyAmount is { } handed) { <text>It was paid as @HospitalMS.Common.Money.HospitalCurrency.Format(handed, p.Currency). @(reversal ? "" : $"The money goes back in {p.Currency} at the rate of the payment, {p.ExchangeRate:0.######} for 1 {issuer.Currency}.")</text> }
                 The payment itself stays in the records.
             </p>
             <input type="hidden" name="invoiceId" value="@Model.Invoice.Id" />
@@ -32,7 +33,7 @@
             else
             {
                 <div class="pf-field">
-                    <label class="pf-label" for="amount">Amount to give back</label>
+                    <label class="pf-label" for="amount">Amount to give back@(p.Currency is null ? "" : $", in {issuer.Currency}")</label>
                     <input id="amount" name="Amount" type="number" step="0.01" min="0.01" max="@Raw(Model.Left)" value="@Raw(Model.Entry.Amount)" class="pf-input" required />
                 </div>
             }

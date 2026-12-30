@@ -58,6 +58,20 @@
                 <dt>Refunds of these days that nobody has confirmed as given back yet</dt><dd>@M(c.WaitingToGoBack)</dd>
                 <dt>Cash received outside a cashier shift</dt><dd>@M(c.OutsideShifts)</dd>
             </dl>
+            @if (c.OtherCurrencies.Count > 0)
+            {
+                <h2 class="dash-card-title mt-4">Of this, in other currencies</h2>
+                <div class="table-responsive"><table class="dash-table">
+                    <thead><tr><th>Method</th><th class="text-end">Received</th><th class="text-end">Refunded</th><th class="text-end">Reversed</th><th class="text-end">Net</th></tr></thead>
+                    <tbody>
+                        @foreach (var o in c.OtherCurrencies)
+                        {
+                            string In(decimal amount) => HospitalMS.Common.Money.HospitalCurrency.Format(amount, o.Currency);
+                            <tr><td>@ViewHelpers.Method(o.Totals.Method)</td><td class="text-end">@In(o.Totals.Received)</td><td class="text-end">@In(o.Totals.Refunded)</td><td class="text-end">@In(o.Totals.Reversed)</td><td class="text-end"><strong>@In(o.Totals.Net)</strong></td></tr>
+                        }
+                    </tbody>
+                </table></div>
+            }
             @foreach (var d in c.Days)
             {
                 <h2 class="dash-card-title mt-4">@d.Day.ToString("ddd") @Day(d.Day)</h2>
@@ -146,6 +160,11 @@
             <dl class="receipt-lines">
                 <dt>Missing in counted drawers</dt><dd>@M(-t.Shifts.Where(s => s.Variance < 0).Sum(s => s.Variance ?? 0))</dd>
                 <dt>Too much in counted drawers</dt><dd>@M(t.Shifts.Where(s => s.Variance > 0).Sum(s => s.Variance ?? 0))</dd>
+                @foreach (var g in t.Shifts.SelectMany(s => s.Other).Where(o => o.Counted is not null).GroupBy(o => o.Currency))
+                {
+                    <dt>Missing in @g.Key</dt><dd>@HospitalMS.Common.Money.HospitalCurrency.Format(-g.Where(o => o.Variance < 0).Sum(o => o.Variance ?? 0), g.Key)</dd>
+                    <dt>Too much in @g.Key</dt><dd>@HospitalMS.Common.Money.HospitalCurrency.Format(g.Where(o => o.Variance > 0).Sum(o => o.Variance ?? 0), g.Key)</dd>
+                }
             </dl>
             break;
     }
