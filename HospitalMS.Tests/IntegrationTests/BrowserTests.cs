@@ -74,7 +74,7 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
         await page.ClickAsync("button[type=submit]");
         await Expect(page.Locator("#dashBody")).ToBeVisibleAsync();
         // The scripts stand at the end of the page, so it can be seen before they have run.
-        await page.WaitForLoadStateAsync(LoadState.Load);
+        await LoadedAsync(page);
         // Without these files the pages open just as well, and the checks below would mean nothing.
         Assert.True(await page.EvaluateAsync<bool>("[...document.styleSheets].every(s => s.cssRules.length > 0) && !!window.bootstrap"),
             "The test server does not serve the styles and scripts.");
@@ -83,9 +83,23 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
         void Report(string problem) { lock (_problems) _problems.Add($"{username} on {page.Url}: {problem}"); }
     }
 
-    /// <summary>The content area scrolls by itself, so the document never gets wider than the window.</summary>
-    private static Task<bool> IsTooWideAsync(IPage page) =>
-        page.EvaluateAsync<bool>("[document.documentElement, ...document.querySelectorAll('main.dash-content')].some(e => e.scrollWidth > e.clientWidth)");
+    /// <summary>
+    /// Asks the page itself, once. The event of WaitForLoadStateAsync can pass just before it starts to listen, and
+    /// WaitForFunctionAsync asks again in a way that the content security policy refuses.
+    /// </summary>
+    private static Task LoadedAsync(IPage page) => page.EvaluateAsync("""
+        document.readyState === 'complete' || new Promise((done, late) => {
+            addEventListener('load', () => done(true));
+            setTimeout(() => late(new Error('The page did not finish loading.')), 15000);
+        })
+        """);
+
+    /// <summary>The content area scrolls by itself, so the document never gets wider than the window. Measured with all styles.</summary>
+    private static async Task<bool> IsTooWideAsync(IPage page)
+    {
+        await LoadedAsync(page);
+        return await page.EvaluateAsync<bool>("[document.documentElement, ...document.querySelectorAll('main.dash-content')].some(e => e.scrollWidth > e.clientWidth)");
+    }
 
     private static void AssertNone(IEnumerable<string> problems)
     {
