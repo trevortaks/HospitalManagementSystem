@@ -65,10 +65,6 @@ document.querySelectorAll('.tab-pane[data-load]').forEach(pane => {
     });
 });
 
-// <button data-print> — prints the page.
-document.querySelectorAll('[data-print]').forEach(el =>
-    el.addEventListener('click', () => window.print()));
-
 // <input data-absolute-url value="/path"> — shows the full address, using the one the browser is on.
 document.querySelectorAll('[data-absolute-url]').forEach(el => { el.value = new URL(el.value, location.origin).href; });
 

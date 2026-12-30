@@ -80,6 +80,8 @@ public sealed class TariffWorkflowTests() : WebWorkflow("Africa/Harare")
         InsuranceClaim claim;
         await using (var context = CreateContext()) claim = await context.InsuranceClaims.Include(c => c.Lines).SingleAsync();
         Assert.Equal((32.5m, 24m, "90050"), (claim.Lines.Single().Charged, claim.Lines.Single().Tariff, claim.Lines.Single().TariffCode));
+        Assert.Contains("Medical aid claim", await ReadPdfAsync(accounts, $"{invoice}/claims/{claim.Id}/pdf"));
+        Assert.Equal(HttpStatusCode.NotFound, await accounts.StatusAsync($"/billing/invoices/{Guid.NewGuid()}/claims/{claim.Id}/pdf"));
         page = await accounts.OpenAsync($"{invoice}/claims/{claim.Id}");
         Assert.Contains("Medical aid claim", page);
         Assert.Contains("90050", page);

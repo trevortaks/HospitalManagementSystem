@@ -18,7 +18,7 @@
     </div>
     <div class="d-flex gap-2">
         <a asp-action="InvoiceDetail" asp-route-id="@Model.InvoiceId" class="pf-back-btn">Back to invoice</a>
-        <button type="button" class="btn-primary-dash" data-print>Print</button>
+        <a asp-action="ReceiptPdf" asp-route-id="@Model.InvoiceId" asp-route-paymentId="@Url.ActionContext.RouteData.Values["paymentId"]" class="btn-primary-dash" target="_blank" rel="noopener">Open PDF</a>
     </div>
 </div>
 

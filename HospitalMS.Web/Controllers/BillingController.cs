@@ -2,6 +2,7 @@ using System.Net;
 using HospitalMS.Business.Models;
 using HospitalMS.Common.Constants;
 using HospitalMS.Data.Persistence.Entities;
+using HospitalMS.Web.Documents;
 using HospitalMS.Web.Filters;
 using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -56,6 +57,13 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
         ViewData["Title"] = $"Invoice {invoice.InvoiceNumber}";
         ViewData["ActivePage"] = "Billing";
         return View(invoice);
+    }
+
+    [HttpGet("invoices/{id:guid}/pdf")]
+    public async Task<IActionResult> InvoicePdf(Guid id, CancellationToken cancellationToken)
+    {
+        var invoice = (await Api().GetFromJsonAsync<InvoiceResponse>($"/api/invoices/{id}", cancellationToken))!;
+        return await PdfAsync(invoice.InvoiceNumber, x => BillingDocuments.Invoice(x, invoice), cancellationToken, invoice.Issuer);
     }
 
     /// <summary>Finished visits without an invoice, and automatic charges that need a decision of the accounts staff.</summary>
@@ -196,6 +204,13 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
         return View(await response.Content.ReadFromJsonAsync<PaymentReceipt>(cancellationToken));
     }
 
+    [HttpGet("invoices/{id:guid}/payments/{paymentId:guid}/receipt/pdf")]
+    public async Task<IActionResult> ReceiptPdf(Guid id, Guid paymentId, CancellationToken cancellationToken)
+    {
+        var receipt = (await Api().GetFromJsonAsync<PaymentReceipt>($"/api/invoices/{id}/payments/{paymentId}/receipt", cancellationToken))!;
+        return await PdfAsync(receipt.ReceiptNumber, x => BillingDocuments.Receipt(x, receipt), cancellationToken, receipt.Issuer);
+    }
+
     // ── Charge Items ─────────────────────────────────────────────────────────
 
     [HttpGet("charge-items")]
@@ -271,6 +286,15 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
     [RequireSession(UserRoles.Admin, UserRoles.AccountsManager)]
     public Task<IActionResult> Claim(Guid id, Guid claimId, CancellationToken cancellationToken) =>
         ShowClaimAsync($"/api/insurance/claims/{claimId}/form", id, cancellationToken);
+
+    [HttpGet("invoices/{id:guid}/claims/{claimId:guid}/pdf")]
+    [RequireSession(UserRoles.Admin, UserRoles.AccountsManager)]
+    public async Task<IActionResult> ClaimPdf(Guid id, Guid claimId, CancellationToken cancellationToken)
+    {
+        var claim = (await Api().GetFromJsonAsync<ClaimForm>($"/api/insurance/claims/{claimId}/form", cancellationToken))!;
+        return claim.InvoiceId != id || claim.ClaimId is null ? NotFound()
+            : await PdfAsync($"claim-{claim.ClaimNumber}", x => BillingDocuments.Claim(x, claim), cancellationToken, claim.Issuer);
+    }
 
     private async Task<IActionResult> ShowClaimAsync(string url, Guid invoiceId, CancellationToken cancellationToken)
     {

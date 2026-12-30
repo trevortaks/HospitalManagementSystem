@@ -1,4 +1,5 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Web.Documents;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -36,6 +37,13 @@ public sealed class EncountersController(IHttpClientFactory f) : AppController(f
     [HttpGet("{id:guid}/summary")]
     public async Task<IActionResult> Summary(Guid id, CancellationToken cancellationToken) =>
         View(await Api().GetFromJsonAsync<EncounterResponse>($"/api/encounters/{id}", cancellationToken));
+
+    [HttpGet("{id:guid}/summary/pdf")]
+    public async Task<IActionResult> SummaryPdf(Guid id, CancellationToken cancellationToken)
+    {
+        var encounter = (await Api().GetFromJsonAsync<EncounterResponse>($"/api/encounters/{id}", cancellationToken))!;
+        return await PdfAsync($"visit-summary-{encounter.PatientMrn}", x => ClinicalDocuments.VisitSummary(x, encounter), cancellationToken);
+    }
 
     [HttpGet("create")]
     public async Task<IActionResult> Create([FromQuery] Guid? patientId, [FromQuery] Guid? appointmentId, CancellationToken cancellationToken)

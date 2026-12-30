@@ -46,6 +46,14 @@ path of the browser; without it they are skipped. CI runs them.
 export HOSPITALMS_TEST_BROWSER=/usr/bin/google-chrome
 ```
 
+## PDF documents
+
+`DocumentTests` makes each document with made-up data and reads its text again. To look at the design, let the tests write the files:
+
+```bash
+HOSPITALMS_TEST_DOCUMENTS=/tmp/documents dotnet test --filter DocumentTests
+```
+
 ## Emails and text messages
 
 Nothing is ever sent from tests or development. To see what would be sent, let the API write files (refused outside Development):

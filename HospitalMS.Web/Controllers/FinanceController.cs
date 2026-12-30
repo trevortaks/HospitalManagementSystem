@@ -5,6 +5,7 @@ using HospitalMS.Business.Models;
 using HospitalMS.Common.Constants;
 using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence.Entities;
+using HospitalMS.Web.Documents;
 using HospitalMS.Web.Filters;
 using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -51,6 +52,12 @@ public sealed class FinanceController(IHttpClientFactory f, HospitalClock clock)
 
     [HttpGet("refunds")]
     public async Task<IActionResult> Refunds([FromQuery] ListQuery query, CancellationToken ct) => View(await ListAsync<RefundResponse>("/api/finance/refunds", query, ct));
+
+    /// <summary>Only of what counts: one that was asked for or declined is not a receipt.</summary>
+    [HttpGet("refunds/{id:guid}/pdf")]
+    public async Task<IActionResult> RefundPdf(Guid id, CancellationToken ct) =>
+        await FindAsync<RefundResponse>(Api(), $"/api/finance/refunds/{id}", ct) is { Status: RefundStatus.Approved or RefundStatus.Returned } refund
+            ? await PdfAsync(refund.Number, x => FinanceDocuments.Refund(x, refund), ct, refund.Issuer) : NotFound();
 
     [HttpGet("refunds/{id:guid}")]
     public async Task<IActionResult> Refund(Guid id, CancellationToken ct)
@@ -108,6 +115,11 @@ public sealed class FinanceController(IHttpClientFactory f, HospitalClock clock)
     [HttpGet("credit-notes/{id:guid}")]
     public async Task<IActionResult> CreditNote(Guid id, CancellationToken ct) =>
         await FindAsync<CreditNoteResponse>(Api(), $"/api/finance/credit-notes/{id}", ct) is { } note ? View(note) : NotFound();
+
+    [HttpGet("credit-notes/{id:guid}/pdf")]
+    public async Task<IActionResult> CreditNotePdf(Guid id, CancellationToken ct) =>
+        await FindAsync<CreditNoteResponse>(Api(), $"/api/finance/credit-notes/{id}", ct) is { Status: CreditNoteStatus.Approved } note
+            ? await PdfAsync(note.Number, x => FinanceDocuments.CreditNote(x, note), ct, note.Issuer) : NotFound();
 
     [HttpGet("credit-notes/new")]
     public Task<IActionResult> NewCreditNote(Guid invoiceId, CancellationToken ct) =>
@@ -199,6 +211,11 @@ public sealed class FinanceController(IHttpClientFactory f, HospitalClock clock)
     public async Task<IActionResult> Shift(Guid id, CancellationToken ct) =>
         await FindAsync<ShiftReport>(Api(), $"/api/finance/shifts/{id}", ct) is { } shift ? View(shift) : NotFound();
 
+    [HttpGet("shifts/{id:guid}/pdf")]
+    public async Task<IActionResult> ShiftPdf(Guid id, CancellationToken ct) =>
+        await FindAsync<ShiftReport>(Api(), $"/api/finance/shifts/{id}", ct) is { } shift
+            ? await PdfAsync($"cashier-report-{clock.LocalDate(shift.Shift.OpenedAtUtc):yyyy-MM-dd}", x => FinanceDocuments.Shift(x, shift), ct) : NotFound();
+
     [HttpPost("shifts/{id:guid}/review")]
     public Task<IActionResult> ReviewShift(Guid id, string? note, CancellationToken ct) =>
         DecideAsync($"/api/finance/shifts/{id}/review", new DecisionRequest(note), "The shift is reviewed.", nameof(Shift), id, ct);
@@ -225,19 +242,32 @@ public sealed class FinanceController(IHttpClientFactory f, HospitalClock clock)
     // ── Reports ──────────────────────────────────────────────────────────────
 
     [HttpGet("reports")]
-    public async Task<IActionResult> Reports(string? name, DateOnly? from, DateOnly? to, CancellationToken ct)
+    public async Task<IActionResult> Reports(string? name, DateOnly? from, DateOnly? to, CancellationToken ct) =>
+        await GetReportAsync(name, from, to, ct) is { } page ? View(page) : NotFound();
+
+    [HttpGet("reports/pdf")]
+    public async Task<IActionResult> ReportPdf(string? name, DateOnly? from, DateOnly? to, CancellationToken ct)
+    {
+        if (await GetReportAsync(name, from, to, ct) is not { } page) return NotFound();
+        if (page.Data is null) return RedirectToAction(nameof(Reports), new { name, from = from?.ToString("yyyy-MM-dd"), to = to?.ToString("yyyy-MM-dd") }); // says what is wrong
+        var days = page.Data is BalancesReport today ? $"{today.Day:yyyy-MM-dd}" : $"{page.From:yyyy-MM-dd}_{page.To:yyyy-MM-dd}";
+        return await PdfAsync($"{page.Name}-{days}", x => FinanceDocuments.For(x, page), ct);
+    }
+
+    /// <summary>Null when there is no such report.</summary>
+    private async Task<FinanceReportPage?> GetReportAsync(string? name, DateOnly? from, DateOnly? to, CancellationToken ct)
     {
         name ??= FinanceReportPage.All[0].Name;
-        if (FinanceReportPage.All.All(r => r.Name != name)) return NotFound();
+        if (FinanceReportPage.All.All(r => r.Name != name)) return null;
         var last = to ?? clock.Today;
         var first = from ?? new DateOnly(last.Year, last.Month, 1);
         var client = Api();
         var differences = await client.GetFromJsonAsync<IReadOnlyList<LedgerDifference>>("/api/finance/reports/check", ct) ?? [];
         using var response = await client.GetAsync($"/api/finance/reports/{name}{BuildQueryString(("from", first.ToString("yyyy-MM-dd")), ("to", last.ToString("yyyy-MM-dd")))}", ct);
         var page = new FinanceReportPage(name, first, last, null, differences);
-        if (response.StatusCode == HttpStatusCode.BadRequest) return View(page with { Error = await MessageAsync(response, ct) });
+        if (response.StatusCode == HttpStatusCode.BadRequest) return page with { Error = await MessageAsync(response, ct) };
         response.EnsureSuccessStatusCode();
-        return View(page with
+        return page with
         {
             Data = name switch
             {
@@ -247,7 +277,7 @@ public sealed class FinanceController(IHttpClientFactory f, HospitalClock clock)
                 "corrections" => await response.Content.ReadFromJsonAsync<CorrectionsReport>(ct),
                 _ => (object?)await response.Content.ReadFromJsonAsync<ShiftsReport>(ct)
             }
-        });
+        };
     }
 
     // ── Rules ────────────────────────────────────────────────────────────────

@@ -10,11 +10,12 @@
         <div class="section-label">Reports</div>
         <h1 class="page-header-title">Analytics Dashboard</h1>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
         <a asp-controller="Reports" asp-action="Patients" class="btn btn-outline-primary btn-sm">Patients</a>
         <a asp-roles="Admin,AccountsManager" asp-controller="Reports" asp-action="Revenue" class="btn btn-outline-success btn-sm">Revenue</a>
         <a asp-controller="Reports" asp-action="Occupancy" class="btn btn-outline-info btn-sm">Occupancy</a>
         <a asp-controller="Reports" asp-action="Inventory" class="btn btn-outline-warning btn-sm">Inventory</a>
+        <a asp-action="OverviewPdf" class="btn btn-primary btn-sm" target="_blank" rel="noopener">Open PDF</a>
     </div>
 </div>
 
@@ -29,7 +30,7 @@ else
             <div class="card stat-tile h-100 border-0 shadow-sm">
                 <div class="card-body">
                     <div class="stat-label mb-1">Total Patients</div>
-                    <div class="stat-value">@Hospital.Money(Model.TotalPatients)</div>
+                    <div class="stat-value">@Model.TotalPatients.ToString("N0")</div>
                     <div class="text-success small">+@Model.NewPatientsThisMonth new this month</div>
                 </div>
             </div>

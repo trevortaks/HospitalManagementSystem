@@ -261,6 +261,12 @@ public sealed class PostgresListTests : WebWorkflow
         await AddAsync(TestFixtures.CreateImagingReport(requestId: imaging.Id, radiologyUserId: _doctor.Id));
         Assert.Contains("Reported by", await doctor.OpenAsync($"/imaging/{imaging.Id}/report"));
 
+        // The same as documents.
+        Assert.Contains("Critically low", await ReadPdfAsync(doctor, $"/lab/orders/{lab.Id}/report/pdf"));
+        Assert.Contains("Migraine", await ReadPdfAsync(doctor, $"/encounters/{lab.EncounterId}/summary/pdf"));
+        Assert.Contains("not valid for dispensing", await ReadPdfAsync(doctor, $"/prescriptions/{prescription.Id}/pdf"));
+        Assert.Contains("Reported by", await ReadPdfAsync(doctor, $"/imaging/{imaging.Id}/report/pdf"));
+
         // The bell: the doctor's own work, and for a patient only what happened to them.
         Assert.Contains("data-attention-total", await doctor.OpenAsync("/attention"));
         var (_, patient) = await AddPatientAccountAsync("jane.account", "Jill");
@@ -268,7 +274,8 @@ public sealed class PostgresListTests : WebWorkflow
         Assert.Contains("Your notifications", bell);
         Assert.Contains("data-attention-total=\"0\"", bell);
         Assert.DoesNotContain("Waiting for you", bell);
-        foreach (var url in new[] { $"/lab/orders/{lab.Id}/report", $"/encounters/{lab.EncounterId}/summary", $"/prescriptions/{prescription.Id}/print", $"/imaging/{imaging.Id}/report" })
+        foreach (var url in new[] { $"/lab/orders/{lab.Id}/report", $"/encounters/{lab.EncounterId}/summary", $"/prescriptions/{prescription.Id}/print", $"/imaging/{imaging.Id}/report",
+                     $"/lab/orders/{lab.Id}/report/pdf", $"/encounters/{lab.EncounterId}/summary/pdf", $"/prescriptions/{prescription.Id}/pdf", $"/imaging/{imaging.Id}/report/pdf" })
             Assert.Equal(System.Net.HttpStatusCode.Forbidden, await patient.StatusAsync(url));
     }
 }

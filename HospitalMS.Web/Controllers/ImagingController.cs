@@ -1,5 +1,6 @@
 using HospitalMS.Business.Models;
 using HospitalMS.Common.Constants;
+using HospitalMS.Web.Documents;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -19,6 +20,14 @@ public sealed class ImagingController(IHttpClientFactory f) : AppController(f)
     {
         var request = await Api().GetFromJsonAsync<ImagingRequestResponse>($"/api/imaging-requests/{id}", cancellationToken);
         return request?.Report is null ? NotFound() : View(request);
+    }
+
+    [HttpGet("{id:guid}/report/pdf")]
+    public async Task<IActionResult> ReportPdf(Guid id, CancellationToken cancellationToken)
+    {
+        var request = await Api().GetFromJsonAsync<ImagingRequestResponse>($"/api/imaging-requests/{id}", cancellationToken);
+        return request?.Report is null ? NotFound()
+            : await PdfAsync($"imaging-report-{request.PatientMrn}", x => ClinicalDocuments.ImagingReport(x, request), cancellationToken);
     }
 
     [HttpGet("create")]

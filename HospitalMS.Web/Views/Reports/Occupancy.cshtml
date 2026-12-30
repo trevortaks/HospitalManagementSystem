@@ -10,7 +10,10 @@
         <div class="section-label">Reports</div>
         <h1 class="page-header-title">Bed Occupancy</h1>
     </div>
-    <a asp-controller="Reports" asp-action="Dashboard" class="btn btn-outline-secondary btn-sm">&larr; Dashboard</a>
+    <div class="d-flex gap-2">
+        <a asp-controller="Reports" asp-action="Dashboard" class="btn btn-outline-secondary btn-sm">&larr; Dashboard</a>
+        <a asp-action="OccupancyPdf" class="btn btn-primary btn-sm" target="_blank" rel="noopener">Open PDF</a>
+    </div>
 </div>
 
 @if (Model is null) { <div class="alert alert-warning">Unable to load report.</div> }

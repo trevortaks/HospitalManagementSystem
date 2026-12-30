@@ -74,7 +74,9 @@ public sealed class PharmacyBillingWorkflowTests() : WebWorkflow("Africa/Harare"
         Payment payment;
         await using (var context = CreateContext()) payment = await context.Payments.SingleAsync();
         Assert.Equal(accountant.Id, payment.RecordedByUserId);
+        Assert.Contains("Payment receipt", await ReadPdfAsync(accounts, $"{invoice}/payments/{payment.Id}/receipt/pdf"));
         page = await accounts.OpenAsync($"{invoice}/payments/{payment.Id}/receipt");
+        Assert.Contains($"/payments/{payment.Id}/receipt/pdf", page);
         Assert.Contains("RCT-", page);
         Assert.Contains("Jane", page);
         Assert.Contains(">5.00<", page); // still to be paid

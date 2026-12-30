@@ -2,6 +2,7 @@ using HospitalMS.Data.Persistence.Entities;
 using System.Net;
 using HospitalMS.Business.Models;
 using HospitalMS.Common.Constants;
+using HospitalMS.Web.Documents;
 using HospitalMS.Web.Filters;
 using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -30,6 +31,13 @@ public sealed class PrescriptionsController(IHttpClientFactory f) : AppControlle
     [HttpGet("{id:guid}/print")]
     public async Task<IActionResult> Print(Guid id, CancellationToken cancellationToken) =>
         View(await Api().GetFromJsonAsync<PrescriptionResponse>($"/api/prescriptions/{id}", cancellationToken));
+
+    [HttpGet("{id:guid}/pdf")]
+    public async Task<IActionResult> Pdf(Guid id, CancellationToken cancellationToken)
+    {
+        var prescription = (await Api().GetFromJsonAsync<PrescriptionResponse>($"/api/prescriptions/{id}", cancellationToken))!;
+        return await PdfAsync($"prescription-{prescription.PatientMrn}", x => ClinicalDocuments.Prescription(x, prescription), cancellationToken);
+    }
 
     [HttpGet("create")]
     [RequireSession(UserRoles.Admin, UserRoles.Doctor)]
