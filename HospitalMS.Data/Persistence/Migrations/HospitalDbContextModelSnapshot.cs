@@ -1565,14 +1565,24 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<Guid?>("TariffScheduleId")
+                    b.HasKey("Id");
+
+                    b.ToTable("InsuranceProviders");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.InsuranceProviderTariff", b =>
+                {
+                    b.Property<Guid>("ProviderId")
                         .HasColumnType("uuid");
 
-                    b.HasKey("Id");
+                    b.Property<Guid>("TariffScheduleId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ProviderId", "TariffScheduleId");
 
                     b.HasIndex("TariffScheduleId");
 
-                    b.ToTable("InsuranceProviders");
+                    b.ToTable("InsuranceProviderTariffs");
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.InventoryCategory", b =>
@@ -4397,12 +4407,19 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.InsuranceProvider", b =>
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.InsuranceProviderTariff", b =>
                 {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.InsuranceProvider", null)
+                        .WithMany("Tariffs")
+                        .HasForeignKey("ProviderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("HospitalMS.Data.Persistence.Entities.TariffSchedule", "TariffSchedule")
                         .WithMany()
                         .HasForeignKey("TariffScheduleId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("TariffSchedule");
                 });
@@ -5289,6 +5306,11 @@ namespace HospitalMS.Data.Persistence.Migrations
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.InsuranceClaim", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.InsuranceProvider", b =>
+                {
+                    b.Navigation("Tariffs");
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.InventoryCategory", b =>

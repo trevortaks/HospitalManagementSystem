@@ -8,8 +8,8 @@ public interface IInsuranceService
     Task<InsuranceProviderResponse?> GetProviderByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<InsuranceProviderResponse> CreateProviderAsync(CreateInsuranceProviderRequest request, CancellationToken cancellationToken = default);
     Task<InsuranceProviderResponse> ToggleProviderActiveAsync(Guid id, CancellationToken cancellationToken = default);
-    /// <summary>By which tariff the insurer pays; null for none.</summary>
-    Task<InsuranceProviderResponse> SetTariffAsync(Guid providerId, Guid? tariffScheduleId, CancellationToken cancellationToken = default);
+    /// <summary>By which tariffs the insurer pays, each from its own first day. They replace the ones it had.</summary>
+    Task<InsuranceProviderResponse> SetTariffsAsync(Guid providerId, IReadOnlyList<Guid> tariffScheduleIds, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<PatientInsuranceResponse>> GetPatientInsuranceAsync(Guid patientId, CancellationToken cancellationToken = default);
     Task<PatientInsuranceResponse> AddPatientInsuranceAsync(AddPatientInsuranceRequest request, CancellationToken cancellationToken = default);

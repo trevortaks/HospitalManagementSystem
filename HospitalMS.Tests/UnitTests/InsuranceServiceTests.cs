@@ -1,5 +1,6 @@
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
+using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence.Entities;
 
 namespace HospitalMS.Tests.UnitTests;
@@ -26,7 +27,7 @@ public sealed class InsuranceServiceTests : IntegrationTestBase
     public override async Task InitializeAsync()
     {
         await base.InitializeAsync();
-        _service = new InsuranceService(Context);
+        _service = new InsuranceService(Context, new HospitalClock());
     }
 
     [Fact]
@@ -67,7 +68,7 @@ public sealed class InsuranceServiceTests : IntegrationTestBase
     public async Task SetPrimaryAsync_ClearsPreviousPrimary()
     {
         using var ctx = CreateContext();
-        var svc = new InsuranceService(ctx);
+        var svc = new InsuranceService(ctx, new HospitalClock());
 
         var pi1 = new PatientInsurance { PatientId = _patientId, ProviderId = _providerId, PolicyNumber = "P1", IsPrimary = true, CreatedAtUtc = DateTime.UtcNow };
         var pi2 = new PatientInsurance { PatientId = _patientId, ProviderId = _providerId, PolicyNumber = "P2", IsPrimary = false, CreatedAtUtc = DateTime.UtcNow };
@@ -86,7 +87,7 @@ public sealed class InsuranceServiceTests : IntegrationTestBase
     public async Task GetPatientInsuranceAsync_ReturnsCoverageForPatient()
     {
         using var ctx = CreateContext();
-        var svc = new InsuranceService(ctx);
+        var svc = new InsuranceService(ctx, new HospitalClock());
 
         var pi1 = new PatientInsurance { PatientId = _patientId, ProviderId = _providerId, PolicyNumber = "A1", IsPrimary = true, CreatedAtUtc = DateTime.UtcNow };
         var pi2 = new PatientInsurance { PatientId = Guid.NewGuid(), ProviderId = _providerId, PolicyNumber = "B1", IsPrimary = false, CreatedAtUtc = DateTime.UtcNow };
@@ -101,7 +102,7 @@ public sealed class InsuranceServiceTests : IntegrationTestBase
     public async Task DeletePatientInsuranceAsync_RemovesRecord()
     {
         using var ctx = CreateContext();
-        var svc = new InsuranceService(ctx);
+        var svc = new InsuranceService(ctx, new HospitalClock());
 
         var pi = new PatientInsurance { PatientId = _patientId, ProviderId = _providerId, PolicyNumber = "DEL-1", CreatedAtUtc = DateTime.UtcNow };
         await ctx.PatientInsurances.AddAsync(pi);

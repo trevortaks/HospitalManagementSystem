@@ -37,8 +37,8 @@ public sealed record ClaimLineResponse(string? TariffCode, string Description, i
     public decimal? Expected => Tariff is { } t ? Math.Min(t, Charged) : null;
 }
 
-/// <summary>An invoice as an insurer sees it. Before it is filed, <paramref name="ClaimId"/> is null and it is worked out from today's tariff.</summary>
-/// <param name="TariffName">The schedule it was compared with; null when the insurer has none.</param>
+/// <summary>An invoice as an insurer sees it. Before it is filed, <paramref name="ClaimId"/> is null and it is worked out from the tariff of the day of treatment.</summary>
+/// <param name="TariffName">The schedule it was compared with; null when the insurer had none on the day of treatment.</param>
 public sealed record ClaimForm(
     Guid? ClaimId, string? ClaimNumber, string? Status, DateTime? SubmittedAtUtc,
     Guid InvoiceId, string InvoiceNumber, string InvoiceStatus, DateTime InvoiceDateUtc,
@@ -54,6 +54,6 @@ public sealed record ClaimForm(
     public decimal Unknown => Lines.Where(l => l.Expected is null).Sum(l => l.Charged);
 }
 
-public sealed record SetProviderTariffRequest(Guid? TariffScheduleId);
+public sealed record SetProviderTariffsRequest(IReadOnlyList<Guid>? TariffScheduleIds);
 
 public sealed record SetInsurancePlanRequest(string? Plan);

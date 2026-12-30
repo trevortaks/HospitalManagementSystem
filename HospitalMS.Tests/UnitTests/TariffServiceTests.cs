@@ -1,6 +1,7 @@
 using System.Text;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
+using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,7 +22,7 @@ public sealed class TariffServiceTests : IntegrationTestBase
         await base.InitializeAsync();
         Context.AddRange(_patient, _provider, _user, new HospitalProfile { Id = 1, Name = "Clinic", Currency = "USD" });
         await Context.SaveChangesAsync();
-        (_tariffs, _insurance) = (new TariffService(Context), new InsuranceService(Context));
+        (_tariffs, _insurance) = (new TariffService(Context), new InsuranceService(Context, new HospitalClock(TimeZoneInfo.FindSystemTimeZoneById("Africa/Harare"))));
         _schedule = (await _tariffs.CreateScheduleAsync(new("Fund 2024", "ZWG", October, 25m))).Id;
         await ImportAsync(TariffSection.Medical, """
             Code,Description,Standard,Executive
@@ -31,7 +32,7 @@ public sealed class TariffServiceTests : IntegrationTestBase
             8161,Guard,100,100
             8161,Fluoride,50,50
             """);
-        await _insurance.SetTariffAsync(_provider.Id, _schedule);
+        await _insurance.SetTariffsAsync(_provider.Id, [_schedule]);
     }
 
     private Task<TariffImportResult> ImportAsync(string section, string csv) =>
@@ -156,6 +157,78 @@ public sealed class TariffServiceTests : IntegrationTestBase
         var made = await Context.ChargeItems.SingleAsync(c => c.Code == "90050");
         Assert.Equal((30m, TariffSection.Medical, "90050", "First consultation"), (made.UnitPrice, made.TariffSection, made.TariffCode, made.TariffName));
         Assert.Equal(99m, (await Context.ChargeItems.SingleAsync(c => c.Code == "90051")).UnitPrice);
+    }
+
+    /// <summary>Makes the invoice one of a visit that began at this time.</summary>
+    private async Task TreatedAsync(Invoice invoice, DateTime startedAtUtc)
+    {
+        var encounter = await Context.ClinicalEncounters.FindAsync(invoice.EncounterId ?? Guid.Empty);
+        if (encounter is null)
+        {
+            encounter = new ClinicalEncounter { PatientId = _patient.Id, AttendingDoctorId = _user.Id, EncounterType = EncounterType.Outpatient };
+            Context.ClinicalEncounters.Add(encounter);
+            invoice.EncounterId = encounter.Id;
+        }
+        encounter.StartedAtUtc = startedAtUtc;
+        await Context.SaveChangesAsync();
+    }
+
+    private static DateTime Utc(int year, int month, int day, int hour = 9) => new(year, month, day, hour, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public async Task Claim_GoesByTheTariffOfTheDayOfTreatment()
+    {
+        var newer = (await _tariffs.CreateScheduleAsync(new("Fund 2025", "USD", new(2025, 3, 1), null))).Id;
+        await _tariffs.ImportAsync(newer, new(TariffSection.Medical, "list.csv", Encoding.UTF8.GetBytes("Code,Description,Basic,EXECUTIVE\n90050,First consultation,26,28")));
+        await _insurance.SetTariffsAsync(_provider.Id, [newer, _schedule]);
+        var (invoice, policy) = await InvoiceAsync("Executive", (Charge("A", 30m, "90050"), 1));
+
+        async Task<(string?, decimal?)> OnAsync(DateTime startedAtUtc)
+        {
+            await TreatedAsync(invoice, startedAtUtc);
+            var form = await _insurance.PreviewClaimAsync(invoice.Id, policy);
+            return (form.TariffName, form.Lines.Single().Tariff);
+        }
+
+        Assert.Equal((null, null), await OnAsync(Utc(2024, 9, 30)));
+        Assert.Equal(("Fund 2024", 24m), await OnAsync(Utc(2024, 9, 30, 23))); // 1 October in Harare
+        Assert.Equal(("Fund 2024", 24m), await OnAsync(Utc(2025, 2, 28)));
+        Assert.Equal(("Fund 2025", 28m), await OnAsync(Utc(2025, 3, 1)));
+
+        await _insurance.SetPlanAsync(policy, "Standard"); // only the older tariff has it
+        var line = (await _insurance.PreviewClaimAsync(invoice.Id, policy)).Lines.Single();
+        Assert.Equal(26m, line.Tariff);
+        Assert.Contains("no plan \"Standard\"", line.Note);
+    }
+
+    [Fact]
+    public async Task ExpiredPolicy_CannotBeClaimedOn_ButOneThatExpiredAfterTheTreatmentCan()
+    {
+        var (invoice, policy) = await InvoiceAsync(null, (Charge("A", 30m, "90050"), 1));
+        (await Context.PatientInsurances.FindAsync(policy))!.ExpiresAt = Utc(2025, 1, 31, 0);
+        await TreatedAsync(invoice, Utc(2025, 2, 1));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _insurance.CreateClaimAsync(new(invoice.Id, policy, "C-1")));
+        Assert.Contains("expired on 31 Jan 2025", error.Message);
+        Assert.Empty(Context.InsuranceClaims);
+
+        await TreatedAsync(invoice, Utc(2025, 1, 31)); // its last day; filed long after
+        Assert.Equal("C-1", (await _insurance.CreateClaimAsync(new(invoice.Id, policy, "C-1"))).ClaimNumber);
+    }
+
+    [Fact]
+    public async Task TwoTariffsOfAnInsurer_CannotStartOnTheSameDay()
+    {
+        var other = await _tariffs.CreateScheduleAsync(new("Other", "USD", October, null));
+        await Assert.ThrowsAsync<ArgumentException>(() => _insurance.SetTariffsAsync(_provider.Id, [_schedule, other.Id]));
+
+        other = await _tariffs.UpdateScheduleAsync(other.Id, new("Other", "USD", October.AddDays(1), null, other.Version));
+        var both = await _insurance.SetTariffsAsync(_provider.Id, [_schedule, other.Id]);
+        Assert.Equal(["Other", "Fund 2024"], both.Tariffs!.Select(t => t.Name));
+        await Assert.ThrowsAsync<ArgumentException>(() => _tariffs.UpdateScheduleAsync(other.Id, new("Other", "USD", October, null, other.Version)));
+
+        Assert.Empty((await _insurance.SetTariffsAsync(_provider.Id, [])).Tariffs!);
+        await _tariffs.DeleteScheduleAsync(_schedule);
     }
 
     [Fact]

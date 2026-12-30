@@ -47,13 +47,13 @@ public sealed class InsuranceWebController(IHttpClientFactory f) : AppController
         return RedirectToAction(nameof(Providers));
     }
 
-    [HttpPost("providers/{id:guid}/tariff")]
+    [HttpPost("providers/{id:guid}/tariffs")]
     [RequireSession(UserRoles.Admin)]
-    public async Task<IActionResult> SetTariff(Guid id, [FromForm] Guid? tariffScheduleId, CancellationToken cancellationToken)
+    public async Task<IActionResult> SetTariffs(Guid id, [FromForm] Guid[]? tariffScheduleIds, CancellationToken cancellationToken)
     {
-        using var response = await Api().PutAsJsonAsync($"/api/insurance/providers/{id}/tariff", new SetProviderTariffRequest(tariffScheduleId), cancellationToken);
-        if (response.IsSuccessStatusCode) TempData["SuccessMessage"] = "Tariff saved. Claims that were filed already stay as they are.";
-        else TempData["Error"] = await ApiErrorAsync(response, "The tariff could not be saved.", cancellationToken);
+        using var response = await Api().PutAsJsonAsync($"/api/insurance/providers/{id}/tariffs", new SetProviderTariffsRequest(tariffScheduleIds), cancellationToken);
+        if (response.IsSuccessStatusCode) TempData["SuccessMessage"] = "Tariffs saved. Claims that were filed already stay as they are.";
+        else TempData["Error"] = await ApiErrorAsync(response, "The tariffs could not be saved.", cancellationToken);
         return RedirectToAction(nameof(Providers));
     }
 

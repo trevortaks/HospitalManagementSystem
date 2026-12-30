@@ -46,7 +46,7 @@ public sealed class TariffWorkflowTests() : WebWorkflow("Africa/Harare")
         // It becomes a charge item for half as much again, and the tariff of the insurer.
         Assert.Contains("1 charge item added.", await boss.SubmitAsync(tariff, $"{tariff}/charge-items", ("itemIds", code.ToString()), ("markupPercent", "50"), ("returnUrl", tariff)));
         Assert.Contains("90050 (Medical)", await boss.OpenAsync("/billing/charge-items"));
-        Assert.Contains("Tariff saved.", await boss.SubmitAsync("/insurance/providers", $"/insurance/providers/{fund.Id}/tariff", ("tariffScheduleId", schedule.Id.ToString())));
+        Assert.Contains("Tariffs saved.", await boss.SubmitAsync("/insurance/providers", $"/insurance/providers/{fund.Id}/tariffs", ("tariffScheduleIds", schedule.Id.ToString())));
         Assert.Contains("pays by this tariff", await boss.SubmitAsync(tariff, $"{tariff}/delete"));
 
         ChargeItem item;

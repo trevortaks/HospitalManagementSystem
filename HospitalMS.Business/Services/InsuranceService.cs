@@ -1,17 +1,18 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Common.Time;
 using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace HospitalMS.Business.Services;
 
-public sealed class InsuranceService(HospitalDbContext dbContext) : IInsuranceService
+public sealed class InsuranceService(HospitalDbContext dbContext, HospitalClock clock) : IInsuranceService
 {
     // ── Providers ────────────────────────────────────────────────────────────
 
     public async Task<IReadOnlyList<InsuranceProviderResponse>> GetAllProvidersAsync(bool? activeOnly = null, CancellationToken cancellationToken = default)
     {
-        var query = dbContext.InsuranceProviders.AsNoTracking().Include(p => p.TariffSchedule).AsQueryable();
+        var query = dbContext.InsuranceProviders.AsNoTracking().Include(p => p.Tariffs).ThenInclude(t => t.TariffSchedule).AsQueryable();
         if (activeOnly == true) query = query.Where(p => p.IsActive);
         var providers = await query.OrderBy(p => p.Name).ToListAsync(cancellationToken);
         return providers.Select(ToProviderResponse).ToArray();
@@ -19,7 +20,7 @@ public sealed class InsuranceService(HospitalDbContext dbContext) : IInsuranceSe
 
     public async Task<InsuranceProviderResponse?> GetProviderByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var provider = await dbContext.InsuranceProviders.AsNoTracking().Include(p => p.TariffSchedule)
+        var provider = await dbContext.InsuranceProviders.AsNoTracking().Include(p => p.Tariffs).ThenInclude(t => t.TariffSchedule)
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
         return provider is null ? null : ToProviderResponse(provider);
     }
@@ -40,20 +41,26 @@ public sealed class InsuranceService(HospitalDbContext dbContext) : IInsuranceSe
 
     public async Task<InsuranceProviderResponse> ToggleProviderActiveAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var provider = await dbContext.InsuranceProviders.Include(p => p.TariffSchedule).FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
+        var provider = await dbContext.InsuranceProviders.Include(p => p.Tariffs).ThenInclude(t => t.TariffSchedule).FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
             ?? throw new KeyNotFoundException($"Insurance provider '{id}' not found.");
         provider.IsActive = !provider.IsActive;
         await dbContext.SaveChangesAsync(cancellationToken);
         return ToProviderResponse(provider);
     }
 
-    public async Task<InsuranceProviderResponse> SetTariffAsync(Guid providerId, Guid? tariffScheduleId, CancellationToken cancellationToken = default)
+    public async Task<InsuranceProviderResponse> SetTariffsAsync(Guid providerId, IReadOnlyList<Guid> tariffScheduleIds, CancellationToken cancellationToken = default)
     {
-        var provider = await dbContext.InsuranceProviders.FindAsync([providerId], cancellationToken)
+        var provider = await dbContext.InsuranceProviders.Include(p => p.Tariffs).FirstOrDefaultAsync(p => p.Id == providerId, cancellationToken)
             ?? throw new KeyNotFoundException($"Insurance provider '{providerId}' not found.");
-        if (tariffScheduleId is not null && !await dbContext.TariffSchedules.AnyAsync(s => s.Id == tariffScheduleId, cancellationToken))
-            throw new ArgumentException("This tariff does not exist any more.");
-        provider.TariffScheduleId = tariffScheduleId;
+        var ids = tariffScheduleIds.Distinct().ToList();
+        var schedules = await dbContext.TariffSchedules.AsNoTracking().Where(s => ids.Contains(s.Id)).ToListAsync(cancellationToken);
+        if (schedules.Count != ids.Count) throw new ArgumentException("One of these tariffs does not exist any more.");
+        if (schedules.GroupBy(s => s.EffectiveFrom).FirstOrDefault(g => g.Count() > 1) is { } same)
+            throw new ArgumentException($"{string.Join(" and ", same.Select(s => s.Name).Order())} count from the same day. Choose one of them.");
+
+        foreach (var old in provider.Tariffs.Where(t => !ids.Contains(t.TariffScheduleId)).ToList()) provider.Tariffs.Remove(old);
+        foreach (var id in ids.Except(provider.Tariffs.Select(t => t.TariffScheduleId)).ToList())
+            provider.Tariffs.Add(new InsuranceProviderTariff { ProviderId = providerId, TariffScheduleId = id });
         await dbContext.SaveChangesAsync(cancellationToken);
         return (await GetProviderByIdAsync(providerId, cancellationToken))!;
     }
@@ -64,7 +71,7 @@ public sealed class InsuranceService(HospitalDbContext dbContext) : IInsuranceSe
     {
         var records = await dbContext.PatientInsurances
             .AsNoTracking()
-            .Include(pi => pi.Provider).ThenInclude(p => p.TariffSchedule)
+            .Include(pi => pi.Provider).ThenInclude(p => p.Tariffs).ThenInclude(t => t.TariffSchedule)
             .Where(pi => pi.PatientId == patientId)
             .OrderByDescending(pi => pi.IsPrimary)
             .ThenBy(pi => pi.CreatedAtUtc)
@@ -93,7 +100,7 @@ public sealed class InsuranceService(HospitalDbContext dbContext) : IInsuranceSe
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return ToPatientInsuranceResponse(await dbContext.PatientInsurances
-            .AsNoTracking().Include(pi => pi.Provider).ThenInclude(p => p.TariffSchedule)
+            .AsNoTracking().Include(pi => pi.Provider).ThenInclude(p => p.Tariffs).ThenInclude(t => t.TariffSchedule)
             .FirstAsync(pi => pi.Id == record.Id, cancellationToken));
     }
 
@@ -107,7 +114,7 @@ public sealed class InsuranceService(HospitalDbContext dbContext) : IInsuranceSe
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return ToPatientInsuranceResponse(await dbContext.PatientInsurances
-            .AsNoTracking().Include(pi => pi.Provider).ThenInclude(p => p.TariffSchedule)
+            .AsNoTracking().Include(pi => pi.Provider).ThenInclude(p => p.Tariffs).ThenInclude(t => t.TariffSchedule)
             .FirstAsync(pi => pi.Id == patientInsuranceId, cancellationToken));
     }
 
@@ -120,16 +127,16 @@ public sealed class InsuranceService(HospitalDbContext dbContext) : IInsuranceSe
         return (await GetPatientInsuranceAsync(record.PatientId, cancellationToken)).Single(r => r.Id == patientInsuranceId);
     }
 
-    /// <summary>The plan as the tariff writes it. Without a tariff any name is kept.</summary>
+    /// <summary>The plan as the insurer's tariffs write it. Without a tariff any name is kept.</summary>
     private async Task<string?> CheckPlanAsync(Guid providerId, string? plan, CancellationToken cancellationToken)
     {
         plan = FinanceRules.Text(plan, 50);
         if (plan is null) return null;
-        var plans = await dbContext.InsuranceProviders.Where(p => p.Id == providerId && p.TariffSchedule != null)
-            .Select(p => p.TariffSchedule!.Plans).FirstOrDefaultAsync(cancellationToken);
-        if (plans is not { Length: > 0 }) return plan;
+        var plans = Plans(await dbContext.InsuranceProviderTariffs.AsNoTracking().Include(t => t.TariffSchedule)
+            .Where(t => t.ProviderId == providerId).ToListAsync(cancellationToken));
+        if (plans.Count == 0) return plan;
         return plans.FirstOrDefault(p => string.Equals(p, plan, StringComparison.OrdinalIgnoreCase))
-            ?? throw new ArgumentException($"The tariff of this insurer has no plan \"{plan}\". It has: {string.Join(", ", plans)}.");
+            ?? throw new ArgumentException($"This insurer has no plan \"{plan}\". It has: {string.Join(", ", plans)}.");
     }
 
     public async Task DeletePatientInsuranceAsync(Guid patientInsuranceId, CancellationToken cancellationToken = default)
@@ -201,13 +208,18 @@ public sealed class InsuranceService(HospitalDbContext dbContext) : IInsuranceSe
     public async Task<ClaimForm> PreviewClaimAsync(Guid invoiceId, Guid patientInsuranceId, CancellationToken cancellationToken = default)
     {
         var invoice = await FindInvoiceAsync(invoiceId, cancellationToken);
-        var policy = await dbContext.PatientInsurances.AsNoTracking().Include(pi => pi.Provider).ThenInclude(p => p.TariffSchedule)
+        var policy = await dbContext.PatientInsurances.AsNoTracking().Include(pi => pi.Provider).ThenInclude(p => p.Tariffs).ThenInclude(t => t.TariffSchedule)
             .FirstOrDefaultAsync(pi => pi.Id == patientInsuranceId, cancellationToken)
             ?? throw new KeyNotFoundException($"Patient insurance '{patientInsuranceId}' not found.");
         if (policy.PatientId != invoice.PatientId)
             throw new InvalidOperationException("The insurance policy does not belong to the invoiced patient.");
 
-        var schedule = policy.Provider.TariffSchedule;
+        var treated = await TreatmentDayAsync(invoice, cancellationToken);
+        // The policy counts on its last day, and a claim may be filed after it.
+        if (policy.ExpiresAt is { } expires && DateOnly.FromDateTime(expires) < treated)
+            throw new InvalidOperationException($"This policy expired on {expires.ToString(clock.DateFormat)}, before the treatment on {treated.ToString(clock.DateFormat)}.");
+
+        var schedule = policy.Provider.Tariffs.Select(t => t.TariffSchedule).Where(s => s.EffectiveFrom <= treated).MaxBy(s => s.EffectiveFrom);
         var currency = invoice.Status == InvoiceStatus.Draft ? await dbContext.GetCurrencyAsync(cancellationToken) : invoice.Profile?.Currency;
         var lines = await dbContext.CompareAsync(invoice, schedule, policy.Plan, currency, cancellationToken);
         return await ToFormAsync(null, invoice, policy, schedule?.Name, policy.Plan, lines, cancellationToken);
@@ -219,6 +231,14 @@ public sealed class InsuranceService(HospitalDbContext dbContext) : IInsuranceSe
             .FirstOrDefaultAsync(c => c.Id == claimId, cancellationToken) ?? throw new KeyNotFoundException($"Insurance claim '{claimId}' not found.");
         return await ToFormAsync(claim, await FindInvoiceAsync(claim.InvoiceId, cancellationToken), claim.PatientInsurance, claim.TariffName, claim.Plan,
             [.. claim.Lines.OrderBy(l => l.Position).Select(l => new ClaimLineResponse(l.TariffCode, l.Description, l.Quantity, l.Charged, l.Tariff, l.Note))], cancellationToken);
+    }
+
+    /// <summary>The day the visit or stay began. An invoice without one was made on the day itself, as far as anyone knows.</summary>
+    private async Task<DateOnly> TreatmentDayAsync(Invoice invoice, CancellationToken cancellationToken)
+    {
+        var started = await dbContext.ClinicalEncounters.Where(e => e.Id == invoice.EncounterId)
+            .Select(e => (DateTime?)e.StartedAtUtc).FirstOrDefaultAsync(cancellationToken);
+        return clock.LocalDate(started ?? invoice.CreatedAtUtc);
     }
 
     private async Task<Invoice> FindInvoiceAsync(Guid id, CancellationToken cancellationToken) =>
@@ -278,14 +298,19 @@ public sealed class InsuranceService(HospitalDbContext dbContext) : IInsuranceSe
         foreach (var e in existing) e.IsPrimary = false;
     }
 
+    /// <summary>Those of the latest tariff first.</summary>
+    private static IReadOnlyList<string> Plans(IEnumerable<InsuranceProviderTariff> tariffs) =>
+        [.. tariffs.OrderByDescending(t => t.TariffSchedule.EffectiveFrom).SelectMany(t => t.TariffSchedule.Plans).Distinct(StringComparer.OrdinalIgnoreCase)];
+
     private static InsuranceProviderResponse ToProviderResponse(InsuranceProvider p) =>
         new(p.Id, p.Name, p.ContactPhone, p.ContactEmail, p.Address, p.IsActive, p.CreatedAtUtc,
-            p.TariffScheduleId, p.TariffSchedule?.Name, p.TariffSchedule?.Plans);
+            [.. p.Tariffs.Select(t => t.TariffSchedule).OrderByDescending(s => s.EffectiveFrom).Select(s => new ProviderTariffResponse(s.Id, s.Name, s.EffectiveFrom))],
+            Plans(p.Tariffs));
 
     private static PatientInsuranceResponse ToPatientInsuranceResponse(PatientInsurance pi) =>
         new(pi.Id, pi.PatientId, pi.ProviderId, pi.Provider.Name,
             pi.PolicyNumber, pi.GroupNumber, pi.IsPrimary,
-            pi.ExpiresAt, pi.IsActive, pi.CreatedAtUtc, pi.Plan, pi.Provider.TariffSchedule?.Plans);
+            pi.ExpiresAt, pi.IsActive, pi.CreatedAtUtc, pi.Plan, Plans(pi.Provider.Tariffs));
 
     private static InsuranceClaimResponse ToClaimResponse(InsuranceClaim c) =>
         new(c.Id, c.InvoiceId, c.Invoice.InvoiceNumber,

@@ -66,7 +66,7 @@
     }
     else if (!filed)
     {
-        <p class="pf-hint no-print mb-0">No tariff is set for @Model.ProviderName. An Admin chooses it under <a asp-controller="InsuranceWeb" asp-action="Providers">Insurance</a>.</p>
+        <p class="pf-hint no-print mb-0">@Model.ProviderName has no tariff for the day of treatment. An Admin chooses its tariffs under <a asp-controller="InsuranceWeb" asp-action="Providers">Insurance</a>.</p>
     }
     <partial name="_DocumentFoot" model="issuer" />
 </article>

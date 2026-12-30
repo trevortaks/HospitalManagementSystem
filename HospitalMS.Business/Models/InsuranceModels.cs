@@ -1,5 +1,7 @@
 namespace HospitalMS.Business.Models;
 
+/// <param name="Tariffs">What it pays by, the latest first.</param>
+/// <param name="Plans">The plans of all its tariffs.</param>
 public sealed record InsuranceProviderResponse(
     Guid Id,
     string Name,
@@ -8,9 +10,10 @@ public sealed record InsuranceProviderResponse(
     string? Address,
     bool IsActive,
     DateTime CreatedAtUtc,
-    Guid? TariffScheduleId = null,
-    string? TariffName = null,
+    IReadOnlyList<ProviderTariffResponse>? Tariffs = null,
     IReadOnlyList<string>? Plans = null);
+
+public sealed record ProviderTariffResponse(Guid Id, string Name, DateOnly EffectiveFrom);
 
 public sealed record CreateInsuranceProviderRequest(
     string Name,

@@ -42,8 +42,8 @@ public sealed class TariffService(HospitalDbContext dbContext) : ITariffService
         var ids = schedules.Select(s => s.Id).ToList();
         var counts = (await dbContext.TariffItems.Where(i => ids.Contains(i.ScheduleId)).GroupBy(i => new { i.ScheduleId, i.Section })
             .Select(g => new { g.Key.ScheduleId, g.Key.Section, Count = g.Count() }).ToListAsync(cancellationToken)).ToLookup(c => c.ScheduleId);
-        var insurers = (await dbContext.InsuranceProviders.Where(p => p.TariffScheduleId != null).OrderBy(p => p.Name)
-            .Select(p => new { p.TariffScheduleId, p.Name }).ToListAsync(cancellationToken)).ToLookup(p => p.TariffScheduleId!.Value, p => p.Name);
+        var insurers = (await dbContext.InsuranceProviders.SelectMany(p => p.Tariffs, (p, t) => new { t.TariffScheduleId, p.Name })
+            .ToListAsync(cancellationToken)).OrderBy(p => p.Name).ToLookup(p => p.TariffScheduleId, p => p.Name);
         var currency = await dbContext.GetCurrencyAsync(cancellationToken);
         return [.. schedules.Select(s => new TariffScheduleResponse(
             s.Id, s.Version, s.Name, s.Currency, s.EffectiveFrom, s.ExchangeRate, s.ExchangeRateSetAtUtc, s.Plans, s.LastImport,
@@ -78,6 +78,12 @@ public sealed class TariffService(HospitalDbContext dbContext) : ITariffService
         if (await dbContext.TariffSchedules.AnyAsync(s => s.Id != schedule.Id && s.Name.ToLower() == name.ToLower(), cancellationToken))
             throw new ArgumentException($"There is a tariff called \"{name}\" already.");
 
+        if (request.EffectiveFrom != schedule.EffectiveFrom && await dbContext.InsuranceProviders
+                .Where(p => p.Tariffs.Any(t => t.TariffScheduleId == schedule.Id)
+                    && p.Tariffs.Any(t => t.TariffScheduleId != schedule.Id && t.TariffSchedule.EffectiveFrom == request.EffectiveFrom))
+                .Select(p => p.Name).FirstOrDefaultAsync(cancellationToken) is { } insurer)
+            throw new ArgumentException($"{insurer} has another tariff that counts from that day.");
+
         // The day says how old the rate is, so it moves only with the rate.
         if (request.ExchangeRate != schedule.ExchangeRate) schedule.ExchangeRateSetAtUtc = request.ExchangeRate is null ? null : DateTime.UtcNow;
         (schedule.Name, schedule.Currency, schedule.EffectiveFrom, schedule.ExchangeRate) = (name, request.Currency, request.EffectiveFrom, request.ExchangeRate);
@@ -86,8 +92,8 @@ public sealed class TariffService(HospitalDbContext dbContext) : ITariffService
     public async Task DeleteScheduleAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var schedule = await FindAsync(id, cancellationToken);
-        if (await dbContext.InsuranceProviders.Where(p => p.TariffScheduleId == id).Select(p => p.Name).FirstOrDefaultAsync(cancellationToken) is { } name)
-            throw new InvalidOperationException($"{name} pays by this tariff. Choose another one there first.");
+        if (await dbContext.InsuranceProviders.Where(p => p.Tariffs.Any(t => t.TariffScheduleId == id)).Select(p => p.Name).FirstOrDefaultAsync(cancellationToken) is { } name)
+            throw new InvalidOperationException($"{name} pays by this tariff. Take it away there first.");
         dbContext.TariffSchedules.Remove(schedule); // its codes go with it; filed claims keep their own copy
         await dbContext.SaveChangesAsync(cancellationToken);
     }

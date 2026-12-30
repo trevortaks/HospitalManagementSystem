@@ -34,6 +34,10 @@ internal static class TariffPricing
             .Where(i => i.ScheduleId == schedule.Id && codes.Contains(i.Code)).ToListAsync(cancellationToken);
         var listed = items.ToLookup(i => (i.Section, i.Code));
         var rate = schedule?.Rate(currency);
+        // Another tariff of the insurer may write the plan differently, or not have it.
+        var known = schedule?.Plans.FirstOrDefault(p => string.Equals(p, plan, StringComparison.OrdinalIgnoreCase));
+        var otherPlan = plan is not null && known is null && schedule is { Plans.Length: > 0 } ? $"The tariff has no plan \"{plan}\"; this is for {schedule.Plans[0]}" : null;
+        plan = known;
 
         return [.. lines.OrderBy(l => l.ChargeItem.TariffCode ?? "~", StringComparer.Ordinal).ThenBy(l => l.Description, StringComparer.Ordinal).ThenBy(l => l.Id)
             .Select(l => (Line: l, Charged: shares[l.Id] - credited.GetValueOrDefault(l.Id))).Where(l => l.Charged > 0)
@@ -47,7 +51,7 @@ internal static class TariffPricing
         (decimal? Amount, string? Note) Find(ChargeItem charge)
         {
             if (charge.TariffCode is null) return (null, "The charge item has no tariff code");
-            if (schedule is null) return (null, "No tariff is set for this insurer");
+            if (schedule is null) return (null, "The insurer has no tariff for the day of treatment");
             var found = listed[(charge.TariffSection!, charge.TariffCode)].ToList();
             if (found.Count == 0) return (null, "The code is not in the tariff");
             // A code with several lines: the one that was chosen, otherwise the careful guess.
@@ -56,7 +60,7 @@ internal static class TariffPricing
             item ??= found.OrderBy(i => i.For(plan) ?? decimal.MaxValue).First();
             if (item.For(plan) is not { } amount) return (null, item.Note is { } note ? $"No amount in the tariff: {note}" : "No amount in the tariff");
             if (rate is null) return (null, "The tariff has no exchange rate");
-            return (amount, guessed ? "The code is listed more than once; this is the lowest amount" : null);
+            return (amount, guessed ? "The code is listed more than once; this is the lowest amount" : otherPlan);
         }
     }
 }

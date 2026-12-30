@@ -54,6 +54,7 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
     public DbSet<TariffSchedule> TariffSchedules => Set<TariffSchedule>();
     public DbSet<TariffItem> TariffItems => Set<TariffItem>();
     public DbSet<InsuranceProvider> InsuranceProviders => Set<InsuranceProvider>();
+    public DbSet<InsuranceProviderTariff> InsuranceProviderTariffs => Set<InsuranceProviderTariff>();
     public DbSet<PatientInsurance> PatientInsurances => Set<PatientInsurance>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceLineItem> InvoiceLineItems => Set<InvoiceLineItem>();
@@ -757,7 +758,13 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.Property(p => p.ContactPhone).HasMaxLength(30);
             entity.Property(p => p.ContactEmail).HasMaxLength(256);
             entity.Property(p => p.Address).HasMaxLength(500);
-            entity.HasOne(p => p.TariffSchedule).WithMany().HasForeignKey(p => p.TariffScheduleId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<InsuranceProviderTariff>(entity =>
+        {
+            entity.HasKey(t => new { t.ProviderId, t.TariffScheduleId });
+            entity.HasOne<InsuranceProvider>().WithMany(p => p.Tariffs).HasForeignKey(t => t.ProviderId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(t => t.TariffSchedule).WithMany().HasForeignKey(t => t.TariffScheduleId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<PatientInsurance>(entity =>

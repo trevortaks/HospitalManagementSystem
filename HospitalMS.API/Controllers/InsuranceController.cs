@@ -41,10 +41,10 @@ public sealed class InsuranceController(IInsuranceService insuranceService) : Co
         catch (KeyNotFoundException) { return NotFound(); }
     }
 
-    [HttpPut("providers/{id:guid}/tariff")]
+    [HttpPut("providers/{id:guid}/tariffs")]
     [RoleBasedAuth(UserRoles.Admin)]
-    public async Task<IActionResult> SetTariff(Guid id, [FromBody] SetProviderTariffRequest request, CancellationToken cancellationToken)
-        => Ok(await insuranceService.SetTariffAsync(id, request.TariffScheduleId, cancellationToken));
+    public async Task<IActionResult> SetTariffs(Guid id, [FromBody] SetProviderTariffsRequest request, CancellationToken cancellationToken)
+        => Ok(await insuranceService.SetTariffsAsync(id, request.TariffScheduleIds ?? [], cancellationToken));
 
     // Patient insurance
     [HttpPut("patient/{id:guid}/plan")]
