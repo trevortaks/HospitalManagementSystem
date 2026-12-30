@@ -7,6 +7,8 @@ public sealed class PatientInsurance
     public Guid ProviderId { get; set; }
     public string PolicyNumber { get; set; } = string.Empty;
     public string? GroupNumber { get; set; }
+    /// <summary>The scheme, one of <see cref="TariffSchedule.Plans"/>.</summary>
+    public string? Plan { get; set; }
     public bool IsPrimary { get; set; }
     public DateTime? ExpiresAt { get; set; }
     public bool IsActive { get; set; } = true;

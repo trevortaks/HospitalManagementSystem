@@ -1,0 +1,137 @@
+@model TariffPage
+@using HospitalMS.Common.Money
+@using HospitalMS.Data.Persistence.Entities
+@{
+    var s = Model.Schedule;
+    var list = Model.Items;
+    ViewData["Title"] = s.Name;
+    ViewData["ActivePage"] = "Tariffs";
+    var canEdit = Context.Session.GetString("role") == "Admin";
+    var differs = s.Currency != Hospital.Currency;
+    string Explain(string section) => section switch
+    {
+        TariffSection.Medical => "Medical: consultations, procedures, X-ray, laboratory (ZRVS, GP tariff)",
+        TariffSection.Hospital => "Hospital: wards, theatre, emergency (TPHAU)",
+        TariffSection.Ancillary => "Ancillary: therapists, ambulance, family planning",
+        _ => section
+    };
+}
+
+<div class="page-header">
+    <div>
+        <div class="section-label"><a asp-action="Index">Tariffs</a></div>
+        <h1 class="page-header-title">@s.Name</h1>
+        <div class="page-header-subtitle">
+            In @s.Currency, from @s.EffectiveFrom.ToString(Clock.DateFormat) · @(s.Insurers.Count == 0 ? "no insurer pays by it yet" : $"used by {string.Join(", ", s.Insurers)}")
+        </div>
+    </div>
+</div>
+
+@if (s.NeedsRate)
+{
+    <div class="alert alert-warning">The amounts are in @s.Currency and the hospital works in @(Hospital.Currency ?? "a currency that is not set"). Until the exchange rate is entered, claims show the codes but no amounts.</div>
+}
+@if (TempData["ImportNotes"] is string notes)
+{
+    <div class="alert alert-info note-text" role="status">@notes</div>
+}
+
+<partial name="_ListFilter" model="@list.Filter("Code or words, e.g. 90050 or consultation…", null, new ListChoice("section", "List", "All lists", [.. TariffSection.All.Where(s.Counts.ContainsKey).Select(x => (x, x))]))" />
+
+<div class="dash-card">
+    @if (list.Result.Total == 0)
+    {
+        <div class="patients-empty">
+            <h3 class="patients-empty-title">@(s.Counts.Count == 0 ? "No codes yet" : "No codes match")</h3>
+            <p class="patients-empty-text">@(s.Counts.Count == 0 ? canEdit ? "Upload the files of this tariff below." : "An Admin uploads the files of this tariff." : "Change or clear the search.")</p>
+        </div>
+    }
+    else
+    {
+        <form asp-action="AddChargeItems" asp-route-id="@s.Id" method="post">
+            <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+            <div class="table-responsive">
+                <table class="patients-table">
+                    <thead>
+                        <tr>
+                            @if (canEdit) { <th><span class="visually-hidden">Choose</span></th> }
+                            <th sort-by="code">Code</th>
+                            <th sort-by="description">Description</th>
+                            <th sort-by="category">Category</th>
+                            <th sort-by="amount">Amount</th>
+                            @if (differs) { <th>In @(Hospital.Currency ?? "hospital currency")</th> }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var i in list.Result.Items)
+                        {
+                            <tr>
+                                @if (canEdit) { <td><input type="checkbox" name="itemIds" value="@i.Id" class="form-check-input" aria-label="Choose @i.Code" /></td> }
+                                <td><span class="pt-mrn-badge">@i.Code</span></td>
+                                <td>@if (i.Continues is not null) { <div class="patient-mrn">@i.Continues</div> }@i.Description</td>
+                                <td>@i.Section@(i.Category is null ? "" : $" · {i.Category}")</td>
+                                <td>
+                                    @if (i.Amount is { } amount) { <strong>@HospitalCurrency.Format(amount, s.Currency)</strong> } else { <text>@(i.Note ?? "—")</text> }
+                                    @foreach (var other in i.PlanAmounts.GroupBy(p => p.Value))
+                                    {
+                                        <div class="patient-mrn">@HospitalCurrency.Format(other.Key, s.Currency): @string.Join(", ", s.Plans.Where(p => other.Any(o => o.Key == p)))</div>
+                                    }
+                                </td>
+                                @if (differs) { <td>@(i.Price is { } price ? Hospital.Money(price) : "—")</td> }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (canEdit)
+            {
+                <div class="pf-footer justify-content-start align-items-center gap-2 flex-wrap">
+                    <label for="markupPercent" class="pf-label mb-0">Make the ticked codes charge items, at the tariff plus</label>
+                    <input id="markupPercent" name="markupPercent" type="number" min="0" max="1000" step="0.01" value="0" class="pf-input" style="width:6rem" />
+                    <span>%</span>
+                    <button type="submit" class="btn-primary-dash">Add</button>
+                </div>
+            }
+        </form>
+        <partial name="_Pager" model="@list.Pager("code", "codes")" />
+    }
+</div>
+
+@if (canEdit)
+{
+    <div class="row g-4 mt-1 align-items-start">
+        <div class="col-lg-6">
+            <form asp-action="Import" asp-route-id="@s.Id" method="post" enctype="multipart/form-data" class="dash-card">
+                <div class="pf-section-header"><div class="pf-section-title">Upload a file</div></div>
+                <div class="pf-body">
+                    <div class="pf-field mb-3">
+                        <label class="pf-label" for="importSection">Which list is it? <span class="pf-required">*</span></label>
+                        <select id="importSection" name="section" class="pf-input" required>
+                            <option value="">Choose…</option>
+                            @foreach (var x in TariffSection.All) { <option value="@x">@Explain(x)@(s.Counts.TryGetValue(x, out var n) ? $" · {n} codes now" : "")</option> }
+                        </select>
+                    </div>
+                    <div class="pf-field">
+                        <label class="pf-label" for="importFile">File <span class="pf-required">*</span></label>
+                        <input id="importFile" name="file" type="file" class="pf-input" accept=".xlsx,.xls,.csv" required />
+                        <p class="pf-hint mb-0">Excel or CSV, as the medical aid sent it. It replaces the codes of that list in this tariff; your charge items stay as they are.</p>
+                    </div>
+                </div>
+                <div class="pf-footer"><button type="submit" class="btn-primary-dash">Upload</button></div>
+            </form>
+        </div>
+        <div class="col-lg-6">
+            <div class="dash-card">
+                <form asp-action="Save" asp-route-id="@s.Id" method="post">
+                    <div class="pf-section-header"><div class="pf-section-title">Details</div></div>
+                    <div class="pf-body"><partial name="_Fields" model="s" /></div>
+                    <div class="pf-footer">
+                        <button type="submit" form="deleteTariff" class="pf-btn-cancel" data-confirm="Delete this tariff and all its codes?">Delete</button>
+                        <button type="submit" class="btn-primary-dash">Save</button>
+                    </div>
+                </form>
+                <form id="deleteTariff" asp-action="Delete" asp-route-id="@s.Id" method="post"></form>
+            </div>
+        </div>
+    </div>
+}

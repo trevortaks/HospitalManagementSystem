@@ -32,14 +32,30 @@
             {
                 <div class="table-responsive">
                     <table class="patients-table">
-                        <thead><tr><th>Provider</th><th>Policy #</th><th>Group #</th><th>Primary</th><th>Expires</th><th class="col-actions"></th></tr></thead>
+                        <thead><tr><th>Provider</th><th>Policy #</th><th>Plan</th><th>Primary</th><th>Expires</th><th class="col-actions"></th></tr></thead>
                         <tbody>
                             @foreach (var pi in Model)
                             {
                                 <tr>
                                     <td><div class="pt-fullname">@pi.ProviderName</div></td>
-                                    <td>@pi.PolicyNumber</td>
-                                    <td>@(pi.GroupNumber ?? "—")</td>
+                                    <td>@pi.PolicyNumber@if (pi.GroupNumber is not null) { <div class="patient-mrn">Group @pi.GroupNumber</div> }</td>
+                                    <td>
+                                        @if (pi.Plans is { Count: > 0 } plans)
+                                        {
+                                            <form asp-action="SetPlan" asp-route-id="@pi.Id" method="post" class="d-flex gap-1">
+                                                <input type="hidden" name="patientId" value="@patientId" />
+                                                <select name="plan" class="form-select form-select-sm" style="min-width:8rem" aria-label="Plan of policy @pi.PolicyNumber">
+                                                    <option value="">Not known</option>
+                                                    @foreach (var plan in plans) { <option selected="@(plan == pi.Plan)">@plan</option> }
+                                                </select>
+                                                <button type="submit" class="pf-back-btn" style="font-size:.75rem;padding:.2rem .5rem">Save</button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            @(pi.Plan ?? "—")
+                                        }
+                                    </td>
                                     <td>
                                         @if (pi.IsPrimary)
                                         {
@@ -52,7 +68,7 @@
                                     </td>
                                     <td>@(pi.ExpiresAt?.ToString(Clock.DateFormat) ?? "—")</td>
                                     <td class="col-actions">
-                                        <div class="d-flex gap-1">
+                                        <div class="d-flex flex-column align-items-end gap-1">
                                             @if (!pi.IsPrimary)
                                             {
                                                 <form asp-action="SetPrimary" asp-route-id="@pi.Id" method="post" class="d-inline">
@@ -104,6 +120,13 @@
                     <div class="pf-field mb-3">
                         <label class="pf-label">Group #</label>
                         <input name="GroupNumber" class="pf-input" placeholder="Group number" />
+                    </div>
+                    <div class="pf-field mb-3">
+                        <label class="pf-label" for="coveragePlan">Plan</label>
+                        <input id="coveragePlan" name="Plan" class="pf-input" list="plans" maxlength="50" placeholder="e.g. Standard, Executive" />
+                        <datalist id="plans">
+                            @foreach (var plan in providers.SelectMany(p => p.Plans ?? []).Distinct()) { <option value="@plan"></option> }
+                        </datalist>
                     </div>
                     <div class="pf-field mb-3">
                         <label class="pf-label">Expiry Date</label>

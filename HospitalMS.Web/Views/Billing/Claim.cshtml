@@ -1,0 +1,72 @@
+@model HospitalMS.Business.Models.ClaimForm
+@using HospitalMS.Data.Persistence.Entities
+@{
+    var filed = Model.ClaimId is not null;
+    ViewData["Title"] = filed ? $"Claim {Model.ClaimNumber}" : "Compare with the tariff";
+    ViewData["ActivePage"] = "Billing";
+    var issuer = Model.Issuer ?? Hospital;
+}
+<link rel="stylesheet" href="~/css/invoice-print.css" asp-append-version="true" />
+
+<div class="page-header">
+    <div>
+        <div class="section-label">Invoice @Model.InvoiceNumber</div>
+        <h1 class="page-header-title">@(filed ? "Claim" : "Compare with the tariff")</h1>
+        @if (!filed) { <div class="page-header-subtitle">What a claim would say today. Nothing has been filed.</div> }
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="InvoiceDetail" asp-route-id="@Model.InvoiceId" class="pf-back-btn">Back to invoice</a>
+        @if (filed) { <button type="button" class="btn-primary-dash" data-print>Print</button> }
+    </div>
+</div>
+
+<article class="dash-card receipt receipt--wide" aria-label="Claim">
+    <header class="print-brand">
+        <partial name="_DocumentBrand" model="@(new DocumentBrand(issuer, filed ? "Medical aid claim" : "Estimate, not a claim"))" />
+        @if (filed)
+        {
+            <div class="text-end"><strong>@Model.ClaimNumber</strong><div class="patient-mrn">@Clock.ToLocal(Model.SubmittedAtUtc!.Value).ToString(Clock.DateFormat)</div></div>
+        }
+    </header>
+    <dl class="receipt-lines">
+        <dt>Medical aid</dt><dd>@Model.ProviderName</dd>
+        <dt>Member number</dt><dd>@Model.PolicyNumber@(string.IsNullOrEmpty(Model.GroupNumber) ? "" : $", group {Model.GroupNumber}")</dd>
+        @if (Model.Plan is not null) { <dt>Plan</dt><dd>@Model.Plan</dd> }
+        <dt>Patient</dt><dd>@Model.PatientName (@Model.PatientMrn)@(Model.DateOfBirth is { } born ? $", born {born.ToString(Clock.DateFormat)}" : "")</dd>
+        @if (Model.DoctorName is not null) { <dt>Doctor</dt><dd>@Model.DoctorName</dd> }
+        <dt>Invoice</dt><dd>@Model.InvoiceNumber, @Clock.ToLocal(Model.InvoiceDateUtc).ToString(Clock.DateFormat)</dd>
+    </dl>
+    <div class="table-responsive">
+        <table class="dash-table">
+            <thead><tr><th>Tariff code</th><th>Service</th><th class="text-end">Quantity</th><th class="text-end">Charged</th><th class="text-end no-print">Tariff</th></tr></thead>
+            <tbody>
+                @foreach (var l in Model.Lines)
+                {
+                    <tr>
+                        <td>@(l.TariffCode ?? "—")</td>
+                        <td>@l.Description@if (l.Note is not null) { <div class="patient-mrn no-print">@l.Note</div> }</td>
+                        <td class="text-end">@l.Quantity</td>
+                        <td class="text-end">@issuer.Money(l.Charged)</td>
+                        <td class="text-end no-print">@(l.Tariff is { } t ? issuer.Money(t) : "—")</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot><tr><th colspan="3">Total</th><th class="text-end">@issuer.Money(Model.Charged)</th><th class="no-print"></th></tr></tfoot>
+        </table>
+    </div>
+    @if (filed && Model.Lines.Count == 0) { <p class="pf-hint">This claim was filed before the services of a claim were recorded.</p> }
+    @if (Model.TariffName is not null)
+    {
+        <dl class="receipt-lines receipt-amounts no-print">
+            <dt class="receipt-total">Tariff pays up to</dt><dd class="receipt-total">@issuer.Money(Model.Expected)</dd>
+            <dt>Charged above the tariff</dt><dd>@issuer.Money(Model.Shortfall)</dd>
+            @if (Model.Unknown > 0) { <dt>No amount to compare with</dt><dd>@issuer.Money(Model.Unknown)</dd> }
+        </dl>
+        <p class="pf-hint no-print mb-0">By @Model.TariffName@(Model.Plan is null ? ", for the first plan because the patient's plan is not known" : ""). The limits of the member's benefits are not known here, so the medical aid may pay less.</p>
+    }
+    else if (!filed)
+    {
+        <p class="pf-hint no-print mb-0">No tariff is set for @Model.ProviderName. An Admin chooses it under <a asp-controller="InsuranceWeb" asp-action="Providers">Insurance</a>.</p>
+    }
+    <partial name="_DocumentFoot" model="issuer" />
+</article>

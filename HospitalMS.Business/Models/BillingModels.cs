@@ -7,19 +7,26 @@ public sealed record ChargeItemResponse(
     string? Category,
     decimal UnitPrice,
     bool IsActive,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    string? TariffSection = null,
+    string? TariffCode = null,
+    string? TariffName = null);
 
 public sealed record CreateChargeItemRequest(
     string Code,
     string Description,
     string? Category,
     decimal UnitPrice,
-    bool IsActive = true);
+    bool IsActive = true,
+    string? TariffSection = null,
+    string? TariffCode = null);
 
 public sealed record UpdateChargeItemRequest(
     string Description,
     string? Category,
-    decimal UnitPrice);
+    decimal UnitPrice,
+    string? TariffSection = null,
+    string? TariffCode = null);
 
 public sealed record InvoiceLineItemResponse(
     Guid Id,

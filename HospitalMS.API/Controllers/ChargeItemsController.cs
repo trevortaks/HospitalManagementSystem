@@ -1,3 +1,4 @@
+using HospitalMS.API.Infrastructure;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
@@ -9,6 +10,7 @@ namespace HospitalMS.API.Controllers;
 [ApiController]
 [Route("api/charge-items")]
 [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager)]
+[RuleErrors]
 public sealed class ChargeItemsController(IBillingService billingService) : ControllerBase
 {
     [HttpGet]

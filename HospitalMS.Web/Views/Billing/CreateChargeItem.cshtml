@@ -1,3 +1,4 @@
+@model HospitalMS.Business.Models.CreateChargeItemRequest
 @{
     ViewData["Title"] = "New Charge Item";
     ViewData["ActivePage"] = "Billing";
@@ -24,21 +25,21 @@
             <div class="pf-grid-2 mb-4">
                 <div class="pf-field">
                     <label for="Code" class="pf-label">Code <span class="pf-required">*</span></label>
-                    <input id="Code" name="Code" class="pf-input" placeholder="e.g. CONSULT-GP" required />
+                    <input id="Code" name="Code" value="@Model?.Code" maxlength="50" class="pf-input" placeholder="e.g. CONSULT-GP" required />
                 </div>
                 <div class="pf-field">
                     <label for="Category" class="pf-label">Category</label>
-                    <input id="Category" name="Category" class="pf-input" placeholder="e.g. Consultation, Lab, Radiology" />
+                    <input id="Category" name="Category" value="@Model?.Category" maxlength="100" class="pf-input" placeholder="e.g. Consultation, Lab, Radiology" />
                 </div>
             </div>
             <div class="pf-field mb-4">
                 <label for="Description" class="pf-label">Description <span class="pf-required">*</span></label>
-                <input id="Description" name="Description" class="pf-input" placeholder="Service description" required />
+                <input id="Description" name="Description" value="@Model?.Description" maxlength="500" class="pf-input" placeholder="Service description" required />
             </div>
             <div class="pf-grid-2 mb-4">
                 <div class="pf-field">
                     <label for="UnitPrice" class="pf-label">Unit Price@(Hospital.Currency is { } unit ? $" ({unit})" : "") <span class="pf-required">*</span></label>
-                    <input id="UnitPrice" name="UnitPrice" type="number" step="0.01" min="0" class="pf-input" placeholder="0.00" required />
+                    <input id="UnitPrice" name="UnitPrice" type="number" step="0.01" min="0" value="@Model?.UnitPrice.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="pf-input" placeholder="0.00" required />
                 </div>
                 <div class="pf-field d-flex align-items-end gap-2">
                     <div class="form-check form-switch" style="padding-top:2rem">
@@ -47,6 +48,7 @@
                     </div>
                 </div>
             </div>
+            <partial name="_TariffFields" model="@((Model?.TariffSection, Model?.TariffCode))" />
         </div>
         <div class="pf-footer">
             <a asp-action="ChargeItems" class="pf-btn-cancel">Cancel</a>

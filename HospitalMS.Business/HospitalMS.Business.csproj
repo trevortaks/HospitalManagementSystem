@@ -16,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="ExcelDataReader" />
     <PackageReference Include="MailKit" />
     <PackageReference Include="Otp.NET" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />

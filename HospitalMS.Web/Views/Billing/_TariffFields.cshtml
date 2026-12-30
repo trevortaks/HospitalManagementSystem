@@ -1,0 +1,16 @@
+@model (string? Section, string? Code)
+@* The code under which medical aids know a charge item. *@
+<div class="pf-grid-2">
+    <div class="pf-field">
+        <label for="TariffSection" class="pf-label">Tariff list</label>
+        <select id="TariffSection" name="TariffSection" class="pf-input">
+            <option value="">None</option>
+            @foreach (var s in HospitalMS.Data.Persistence.Entities.TariffSection.All) { <option selected="@(s == Model.Section)">@s</option> }
+        </select>
+    </div>
+    <div class="pf-field">
+        <label for="TariffCode" class="pf-label">Tariff code</label>
+        <input id="TariffCode" name="TariffCode" value="@Model.Code" class="pf-input" maxlength="20" placeholder="e.g. 90050" />
+    </div>
+</div>
+<p class="pf-hint mb-0 mt-2">Medical aids pay by this code. Your price may be higher than theirs. <a asp-controller="Tariffs" asp-action="Index">Look it up under Tariffs</a>.</p>

@@ -22,7 +22,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         var query = dbContext.ChargeItems.AsNoTracking();
         if (list.Status is ActiveState.Active or ActiveState.Inactive) query = query.Where(x => x.IsActive == (list.Status == ActiveState.Active));
         foreach (var word in Paging.Words(list.Text))
-            query = query.Where(x => x.Code.ToLower().Contains(word) || x.Description.ToLower().Contains(word) || (x.Category != null && x.Category.ToLower().Contains(word)));
+            query = query.Where(x => x.Code.ToLower().Contains(word) || x.Description.ToLower().Contains(word) || (x.TariffCode != null && x.TariffCode.Contains(word)) || (x.Category != null && x.Category.ToLower().Contains(word)));
 
         var sorted = list.Sort switch
         {
@@ -44,6 +44,10 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
 
     public async Task<ChargeItemResponse> CreateChargeItemAsync(CreateChargeItemRequest request, CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(request.Code) || string.IsNullOrWhiteSpace(request.Description))
+            throw new ArgumentException("Enter a code and a description.");
+        if (await dbContext.ChargeItems.AnyAsync(c => c.Code == request.Code, cancellationToken))
+            throw new InvalidOperationException($"There is a charge item with the code {request.Code} already.");
         var item = new ChargeItem
         {
             Code = request.Code,
@@ -52,6 +56,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
             UnitPrice = request.UnitPrice,
             IsActive = request.IsActive
         };
+        SetTariff(item, request.TariffSection, request.TariffCode);
         dbContext.ChargeItems.Add(item);
         await dbContext.SaveChangesAsync(cancellationToken);
         return ToChargeItemResponse(item);
@@ -64,8 +69,19 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         item.Description = request.Description;
         item.Category = request.Category;
         item.UnitPrice = request.UnitPrice;
+        SetTariff(item, request.TariffSection, request.TariffCode);
         await dbContext.SaveChangesAsync(cancellationToken);
         return ToChargeItemResponse(item);
+    }
+
+    /// <summary>The code need not be in a tariff: it can be known before the file of the insurer is.</summary>
+    private static void SetTariff(ChargeItem item, string? section, string? code)
+    {
+        code = FinanceRules.Text(code, 20);
+        if (code is null) section = null;
+        else if (!TariffSection.All.Contains(section)) throw new ArgumentException("Choose the tariff list that the tariff code is from.");
+        if (item.TariffCode != code || item.TariffSection != section) item.TariffName = null; // belonged to the former code
+        (item.TariffSection, item.TariffCode) = (section, code);
     }
 
     public async Task<ChargeItemResponse> ToggleChargeItemActiveAsync(Guid id, CancellationToken cancellationToken = default)
@@ -399,7 +415,7 @@ public sealed class BillingService(HospitalDbContext dbContext) : IBillingServic
         await FindInvoiceAsync(id, cancellationToken) ?? throw new KeyNotFoundException($"Invoice '{id}' was not found.");
 
     private static ChargeItemResponse ToChargeItemResponse(ChargeItem c) =>
-        new(c.Id, c.Code, c.Description, c.Category, c.UnitPrice, c.IsActive, c.CreatedAtUtc);
+        new(c.Id, c.Code, c.Description, c.Category, c.UnitPrice, c.IsActive, c.CreatedAtUtc, c.TariffSection, c.TariffCode, c.TariffName);
 
     private static InvoiceResponse ToInvoiceResponse(Invoice i) => new(
         i.Id, i.InvoiceNumber,

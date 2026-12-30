@@ -209,9 +209,40 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
     [RequireSession(UserRoles.Admin)]
     public async Task<IActionResult> CreateChargeItem(CreateChargeItemRequest request, CancellationToken cancellationToken)
     {
-        var client = Api();
-        await client.PostAsJsonAsync("/api/charge-items", request, cancellationToken);
-        return RedirectToAction(nameof(ChargeItems));
+        using var response = await Api().PostAsJsonAsync("/api/charge-items", request, cancellationToken);
+        if (response.IsSuccessStatusCode)
+        {
+            TempData["SuccessMessage"] = "Charge item added.";
+            return RedirectToAction(nameof(ChargeItems));
+        }
+        TempData["Error"] = await ApiErrorAsync(response, "The charge item could not be added.", cancellationToken);
+        ViewData["Title"] = "New Charge Item";
+        ViewData["ActivePage"] = "Billing";
+        return View(request);
+    }
+
+    [HttpGet("charge-items/{id:guid}/edit")]
+    [RequireSession(UserRoles.Admin)]
+    public async Task<IActionResult> EditChargeItem(Guid id, CancellationToken cancellationToken)
+    {
+        using var response = await Api().GetAsync($"/api/charge-items/{id}", cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return NotFound();
+        response.EnsureSuccessStatusCode();
+        return View(await response.Content.ReadFromJsonAsync<ChargeItemResponse>(cancellationToken));
+    }
+
+    [HttpPost("charge-items/{id:guid}/edit")]
+    [RequireSession(UserRoles.Admin)]
+    public async Task<IActionResult> EditChargeItem(Guid id, UpdateChargeItemRequest request, CancellationToken cancellationToken)
+    {
+        using var response = await Api().PutAsJsonAsync($"/api/charge-items/{id}", request, cancellationToken);
+        if (response.IsSuccessStatusCode)
+        {
+            TempData["SuccessMessage"] = "Charge item saved. Lines already on invoices keep their price.";
+            return RedirectToAction(nameof(ChargeItems));
+        }
+        TempData["Error"] = await ApiErrorAsync(response, "The charge item could not be saved.", cancellationToken);
+        return RedirectToAction(nameof(EditChargeItem), new { id });
     }
 
     [HttpPost("charge-items/{id:guid}/toggle")]
@@ -223,6 +254,27 @@ public sealed class BillingController(IHttpClientFactory f) : AppController(f)
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
+
+    /// <summary>What the insurer lists for the services of an invoice, before anything is claimed.</summary>
+    [HttpGet("invoices/{id:guid}/claims/preview")]
+    [RequireSession(UserRoles.Admin, UserRoles.AccountsManager)]
+    public Task<IActionResult> PreviewClaim(Guid id, [FromQuery] Guid patientInsuranceId, CancellationToken cancellationToken) =>
+        ShowClaimAsync($"/api/insurance/claims/preview?invoiceId={id}&patientInsuranceId={patientInsuranceId}", id, cancellationToken);
+
+    [HttpGet("invoices/{id:guid}/claims/{claimId:guid}")]
+    [RequireSession(UserRoles.Admin, UserRoles.AccountsManager)]
+    public Task<IActionResult> Claim(Guid id, Guid claimId, CancellationToken cancellationToken) =>
+        ShowClaimAsync($"/api/insurance/claims/{claimId}/form", id, cancellationToken);
+
+    private async Task<IActionResult> ShowClaimAsync(string url, Guid invoiceId, CancellationToken cancellationToken)
+    {
+        using var response = await Api().GetAsync(url, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) return NotFound();
+        if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ClaimForm>(cancellationToken) is { } form)
+            return form.InvoiceId == invoiceId ? View("Claim", form) : NotFound();
+        TempData["Error"] = await ApiErrorAsync(response, "The claim could not be shown.", cancellationToken);
+        return RedirectToAction(nameof(InvoiceDetail), new { id = invoiceId });
+    }
 
     [HttpPost("invoices/{id:guid}/claims")]
     public async Task<IActionResult> FileClaim(Guid id, Guid patientInsuranceId, string? claimNumber, CancellationToken cancellationToken)

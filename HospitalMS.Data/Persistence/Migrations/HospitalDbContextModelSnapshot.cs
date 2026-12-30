@@ -636,6 +636,18 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("TariffCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("TariffName")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("TariffSection")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<decimal>("UnitPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
@@ -1445,6 +1457,10 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Property<Guid>("PatientInsuranceId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Plan")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<string>("RejectionReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -1460,6 +1476,10 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Property<DateTime>("SubmittedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("TariffName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ClaimNumber")
@@ -1470,6 +1490,50 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.HasIndex("PatientInsuranceId");
 
                     b.ToTable("InsuranceClaims");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.InsuranceClaimLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Charged")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("ClaimId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("Tariff")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("TariffCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClaimId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("InsuranceClaimLine");
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.InsuranceProvider", b =>
@@ -1501,7 +1565,12 @@ namespace HospitalMS.Data.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid?>("TariffScheduleId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("TariffScheduleId");
 
                     b.ToTable("InsuranceProviders");
                 });
@@ -2495,6 +2564,10 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Property<Guid>("PatientId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Plan")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<string>("PolicyNumber")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -3324,6 +3397,108 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Suppliers");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.TariffItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Continues")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PlanAmounts")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid>("ScheduleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Section")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ScheduleId", "Section", "Code");
+
+                    b.ToTable("TariffItems");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.TariffSchedule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("ExchangeRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<DateTime?>("ExchangeRateSetAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastImport")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.PrimitiveCollection<string[]>("Plans")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("TariffSchedules");
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.User", b =>
@@ -4213,6 +4388,25 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Navigation("PatientInsurance");
                 });
 
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.InsuranceClaimLine", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.InsuranceClaim", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("ClaimId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.InsuranceProvider", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.TariffSchedule", "TariffSchedule")
+                        .WithMany()
+                        .HasForeignKey("TariffScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("TariffSchedule");
+                });
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.InventoryItem", b =>
                 {
                     b.HasOne("HospitalMS.Data.Persistence.Entities.InventoryCategory", "Category")
@@ -4942,6 +5136,17 @@ namespace HospitalMS.Data.Persistence.Migrations
                     b.Navigation("PerformedByUser");
                 });
 
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.TariffItem", b =>
+                {
+                    b.HasOne("HospitalMS.Data.Persistence.Entities.TariffSchedule", "Schedule")
+                        .WithMany()
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Schedule");
+                });
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.User", b =>
                 {
                     b.HasOne("HospitalMS.Data.Persistence.Entities.Patient", "LinkedPatient")
@@ -5079,6 +5284,11 @@ namespace HospitalMS.Data.Persistence.Migrations
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.ImagingRequest", b =>
                 {
                     b.Navigation("Report");
+                });
+
+            modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.InsuranceClaim", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.InventoryCategory", b =>

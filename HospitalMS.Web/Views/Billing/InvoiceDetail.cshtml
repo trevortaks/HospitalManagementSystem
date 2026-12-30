@@ -292,7 +292,7 @@
                 <div style="padding:.6rem 1.5rem;border-bottom:1px solid var(--border-color)">
                     <div class="d-flex justify-content-between align-items-start gap-2">
                         <div>
-                            <div style="font-size:.85rem;font-weight:600;color:var(--text-primary)">@c.ClaimNumber</div>
+                            <a asp-action="Claim" asp-route-id="@Model.Id" asp-route-claimId="@c.Id" style="font-size:.85rem;font-weight:600">@c.ClaimNumber</a>
                             <div style="font-size:.78rem;color:var(--text-muted)">@c.ProviderName · @c.PolicyNumber</div>
                         </div>
                         <span class="appt-status-badge @ClaimClass(c.Status)" style="font-size:.7rem">@c.Status</span>
@@ -332,6 +332,16 @@
             @if (!claims.Any())
             {
                 <div class="dash-card-note">No claims filed.</div>
+            }
+            @if (canManageClaims && Model.Status != InvoiceStatus.Voided && policies.Any())
+            {
+                <form asp-action="PreviewClaim" asp-route-id="@Model.Id" method="get" class="no-print" style="padding:1rem 1.5rem;border-top:1px solid var(--border-color)">
+                    <label class="section-label mb-1" for="comparePolicy">Compare with the tariff</label>
+                    <select id="comparePolicy" name="patientInsuranceId" class="form-select form-select-sm mb-2">
+                        @foreach (var p in policies) { <option value="@p.Id">@p.ProviderName · @p.PolicyNumber@(p.Plan is null ? "" : $" · {p.Plan}")</option> }
+                    </select>
+                    <button type="submit" class="btn btn-outline-primary btn-sm w-100">Show what the insurer lists</button>
+                </form>
             }
             @if (canFileClaim)
             {

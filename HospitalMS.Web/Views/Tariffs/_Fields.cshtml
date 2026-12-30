@@ -1,0 +1,24 @@
+@model HospitalMS.Business.Models.TariffScheduleResponse
+@* Null for a new one. *@
+@{ var inv = System.Globalization.CultureInfo.InvariantCulture; }
+<input type="hidden" name="Version" value="@(Model?.Version ?? 0)" />
+<div class="pf-field mb-3">
+    <label class="pf-label" for="Name">Name <span class="pf-required">*</span></label>
+    <input id="Name" name="Name" value="@Model?.Name" class="pf-input" maxlength="100" placeholder="e.g. PSMAS October 2024" required />
+</div>
+<div class="pf-field mb-3">
+    <label class="pf-label" for="Currency">Currency of the amounts <span class="pf-required">*</span></label>
+    <select id="Currency" name="Currency" class="pf-input" required>
+        <option value="">Choose…</option>
+        @foreach (var (code, name) in HospitalMS.Common.Money.HospitalCurrency.All) { <option value="@code" selected="@(code == Model?.Currency)">@code · @name</option> }
+    </select>
+</div>
+<div class="pf-field mb-3">
+    <label class="pf-label" for="EffectiveFrom">Counts from <span class="pf-required">*</span></label>
+    <input id="EffectiveFrom" name="EffectiveFrom" type="date" value="@Model?.EffectiveFrom.ToString("yyyy-MM-dd", inv)" class="pf-input" required />
+</div>
+<div class="pf-field">
+    <label class="pf-label" for="ExchangeRate">Exchange rate</label>
+    <input id="ExchangeRate" name="ExchangeRate" type="number" step="0.000001" min="0.000001" value="@Model?.ExchangeRate?.ToString("0.######", inv)" class="pf-input" />
+    <p class="pf-hint mb-0">How much of the tariff's currency is one @(Hospital.Currency ?? "unit of the hospital's currency"). Leave it empty when both are the same.@(Model?.ExchangeRateSetAtUtc is { } at ? $" Entered {Clock.ToLocal(at).ToString(Clock.DateFormat)}." : "")</p>
+</div>

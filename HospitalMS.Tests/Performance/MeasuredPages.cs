@@ -33,6 +33,7 @@ public static class MeasuredPages
         ("admin", "Invoices", "/billing/invoices"),
         ("admin", "Invoices, a search", "/billing/invoices?text=last07"),
         ("admin", "Charge items", "/billing/charge-items"),
+        ("admin", "Tariffs", "/tariffs"),
         ("admin", "New purchase order", "/supply-chain/purchase-orders/create"),
         ("admin", "Predictions", "/predictive"),
         ("admin", "Attention", "/attention"),

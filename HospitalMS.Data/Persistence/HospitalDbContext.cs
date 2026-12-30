@@ -1,6 +1,8 @@
+using System.Text.Json;
 using HospitalMS.Common.Audit;
 using HospitalMS.Data.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace HospitalMS.Data.Persistence;
@@ -49,6 +51,8 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
     public DbSet<ImagingRequest> ImagingRequests => Set<ImagingRequest>();
     public DbSet<ImagingReport> ImagingReports => Set<ImagingReport>();
     public DbSet<ChargeItem> ChargeItems => Set<ChargeItem>();
+    public DbSet<TariffSchedule> TariffSchedules => Set<TariffSchedule>();
+    public DbSet<TariffItem> TariffItems => Set<TariffItem>();
     public DbSet<InsuranceProvider> InsuranceProviders => Set<InsuranceProvider>();
     public DbSet<PatientInsurance> PatientInsurances => Set<PatientInsurance>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
@@ -699,7 +703,51 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.Property(c => c.Description).HasMaxLength(500).IsRequired();
             entity.Property(c => c.Category).HasMaxLength(100);
             entity.Property(c => c.UnitPrice).HasPrecision(18, 2);
+            entity.Property(c => c.TariffSection).HasMaxLength(20);
+            entity.Property(c => c.TariffCode).HasMaxLength(20);
+            entity.Property(c => c.TariffName).HasMaxLength(500);
             entity.HasIndex(c => c.Code).IsUnique();
+        });
+
+        modelBuilder.Entity<TariffSchedule>(entity =>
+        {
+            entity.Property(s => s.Version).IsRowVersion();
+            entity.Property(s => s.Name).HasMaxLength(100);
+            entity.Property(s => s.Currency).HasMaxLength(3);
+            entity.Property(s => s.ExchangeRate).HasPrecision(18, 6);
+            entity.Property(s => s.LastImport).HasMaxLength(500);
+            entity.HasIndex(s => s.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<TariffItem>(entity =>
+        {
+            entity.Property(i => i.Section).HasMaxLength(20);
+            entity.Property(i => i.Code).HasMaxLength(20);
+            entity.Property(i => i.Description).HasMaxLength(500);
+            entity.Property(i => i.Continues).HasMaxLength(500);
+            entity.Property(i => i.Category).HasMaxLength(200);
+            entity.Property(i => i.Amount).HasPrecision(18, 4);
+            entity.Property(i => i.Note).HasMaxLength(100);
+            entity.Property(i => i.PlanAmounts).HasColumnType("jsonb").HasConversion(
+                v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                v => JsonSerializer.Deserialize<Dictionary<string, decimal>>(v, (JsonSerializerOptions?)null) ?? new(),
+                new ValueComparer<Dictionary<string, decimal>>(
+                    (a, b) => a!.Count == b!.Count && !a.Except(b).Any(),
+                    v => v.Aggregate(0, (hash, p) => hash ^ HashCode.Combine(p.Key, p.Value)),
+                    v => new Dictionary<string, decimal>(v)));
+            entity.HasOne(i => i.Schedule).WithMany().HasForeignKey(i => i.ScheduleId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(i => new { i.ScheduleId, i.Section, i.Code });
+        });
+
+        modelBuilder.Entity<InsuranceClaimLine>(entity =>
+        {
+            entity.Property(l => l.TariffCode).HasMaxLength(20);
+            entity.Property(l => l.Description).HasMaxLength(500);
+            entity.Property(l => l.Charged).HasPrecision(18, 2);
+            entity.Property(l => l.Tariff).HasPrecision(18, 2);
+            entity.Property(l => l.Note).HasMaxLength(200);
+            entity.HasOne<InsuranceClaim>().WithMany(c => c.Lines).HasForeignKey(l => l.ClaimId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(l => new { l.ClaimId, l.Position }).IsUnique();
         });
 
         modelBuilder.Entity<InsuranceProvider>(entity =>
@@ -709,10 +757,12 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.Property(p => p.ContactPhone).HasMaxLength(30);
             entity.Property(p => p.ContactEmail).HasMaxLength(256);
             entity.Property(p => p.Address).HasMaxLength(500);
+            entity.HasOne(p => p.TariffSchedule).WithMany().HasForeignKey(p => p.TariffScheduleId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<PatientInsurance>(entity =>
         {
+            entity.Property(pi => pi.Plan).HasMaxLength(50);
             entity.HasKey(pi => pi.Id);
             entity.Property(pi => pi.PolicyNumber).HasMaxLength(100).IsRequired();
             entity.Property(pi => pi.GroupNumber).HasMaxLength(100);
@@ -933,6 +983,8 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
             entity.Property(c => c.Status).HasMaxLength(30).IsRequired();
             entity.Property(c => c.ApprovedAmount).HasPrecision(18, 2);
             entity.Property(c => c.RejectionReason).HasMaxLength(500);
+            entity.Property(c => c.TariffName).HasMaxLength(100);
+            entity.Property(c => c.Plan).HasMaxLength(50);
 
             entity.HasOne(c => c.Invoice)
                 .WithMany(i => i.Claims)

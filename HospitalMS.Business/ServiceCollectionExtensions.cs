@@ -102,6 +102,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICashierService, CashierService>();
         services.AddScoped<IFinancialReportService, FinancialReportService>();
         services.AddScoped<IInsuranceService, InsuranceService>();
+        services.AddScoped<ITariffService, TariffService>();
         services.AddScoped<IBedManagementService, BedManagementService>();
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<ISupplyChainService, SupplyChainService>();

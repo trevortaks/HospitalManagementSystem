@@ -7,7 +7,10 @@ public sealed record InsuranceProviderResponse(
     string? ContactEmail,
     string? Address,
     bool IsActive,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    Guid? TariffScheduleId = null,
+    string? TariffName = null,
+    IReadOnlyList<string>? Plans = null);
 
 public sealed record CreateInsuranceProviderRequest(
     string Name,
@@ -25,7 +28,9 @@ public sealed record PatientInsuranceResponse(
     bool IsPrimary,
     DateTime? ExpiresAt,
     bool IsActive,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    string? Plan = null,
+    IReadOnlyList<string>? Plans = null);
 
 public sealed record AddPatientInsuranceRequest(
     Guid PatientId,
@@ -33,7 +38,8 @@ public sealed record AddPatientInsuranceRequest(
     string PolicyNumber,
     string? GroupNumber = null,
     bool IsPrimary = false,
-    DateTime? ExpiresAt = null);
+    DateTime? ExpiresAt = null,
+    string? Plan = null);
 
 public sealed record InsuranceClaimResponse(
     Guid Id,

@@ -294,3 +294,21 @@ Known limits of Phase 15:
 - Notifications and the outbox are never cleaned up. How long to keep them is for the hospital to decide.
 - The bell loads with each page and when it is opened; there is no push.
 - Messages are in English.
+
+### After Phase 15: tariffs of medical aids
+- [x] Tariffs (`TariffSchedules`, `TariffItems`, `TariffService`) at `/tariffs`: one per medical aid and date, with a currency and an exchange rate. A code is unique only within its list, so each has five: Medical, Hospital, Dental, Ancillary, Medicines
+- [x] Upload of the Excel or CSV files as the medical aid sends them (`TariffFile`). It finds the columns itself, reads the amounts per plan, says which codes have no amount or are listed twice, and replaces only that one list
+- [x] Charge items carry a tariff code beside the hospital's own price, and can be made from ticked codes at the tariff plus a percentage. No tariff ever changes a price
+- [x] An insurer pays by a tariff, a patient's policy has a plan. An invoice shows, before a claim, what the insurer lists and what is charged above it
+- [x] A claim keeps its lines, codes and amounts as they were when it was filed, and prints
+
+The files belong to the medical aids and are not in this repository. Tests use made-up ones.
+
+Known limits:
+- The exchange rate is typed by hand and does not follow the market. The page shows the day it was entered.
+- "Tariff pays up to" knows nothing of a member's benefits, limits, waiting periods or authorisations.
+- Claims are printed, not sent; no medical aid's electronic interface is connected.
+- PDF files are not read; they have to become Excel or CSV first.
+- Codes that are priced by a rule ("cost + 40%", "by report") have no amount. The rule is shown.
+- Diagnosis codes, practice numbers and modifiers are not on the claim.
+- Medicines in the pharmacy's stock are not linked to tariff codes; their charge items are.

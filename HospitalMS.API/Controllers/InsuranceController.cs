@@ -1,3 +1,4 @@
+using HospitalMS.API.Infrastructure;
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Auth;
@@ -9,6 +10,7 @@ namespace HospitalMS.API.Controllers;
 [ApiController]
 [Route("api/insurance")]
 [RoleBasedAuth(UserRoles.Admin, UserRoles.AccountsManager)]
+[RuleErrors]
 public sealed class InsuranceController(IInsuranceService insuranceService) : ControllerBase
 {
     // Providers
@@ -39,7 +41,16 @@ public sealed class InsuranceController(IInsuranceService insuranceService) : Co
         catch (KeyNotFoundException) { return NotFound(); }
     }
 
+    [HttpPut("providers/{id:guid}/tariff")]
+    [RoleBasedAuth(UserRoles.Admin)]
+    public async Task<IActionResult> SetTariff(Guid id, [FromBody] SetProviderTariffRequest request, CancellationToken cancellationToken)
+        => Ok(await insuranceService.SetTariffAsync(id, request.TariffScheduleId, cancellationToken));
+
     // Patient insurance
+    [HttpPut("patient/{id:guid}/plan")]
+    public async Task<IActionResult> SetPlan(Guid id, [FromBody] SetInsurancePlanRequest request, CancellationToken cancellationToken)
+        => Ok(await insuranceService.SetPlanAsync(id, request.Plan, cancellationToken));
+
     [HttpGet("patient/{patientId:guid}")]
     public async Task<IActionResult> GetPatientInsurance(Guid patientId, CancellationToken cancellationToken)
         => Ok(await insuranceService.GetPatientInsuranceAsync(patientId, cancellationToken));
@@ -63,6 +74,14 @@ public sealed class InsuranceController(IInsuranceService insuranceService) : Co
     }
 
     // Claims
+    [HttpGet("claims/preview")]
+    public async Task<IActionResult> PreviewClaim([FromQuery] Guid invoiceId, [FromQuery] Guid patientInsuranceId, CancellationToken cancellationToken)
+        => Ok(await insuranceService.PreviewClaimAsync(invoiceId, patientInsuranceId, cancellationToken));
+
+    [HttpGet("claims/{id:guid}/form")]
+    public async Task<IActionResult> GetClaimForm(Guid id, CancellationToken cancellationToken)
+        => Ok(await insuranceService.GetClaimFormAsync(id, cancellationToken));
+
     [HttpGet("claims/{invoiceId:guid}")]
     public async Task<IActionResult> GetClaims(Guid invoiceId, CancellationToken cancellationToken)
         => Ok(await insuranceService.GetClaimsForInvoiceAsync(invoiceId, cancellationToken));

@@ -7,6 +7,9 @@ public sealed class InsuranceProvider
     public string? ContactPhone { get; set; }
     public string? ContactEmail { get; set; }
     public string? Address { get; set; }
+    /// <summary>What this insurer pays at present.</summary>
+    public Guid? TariffScheduleId { get; set; }
+    public TariffSchedule? TariffSchedule { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }

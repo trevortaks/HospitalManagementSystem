@@ -15,6 +15,7 @@ public sealed class InsuranceWebController(IHttpClientFactory f) : AppController
     {
         var client = Api();
         var providers = await client.GetFromJsonAsync<IReadOnlyList<InsuranceProviderResponse>>("/api/insurance/providers", cancellationToken) ?? [];
+        ViewBag.Tariffs = await client.GetFromJsonAsync<IReadOnlyList<TariffScheduleResponse>>("/api/tariffs", cancellationToken) ?? [];
         ViewData["Title"] = "Insurance Providers";
         ViewData["ActivePage"] = "Insurance";
         return View(providers);
@@ -46,6 +47,25 @@ public sealed class InsuranceWebController(IHttpClientFactory f) : AppController
         return RedirectToAction(nameof(Providers));
     }
 
+    [HttpPost("providers/{id:guid}/tariff")]
+    [RequireSession(UserRoles.Admin)]
+    public async Task<IActionResult> SetTariff(Guid id, [FromForm] Guid? tariffScheduleId, CancellationToken cancellationToken)
+    {
+        using var response = await Api().PutAsJsonAsync($"/api/insurance/providers/{id}/tariff", new SetProviderTariffRequest(tariffScheduleId), cancellationToken);
+        if (response.IsSuccessStatusCode) TempData["SuccessMessage"] = "Tariff saved. Claims that were filed already stay as they are.";
+        else TempData["Error"] = await ApiErrorAsync(response, "The tariff could not be saved.", cancellationToken);
+        return RedirectToAction(nameof(Providers));
+    }
+
+    [HttpPost("patient/{id:guid}/plan")]
+    public async Task<IActionResult> SetPlan(Guid id, [FromForm] Guid patientId, [FromForm] string? plan, CancellationToken cancellationToken)
+    {
+        using var response = await Api().PutAsJsonAsync($"/api/insurance/patient/{id}/plan", new SetInsurancePlanRequest(plan), cancellationToken);
+        if (response.IsSuccessStatusCode) TempData["SuccessMessage"] = "Plan saved.";
+        else TempData["Error"] = await ApiErrorAsync(response, "The plan could not be saved.", cancellationToken);
+        return RedirectToAction(nameof(PatientCoverage), new { patientId });
+    }
+
     [HttpGet("patient/{patientId:guid}")]
     public async Task<IActionResult> PatientCoverage(Guid patientId, CancellationToken cancellationToken)
     {
@@ -66,7 +86,8 @@ public sealed class InsuranceWebController(IHttpClientFactory f) : AppController
     public async Task<IActionResult> AddPatientInsurance(AddPatientInsuranceRequest request, CancellationToken cancellationToken)
     {
         var client = Api();
-        await client.PostAsJsonAsync("/api/insurance/patient", request, cancellationToken);
+        using var response = await client.PostAsJsonAsync("/api/insurance/patient", request, cancellationToken);
+        if (!response.IsSuccessStatusCode) TempData["Error"] = await ApiErrorAsync(response, "The coverage could not be added.", cancellationToken);
         return RedirectToAction(nameof(PatientCoverage), new { patientId = request.PatientId });
     }
 

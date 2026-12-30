@@ -46,6 +46,7 @@ No secret needs to be set up for this. Open `/auth/register` to create the first
 | Everyone | `/notifications` | What happened to oneself, and which of it to be told; the bell also shows the work that waits |
 | Admins | `/settings/messages`, `/messages` | Which emails and text messages patients get, their words, and what became of each |
 | Admins | `/system-status` | Whether the backups are in order |
+| Admins, accounts | `/tariffs` | What medical aids pay per code: Admins upload their files, make charge items from the codes and set the exchange rate; the insurer's tariff is chosen at `/insurance/providers`, and an invoice shows what is charged above it |
 | Admins | `/billing/automatic-charges` | Which charge item each consultation, test, examination medication and night in the hospital puts on the draft invoice |
 | Nurses, doctors | `/inpatients` | Admission, notes, medication, transfer, discharge summary; `/inpatients/medication` lists the doses due per ward |
 | Admins, doctors | `/schedules` | Working hours, breaks and days off |
