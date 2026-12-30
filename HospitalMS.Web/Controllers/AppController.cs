@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using HospitalMS.Business.Models;
+using HospitalMS.Web.Documents;
 using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 
@@ -75,6 +76,28 @@ public abstract class AppController(IHttpClientFactory httpClientFactory) : Cont
 
     /// <summary>Back to the page a form was on, when that is a page of this site.</summary>
     protected IActionResult Return(string? returnUrl, string fallback) => Redirect(Url.IsLocalUrl(returnUrl) ? returnUrl : fallback);
+
+    /// <summary>
+    /// Makes a PDF and shows it in the browser, from where it is printed or saved under <paramref name="name"/>.
+    /// It is made anew each time and holds personal data, so nobody on the way keeps a copy.
+    /// </summary>
+    /// <param name="issuer">The hospital as it was when the document was issued; null for the hospital now.</param>
+    private protected async Task<IActionResult> PdfAsync(string name, Func<DocumentContext, Report> make, CancellationToken cancellationToken, HospitalIdentity? issuer = null)
+    {
+        issuer ??= HttpContext.RequestServices.GetRequiredService<HospitalIdentity>();
+        byte[]? logo = null;
+        if (issuer.HasLogo)
+        {
+            using var response = await Api().GetAsync($"/api/hospital-logo/{issuer.Version}", cancellationToken);
+            if (response.IsSuccessStatusCode) logo = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        }
+        var clock = HttpContext.RequestServices.GetRequiredService<HospitalClock>();
+        var pdf = make(new DocumentContext(clock, issuer, logo, HttpContext.Session.GetString("username"))).ToPdf();
+        var disposition = new ContentDispositionHeaderValue("inline") { FileName = $"\"{string.Concat(name.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))}.pdf\"" };
+        Response.Headers.ContentDisposition = disposition.ToString();
+        Response.Headers.CacheControl = "no-store";
+        return File(pdf, "application/pdf");
+    }
 
     protected string? Role => HttpContext.Session.GetString("role");
     protected Guid? UserId => Guid.TryParse(HttpContext.Session.GetString("userId"), out var id) ? id : null;

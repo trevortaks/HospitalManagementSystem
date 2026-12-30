@@ -129,6 +129,18 @@ public abstract class WebWorkflow(string? timeZone = null) : IAsyncLifetime
         return browser;
     }
 
+    /// <summary>The text of a PDF that the app made, which it must show in the browser and let nobody keep.</summary>
+    protected static async Task<string> ReadPdfAsync(PageBrowser browser, string url)
+    {
+        using var response = await browser.GetAsync(url);
+        Assert.True(response.IsSuccessStatusCode, $"{url}: {(int)response.StatusCode}");
+        Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("inline", response.Content.Headers.ContentDisposition?.DispositionType);
+        Assert.EndsWith(".pdf", response.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        return PdfText.Read(await response.Content.ReadAsByteArrayAsync());
+    }
+
     protected sealed class PageBrowser(HttpClient client)
     {
         public async Task<HttpStatusCode> StatusAsync(string url) => (await client.GetAsync(url)).StatusCode;

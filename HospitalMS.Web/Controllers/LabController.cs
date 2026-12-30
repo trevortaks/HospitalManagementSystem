@@ -1,5 +1,6 @@
 using HospitalMS.Business.Models;
 using HospitalMS.Common.Constants;
+using HospitalMS.Web.Documents;
 using HospitalMS.Web.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -57,6 +58,13 @@ public sealed class LabController(IHttpClientFactory f) : AppController(f)
     [HttpGet("orders/{id:guid}/report")]
     public async Task<IActionResult> Report(Guid id, CancellationToken cancellationToken) =>
         View(await Api().GetFromJsonAsync<LabOrderResponse>($"/api/lab-orders/{id}", cancellationToken));
+
+    [HttpGet("orders/{id:guid}/report/pdf")]
+    public async Task<IActionResult> ReportPdf(Guid id, CancellationToken cancellationToken)
+    {
+        var order = (await Api().GetFromJsonAsync<LabOrderResponse>($"/api/lab-orders/{id}", cancellationToken))!;
+        return await PdfAsync($"laboratory-report-{order.PatientMrn}-{order.PanelCode}", x => ClinicalDocuments.LabReport(x, order), cancellationToken);
+    }
 
     [HttpGet("orders/create")]
     [RequireSession(UserRoles.Admin, UserRoles.Doctor)]

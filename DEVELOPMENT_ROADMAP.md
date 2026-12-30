@@ -325,3 +325,14 @@ Known limits:
 - Change is given in the currency of the payment. A payment partly in one currency and partly in another is recorded as two.
 - Gains and losses because a currency changed its worth after the payment are not worked out.
 - Tariffs keep their own exchange rate; the day's rates are not used for claims yet.
+
+### After Phase 15: PDF documents
+- [x] Reports and papers are PDF files that the server makes with MigraDoc (`HospitalMS.Web/Documents`), instead of printed web pages: letterhead, running head, page numbers, key figures, charts, and tables whose head is repeated on each page. "Open PDF" shows them in the browser
+- [x] The five financial reports, the four reports about the hospital and an overview of them; invoice, receipt, claim, refund, credit note and cashier report; laboratory and imaging report, prescription, visit and discharge summary
+- [x] The balances report has every patient, not only the first hundred. A collections report over more than 31 days has one line for each day
+- [x] Who may open one is decided by the API, as for the page
+
+Known limits:
+- PDFsharp stays on version 6.2, which has the MIT licence. From 6.5 on it is AGPL and needs a licence key.
+- Scripts that join or reorder letters, such as Arabic, are not set correctly, and Chinese, Japanese and Korean characters are missing.
+- The files are not tagged for screen readers. The web pages remain for that.

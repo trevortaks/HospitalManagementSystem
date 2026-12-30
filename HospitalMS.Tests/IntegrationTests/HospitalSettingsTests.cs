@@ -95,6 +95,7 @@ public sealed class HospitalSettingsTests : WebWorkflow
             Assert.DoesNotContain("New Name Hospital", page);
         }
         Assert.Equal(HttpStatusCode.OK, await boss.StatusAsync($"/hospital-logo/{version}"));
+        Assert.Contains("Hospital Management System", await ReadPdfAsync(boss, $"{Page(old)}/pdf")); // as it was issued
         page = await boss.OpenAsync(Page(old));
         Assert.Contains("Hospital Management System", page);
         Assert.DoesNotContain("USD", page);

@@ -16,7 +16,7 @@
         </div>
         <h1 class="page-header-title">@r.Number <partial name="_Status" model="r.Status" /></h1>
     </div>
-    @if (counts) { <button type="button" class="btn-primary-dash" data-print>Print</button> }
+    @if (counts) { <a asp-action="RefundPdf" asp-route-id="@r.Id" class="btn-primary-dash" target="_blank" rel="noopener">Open PDF</a> }
 </div>
 
 <partial name="_Decide" model="@(("Refund", r.Id, r.CanDecide, r.CanWithdraw))" />

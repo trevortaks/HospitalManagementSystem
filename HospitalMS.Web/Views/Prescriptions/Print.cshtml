@@ -17,7 +17,7 @@
     </div>
     <div class="d-flex gap-2">
         <a asp-action="Index" class="pf-back-btn">All prescriptions</a>
-        <button type="button" class="btn-primary-dash" data-print>Print</button>
+        <a asp-action="Pdf" asp-route-id="@Model.Id" class="btn-primary-dash" target="_blank" rel="noopener">Open PDF</a>
     </div>
 </div>
 

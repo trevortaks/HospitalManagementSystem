@@ -14,8 +14,15 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="PDFsharp-MigraDoc" />
     <PackageReference Include="QRCoder" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- In the program itself, because servers and containers often have no fonts installed. -->
+    <EmbeddedResource Include="Documents/Fonts/*.ttf" LogicalName="Fonts/%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="HospitalMS.Tests" />
   </ItemGroup>
 
 </Project>

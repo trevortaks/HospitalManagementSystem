@@ -22,7 +22,7 @@
     </div>
     <div class="d-flex gap-2">
         <a asp-action="Detail" asp-route-id="@Model.Id" class="pf-back-btn">Back to the encounter</a>
-        <button type="button" class="btn-primary-dash" data-print>Print</button>
+        <a asp-action="SummaryPdf" asp-route-id="@Model.Id" class="btn-primary-dash" target="_blank" rel="noopener">Open PDF</a>
     </div>
 </div>
 

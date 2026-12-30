@@ -2,6 +2,7 @@ using System.Net;
 using HospitalMS.Business.Models;
 using HospitalMS.Common.Constants;
 using HospitalMS.Common.Time;
+using HospitalMS.Web.Documents;
 using HospitalMS.Web.Filters;
 using HospitalMS.Web.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -179,6 +180,11 @@ public sealed class InpatientsController(IHttpClientFactory f, HospitalClock clo
     [HttpGet("{id:guid}/summary")]
     public async Task<IActionResult> Summary(Guid id, CancellationToken cancellationToken) =>
         await GetStayAsync(Api(), id, cancellationToken) is { ApprovedAtUtc: not null } stay ? View(stay) : NotFound();
+
+    [HttpGet("{id:guid}/summary/pdf")]
+    public async Task<IActionResult> SummaryPdf(Guid id, CancellationToken cancellationToken) =>
+        await GetStayAsync(Api(), id, cancellationToken) is { ApprovedAtUtc: not null } stay
+            ? await PdfAsync($"discharge-summary-{stay.PatientMrn}", x => ClinicalDocuments.DischargeSummary(x, stay), cancellationToken) : NotFound();
 
     // ── Medication ───────────────────────────────────────────────────────────
 

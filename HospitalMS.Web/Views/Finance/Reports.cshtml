@@ -13,7 +13,7 @@
         <div class="section-label">Finance</div>
         <h1 class="page-header-title">Financial reports</h1>
     </div>
-    <button type="button" class="pf-back-btn" data-print>Print</button>
+    @if (Model.Data is not null) { <a asp-action="ReportPdf" asp-route-name="@Model.Name" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" class="btn-primary-dash" target="_blank" rel="noopener">Open PDF</a> }
 </div>
 
 <form method="get" class="filter-bar no-print">

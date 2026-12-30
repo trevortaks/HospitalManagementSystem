@@ -83,6 +83,7 @@ public sealed class InpatientWorkflowTests() : WebWorkflow("Africa/Harare")
         page = await sister.OpenAsync($"{url}/summary");
         Assert.Contains("Antibiotics", page);
         Assert.Contains("Approved by", page);
+        Assert.Contains("Antibiotics", await ReadPdfAsync(sister, $"{url}/summary/pdf"));
         Assert.Contains("Jane", await sister.OpenAsync("/inpatients/past?text=jane"));
 
         // The bed is used again once it has been cleaned.

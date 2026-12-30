@@ -238,7 +238,7 @@ public sealed class BrowserTests() : WebWorkflow("Africa/Harare")
         {
             await boss.GotoAsync(request);
             await boss.GetByRole(AriaRole.Button, new() { Name = "Approve" }).ClickAsync();
-            await Expect(boss.GetByRole(AriaRole.Button, new() { Name = "Print" })).ToBeVisibleAsync();
+            await Expect(boss.GetByRole(AriaRole.Link, new() { Name = "Open PDF" })).ToBeVisibleAsync();
         }
 
         await page.GotoAsync("/finance/cashier");

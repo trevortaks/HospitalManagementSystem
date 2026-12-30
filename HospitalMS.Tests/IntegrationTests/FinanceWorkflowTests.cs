@@ -109,7 +109,17 @@ public sealed class FinanceWorkflowTests() : WebWorkflow("Africa/Harare")
             page = await ann.OpenAsync($"/finance/reports?name={report}");
             Assert.Contains(text, page);
             Assert.DoesNotContain("do not agree", page);
+            Assert.Contains($"/finance/reports/pdf?name={report}", page);
+            Assert.Contains(text, await ReadPdfAsync(ann, $"/finance/reports/pdf?name={report}"));
         }
+        Assert.Contains(refund.Number, await ReadPdfAsync(ann, $"{refundUrl}/pdf"));
+        Assert.Contains("Seen by mistake", await ReadPdfAsync(ann, $"{creditUrl}/pdf"));
+        Assert.Contains("1.00 missing", await ReadPdfAsync(ann, $"/finance/shifts/{shift}/pdf"));
+        Assert.Contains("Balance due", await ReadPdfAsync(ann, $"{url}/pdf"));
+        foreach (var report in new[] { "/reports/pdf", "/reports/patients/pdf", "/reports/revenue/pdf", "/reports/occupancy/pdf", "/reports/inventory/pdf" })
+            Assert.Contains("As of", await ReadPdfAsync(ann, report));
+        Assert.Contains("The last day is before the first", await ann.OpenAsync("/finance/reports/pdf?name=revenue&from=2026-02-01&to=2026-01-01"));
+        Assert.Equal(HttpStatusCode.NotFound, await ann.StatusAsync("/finance/reports/pdf?name=other"));
         Assert.Contains("The last day is before the first", await ann.OpenAsync("/finance/reports?from=2026-02-01&to=2026-01-01"));
         Assert.Equal(HttpStatusCode.NotFound, await ann.StatusAsync("/finance/reports?name=other"));
 
@@ -120,6 +130,9 @@ public sealed class FinanceWorkflowTests() : WebWorkflow("Africa/Harare")
         Assert.DoesNotContain("/finance/", page);
         foreach (var hidden in new[] { "/finance/refunds", refundUrl, creditUrl, "/finance/cashier", "/finance/reports", ask })
             Assert.Equal(HttpStatusCode.Forbidden, await doctor.StatusAsync(hidden));
+        foreach (var hidden in new[] { $"{refundUrl}/pdf", $"{creditUrl}/pdf", $"/finance/shifts/{shift}/pdf", "/finance/reports/pdf", "/reports/revenue/pdf" })
+            Assert.Equal(HttpStatusCode.Forbidden, await doctor.StatusAsync(hidden));
+        Assert.DoesNotContain("Collected by month", await ReadPdfAsync(doctor, "/reports/pdf"));
         Assert.Equal(HttpStatusCode.Forbidden, await ann.StatusAsync(rules));
     }
 
