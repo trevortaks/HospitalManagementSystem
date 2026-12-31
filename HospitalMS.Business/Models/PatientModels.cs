@@ -1,7 +1,8 @@
 namespace HospitalMS.Business.Models;
 
+/// <param name="MedicalRecordNumber">Left out, the patient gets the next number. Only for records that bring a number along.</param>
 public sealed record CreatePatientRequest(
-    string MedicalRecordNumber,
+    string? MedicalRecordNumber,
     string FirstName,
     string LastName,
     DateTime DateOfBirth,

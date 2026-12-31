@@ -104,9 +104,8 @@ public sealed class PatientLinkService(HospitalDbContext dbContext, AccountOptio
         if (!request.IdentityChecked)
             throw new ArgumentException("Check the person's identity first, and confirm that you did.");
 
-        var newMrn = request.NewMedicalRecordNumber?.Trim();
-        if (request.PatientId is null == string.IsNullOrEmpty(newMrn))
-            throw new ArgumentException("Choose an existing patient record, or enter a medical record number for a new one.");
+        if (request.PatientId is null != request.CreateRecord)
+            throw new ArgumentException("Choose an existing patient record, or create a new one.");
 
         var link = await GetAsync(id, PatientLinkStatus.Pending, cancellationToken);
         if (link.User.LinkedPatientId is not null)
@@ -114,7 +113,7 @@ public sealed class PatientLinkService(HospitalDbContext dbContext, AccountOptio
 
         var patientId = request.PatientId is { } existing
             ? await CheckExistingRecordAsync(existing, cancellationToken)
-            : await AddRecordAsync(link, newMrn!, cancellationToken);
+            : await AddRecordAsync(link, cancellationToken);
 
         link.User.LinkedPatientId = patientId;
         link.PatientId = patientId;
@@ -168,16 +167,11 @@ public sealed class PatientLinkService(HospitalDbContext dbContext, AccountOptio
         return patientId;
     }
 
-    private async Task<Guid> AddRecordAsync(PatientLinkRequest link, string mrn, CancellationToken cancellationToken)
+    private async Task<Guid> AddRecordAsync(PatientLinkRequest link, CancellationToken cancellationToken)
     {
-        if (mrn.Length > MaxMrnLength)
-            throw new ArgumentException($"The medical record number can be at most {MaxMrnLength} characters long.");
-        if (await dbContext.Patients.AnyAsync(p => p.MedicalRecordNumber == mrn, cancellationToken))
-            throw new InvalidOperationException($"Medical record number '{mrn}' already belongs to a patient.");
-
         var patient = new Patient
         {
-            MedicalRecordNumber = mrn,
+            MedicalRecordNumber = await dbContext.NextPatientNumberAsync(cancellationToken),
             FirstName = link.FirstName,
             LastName = link.LastName,
             DateOfBirth = link.DateOfBirth,

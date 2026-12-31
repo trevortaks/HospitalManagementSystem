@@ -130,9 +130,14 @@ public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : Db
     private static string? Truncate(string? value, int maxLength) =>
         value is null || value.Length <= maxLength ? value : string.Concat(value.AsSpan(0, maxLength - 1), "…");
 
+    /// <summary>Counts the numbers given to new patients.</summary>
+    public const string PatientNumberSequence = "PatientNumbers";
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.HasSequence<long>(PatientNumberSequence);
 
         modelBuilder.Entity<Patient>(entity =>
         {

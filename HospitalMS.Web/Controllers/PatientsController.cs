@@ -68,7 +68,7 @@ public sealed class PatientsController(IHttpClientFactory f, HospitalClock clock
 
     /// <param name="walkIn">Back to the walk-in form of reception once the patient is registered.</param>
     [HttpGet("create")]
-    public IActionResult Create(bool walkIn = false) => View(new CreatePatientRequest(string.Empty, string.Empty, string.Empty, DateTime.Today, string.Empty));
+    public IActionResult Create(bool walkIn = false) => View(new CreatePatientRequest(null, string.Empty, string.Empty, DateTime.Today, string.Empty));
 
     [HttpPost("create")]
     public async Task<IActionResult> Create(CreatePatientRequest request, CancellationToken cancellationToken, bool walkIn = false)
@@ -82,8 +82,9 @@ public sealed class PatientsController(IHttpClientFactory f, HospitalClock clock
             return View(request);
         }
 
-        TempData["SuccessMessage"] = "Patient record created.";
-        if (walkIn && await response.Content.ReadFromJsonAsync<PatientResponse>(cancellationToken) is { } patient)
+        var patient = (await response.Content.ReadFromJsonAsync<PatientResponse>(cancellationToken))!;
+        TempData["SuccessMessage"] = $"Patient record created. The medical record number is {patient.MedicalRecordNumber}.";
+        if (walkIn)
             return RedirectToAction("Reception", "Visits", new { walkIn = patient.Id });
         return RedirectToAction("Index");
     }

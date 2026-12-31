@@ -60,3 +60,9 @@ public sealed record AppointmentPolicy(
 
 /// <param name="Previous">What the page showed, so that nobody's change is overwritten unseen.</param>
 public sealed record UpdateAppointmentPolicyRequest(AppointmentPolicy Policy, AppointmentPolicy Previous);
+
+/// <summary>What the numbers of new patients start with.</summary>
+public sealed record PatientNumberSetting(string Prefix);
+
+/// <param name="Previous">What the page showed, so that nobody's change is overwritten unseen.</param>
+public sealed record UpdatePatientNumberRequest(string? Prefix, string? Previous);

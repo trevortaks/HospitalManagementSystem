@@ -39,4 +39,12 @@ public sealed class SettingsController(IHospitalSettingsService settings) : Cont
     [HttpPut("appointments")]
     public async Task<IActionResult> SetAppointmentPolicy([FromBody] UpdateAppointmentPolicyRequest request, CancellationToken cancellationToken) =>
         Ok(await settings.SetAppointmentPolicyAsync(request, cancellationToken));
+
+    [HttpGet("patient-numbers")]
+    public async Task<IActionResult> GetPatientNumber(CancellationToken cancellationToken) =>
+        Ok(await settings.GetPatientNumberAsync(cancellationToken));
+
+    [HttpPut("patient-numbers")]
+    public async Task<IActionResult> SetPatientNumber([FromBody] UpdatePatientNumberRequest request, CancellationToken cancellationToken) =>
+        Ok(await settings.SetPatientNumberAsync(request, cancellationToken));
 }

@@ -22,10 +22,12 @@ public sealed class SettingsController(IHttpClientFactory f, HospitalConfig hosp
         var zone = await client.GetFromJsonAsync<TimeZoneSettingResponse>("/api/settings/time-zone", cancellationToken);
         var profile = (await client.GetFromJsonAsync<HospitalProfileResponse>("/api/settings/profile", cancellationToken))!;
         var rules = (await client.GetFromJsonAsync<AppointmentPolicy>("/api/settings/appointments", cancellationToken))!;
+        var numbers = (await client.GetFromJsonAsync<PatientNumberSetting>("/api/settings/patient-numbers", cancellationToken))!;
         return View("Index", new SettingsPage(
             TimeZonePage.From(zone!, DateTime.UtcNow),
             profile, profileForm ?? HospitalProfileForm.From(profile), profileForm is null ? null : error,
-            rules, rulesForm ?? rules, rulesForm is null ? null : error));
+            rules, rulesForm ?? rules, rulesForm is null ? null : error,
+            numbers.Prefix));
     }
 
     [HttpPost("profile")]
@@ -64,6 +66,17 @@ public sealed class SettingsController(IHttpClientFactory f, HospitalConfig hosp
 
         await hospitalConfig.RefreshAsync();
         TempData["SuccessMessage"] = "The appointment rules are saved.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost("patient-numbers")]
+    public async Task<IActionResult> PatientNumbers(string? prefix, string? previous, CancellationToken cancellationToken)
+    {
+        using var response = await Api().PutAsJsonAsync("/api/settings/patient-numbers", new UpdatePatientNumberRequest(prefix, previous), cancellationToken);
+        if (response.IsSuccessStatusCode)
+            TempData["SuccessMessage"] = "The prefix is saved. New patients get it from now on.";
+        else
+            TempData["Error"] = await ApiErrorAsync(response, "The prefix could not be saved.", cancellationToken);
         return RedirectToAction(nameof(Index));
     }
 

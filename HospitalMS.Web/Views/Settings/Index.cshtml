@@ -1,5 +1,6 @@
 @model SettingsPage
 @using HospitalMS.Business.Models
+@using HospitalMS.Business.Services
 @using HospitalMS.Common.Money
 @{
     ViewData["Title"] = "Settings";
@@ -123,6 +124,21 @@
                 <p class="pf-hint mt-3 mb-0">Appointments that are already booked stay as they are.</p>
             </div>
             <div class="pf-footer"><button type="submit" class="btn-primary-dash">Save appointment rules</button></div>
+        </form>
+
+        <form asp-action="PatientNumbers" method="post" class="dash-card mb-4" id="patient-numbers" aria-labelledby="patientNumbersTitle">
+            <div class="dash-card-header"><h2 class="dash-card-title" id="patientNumbersTitle">Patient numbers</h2></div>
+            <div class="pf-body">
+                <p>New patients get their medical record number automatically: this prefix, followed by the next free number.</p>
+                <input type="hidden" name="previous" value="@Model.PatientPrefix" />
+                <div class="pf-field">
+                    <label class="pf-label" for="PatientPrefix">Prefix</label>
+                    <input id="PatientPrefix" name="prefix" value="@Model.PatientPrefix" maxlength="@PatientNumbers.MaxPrefixLength" class="pf-input" required autocomplete="off" aria-describedby="patientPrefixHint" />
+                    <div class="pf-hint" id="patientPrefixHint">Letters, digits, hyphens and slashes, starting with a letter. With @Model.PatientPrefix, a number looks like @PatientNumbers.Format(Model.PatientPrefix, 123).</div>
+                </div>
+                <p class="pf-hint mt-3 mb-0">Patients who are already registered keep their numbers.</p>
+            </div>
+            <div class="pf-footer"><button type="submit" class="btn-primary-dash">Save prefix</button></div>
         </form>
 
         <form asp-action="TimeZone" method="post" class="dash-card" id="time-zone" data-time-zone-form>

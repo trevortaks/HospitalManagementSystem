@@ -87,7 +87,7 @@ public sealed class PostgresListTests : WebWorkflow
         };
         return new()
         {
-            ["patients"] = (Of(q => new PatientService(new EfRepository<Patient>(CreateContext())).GetPageAsync(q), p => p.Id),
+            ["patients"] = (Of(q => new PatientService(new EfRepository<Patient>(CreateContext()), CreateContext()).GetPageAsync(q), p => p.Id),
                 ["name", "born", "email", "mrn", "registered"]),
             ["encounters"] = (Of(q => TestServices.Encounters(CreateContext()).SearchAsync(q), e => e.Id), ["patient", "doctor", "type", "status", "started"]),
             ["prescriptions"] = (Of(q => Service<IPrescriptionService>().SearchAsync(q), p => p.Id), ["patient", "medication", "doctor", "status", "date"]),

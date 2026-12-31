@@ -91,7 +91,7 @@ public sealed class PatientLinkServiceTests : IntegrationTestBase
     public async Task Approve_LinksTheChosenRecord_AndRemembersWhoDecided()
     {
         var request = await SubmitAsync();
-        await _service.ApproveAsync(request.Id, _clerk.Id, new(_record.Id, null, IdentityChecked: true));
+        await _service.ApproveAsync(request.Id, _clerk.Id, new(_record.Id, false, IdentityChecked: true));
 
         Assert.Equal(_record.Id, await LinkedRecordAsync());
         var decided = Assert.Single(await _service.GetRecentlyReviewedAsync());
@@ -103,9 +103,9 @@ public sealed class PatientLinkServiceTests : IntegrationTestBase
     public async Task Approve_CanCreateTheRecordOfANewPatient()
     {
         var request = await SubmitAsync(Jane with { FirstName = "Rudo", LastName = "Moyo" });
-        await _service.ApproveAsync(request.Id, _clerk.Id, new(null, " MRN-2 ", IdentityChecked: true));
+        await _service.ApproveAsync(request.Id, _clerk.Id, new(null, CreateRecord: true, IdentityChecked: true));
 
-        var created = await CreateContext().Patients.SingleAsync(p => p.MedicalRecordNumber == "MRN-2");
+        var created = await CreateContext().Patients.SingleAsync(p => p.MedicalRecordNumber == "MRN-000002");
         Assert.Equal(("Rudo", "Moyo", Jane.PhoneNumber, _account.Email),
             (created.FirstName, created.LastName, created.PhoneNumber, created.Email));
         Assert.Equal(created.Id, await LinkedRecordAsync());
@@ -117,15 +117,14 @@ public sealed class PatientLinkServiceTests : IntegrationTestBase
         var request = await SubmitAsync();
         foreach (var bad in new ApprovePatientLinkRequest[]
                  {
-                     new(_record.Id, null, IdentityChecked: false),
-                     new(null, null, true),
-                     new(_record.Id, "MRN-2", true),
-                     new(Guid.NewGuid(), null, true)
+                     new(_record.Id, false, IdentityChecked: false),
+                     new(null, false, true),
+                     new(_record.Id, true, true),
+                     new(Guid.NewGuid(), false, true)
                  })
             await Assert.ThrowsAsync<ArgumentException>(() => _service.ApproveAsync(request.Id, _clerk.Id, bad));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.ApproveAsync(request.Id, _clerk.Id, new(null, "MRN-1", true)));
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => _service.ApproveAsync(Guid.NewGuid(), _clerk.Id, new(_record.Id, null, true)));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => _service.ApproveAsync(Guid.NewGuid(), _clerk.Id, new(_record.Id, false, true)));
         Assert.Null(await LinkedRecordAsync());
     }
 
@@ -140,7 +139,7 @@ public sealed class PatientLinkServiceTests : IntegrationTestBase
         var request = await SubmitAsync();
         Assert.True(Assert.Single(request.Matches).HasAccount);
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _service.ApproveAsync(request.Id, _clerk.Id, new(_record.Id, null, true)));
+            _service.ApproveAsync(request.Id, _clerk.Id, new(_record.Id, false, true)));
     }
 
     [Fact]
@@ -153,7 +152,7 @@ public sealed class PatientLinkServiceTests : IntegrationTestBase
         var mine = await _service.GetMineAsync(_account.Id);
         Assert.Equal((PatientLinkStatus.Rejected, "Please bring your passport."), (mine!.Status, mine.ReviewNotes));
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _service.ApproveAsync(request.Id, _clerk.Id, new(_record.Id, null, true)));
+            _service.ApproveAsync(request.Id, _clerk.Id, new(_record.Id, false, true)));
         await SubmitAsync();
     }
 
@@ -161,7 +160,7 @@ public sealed class PatientLinkServiceTests : IntegrationTestBase
     public async Task Revoke_TakesAccessAway()
     {
         var request = await SubmitAsync();
-        await _service.ApproveAsync(request.Id, _clerk.Id, new(_record.Id, null, true));
+        await _service.ApproveAsync(request.Id, _clerk.Id, new(_record.Id, false, true));
         await _service.RevokeAsync(request.Id, _clerk.Id, "Wrong record.");
 
         Assert.Null(await LinkedRecordAsync());

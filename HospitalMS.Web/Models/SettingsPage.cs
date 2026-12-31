@@ -6,7 +6,8 @@ namespace HospitalMS.Web.Models;
 /// <summary>The Settings page. A form that was refused comes back as it was typed, with the reason.</summary>
 public sealed record SettingsPage(
     TimeZonePage Zone, HospitalProfileResponse Profile, HospitalProfileForm ProfileForm, string? ProfileError,
-    AppointmentPolicy Rules, AppointmentPolicy RulesForm, string? RulesError);
+    AppointmentPolicy Rules, AppointmentPolicy RulesForm, string? RulesError,
+    string PatientPrefix);
 
 public sealed class HospitalProfileForm
 {

@@ -125,7 +125,7 @@ public sealed class PortalWorkflowTests : WebWorkflow
 
         // This time as a new patient, with a new record.
         review = Regex.Match(await clerk.OpenAsync("/patient-links"), "/patient-links/[0-9a-f-]{36}/?(?=\")").Value;
-        await clerk.SubmitAsync(review, $"{review}/approve", ("NewMedicalRecordNumber", "MRN-NEW"), ("IdentityChecked", "true"));
+        await clerk.SubmitAsync(review, $"{review}/approve", ("CreateRecord", "true"), ("IdentityChecked", "true"));
         Assert.Contains("Rudo Moyo", await patient.OpenAsync("/portal"));
     }
 

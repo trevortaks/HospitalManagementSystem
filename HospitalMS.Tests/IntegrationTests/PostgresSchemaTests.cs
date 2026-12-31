@@ -1,4 +1,5 @@
 using HospitalMS.Business.Models;
+using HospitalMS.Business.Repositories;
 using HospitalMS.Business.Services;
 using HospitalMS.Common.Constants;
 using HospitalMS.Data.Extensions;
@@ -120,6 +121,28 @@ public sealed class PostgresSchemaTests : IAsyncLifetime
         finally { await fromModel.DisposeAsync(); }
     }
 
+    [PostgresFact]
+    public async Task NewPatients_GetDifferentNumbers_AtTheSameMoment_AndSkipTypedOnes()
+    {
+        await AddAsync(TestFixtures.CreatePatient(medicalRecordNumber: "mrn-000003"));
+        Assert.Equal(6, await CountSuccessesAsync(6, (context, i) =>
+            new PatientService(new EfRepository<Patient>(context), context).CreateAsync(new(null, $"P{i}", "Doe", new DateTime(1990, 1, 1), "p@example.test"))));
+
+        await using var check = _database.CreateContext();
+        Assert.Equal(["MRN-000001", "MRN-000002", "MRN-000004", "MRN-000005", "MRN-000006", "MRN-000007"],
+            await check.Patients.Where(p => p.MedicalRecordNumber.StartsWith("MRN-")).Select(p => p.MedicalRecordNumber).OrderBy(n => n).ToListAsync());
+    }
+
+    [PostgresFact]
+    public async Task PatientNumbers_FollowThoseTypedInBeforeTheUpdate()
+    {
+        await using var context = _database.CreateContext();
+        await context.GetService<IMigrator>().MigrateAsync("PaymentCurrencies");
+        foreach (var number in new[] { "MRN-000041", "mrn-7", "MRN-2026-001", "A-99" }) await AddAsync(TestFixtures.CreatePatient(medicalRecordNumber: number));
+        await context.Database.MigrateAsync();
+        Assert.Equal("MRN-000042", await context.NextPatientNumberAsync(default));
+    }
+
     /// <summary>Production, as earlier releases left it: other names in the history, and possibly some tables missing.</summary>
     [PostgresFact]
     public async Task AnOlderInstallation_CatchesUp_AndKeepsItsData()
@@ -207,7 +230,7 @@ public sealed class PostgresSchemaTests : IAsyncLifetime
         }
 
         var approved = await CountSuccessesAsync(6, (context, i) =>
-            new PatientLinkService(context).ApproveAsync(requests[i], clerk.Id, new ApprovePatientLinkRequest(record.Id, null, true)));
+            new PatientLinkService(context).ApproveAsync(requests[i], clerk.Id, new ApprovePatientLinkRequest(record.Id, false, true)));
 
         Assert.Equal(1, approved);
         await using var check = _database.CreateContext();
@@ -229,7 +252,7 @@ public sealed class PostgresSchemaTests : IAsyncLifetime
         await new PatientLinkService(second).RejectAsync(id, clerk.Id, "No document.");
 
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
-            new PatientLinkService(first).ApproveAsync(id, clerk.Id, new ApprovePatientLinkRequest(record.Id, null, true)));
+            new PatientLinkService(first).ApproveAsync(id, clerk.Id, new ApprovePatientLinkRequest(record.Id, false, true)));
         await using var check = _database.CreateContext();
         Assert.Null((await check.Users.SingleAsync(u => u.Id == account.Id)).LinkedPatientId);
     }
