@@ -1,10 +1,11 @@
 using HospitalMS.Business.Models;
 using HospitalMS.Business.Repositories;
+using HospitalMS.Data.Persistence;
 using HospitalMS.Data.Persistence.Entities;
 
 namespace HospitalMS.Business.Services;
 
-public sealed class PatientService(IRepository<Patient> repository) : IPatientService
+public sealed class PatientService(IRepository<Patient> repository, HospitalDbContext dbContext) : IPatientService
 {
     public async Task<IReadOnlyList<PatientResponse>> GetAllAsync(CancellationToken cancellationToken = default)
     {
@@ -71,7 +72,9 @@ public sealed class PatientService(IRepository<Patient> repository) : IPatientSe
     {
         var patient = new Patient
         {
-            MedicalRecordNumber = request.MedicalRecordNumber,
+            MedicalRecordNumber = string.IsNullOrWhiteSpace(request.MedicalRecordNumber)
+                ? await dbContext.NextPatientNumberAsync(cancellationToken)
+                : request.MedicalRecordNumber.Trim(),
             FirstName = request.FirstName,
             LastName = request.LastName,
             DateOfBirth = request.DateOfBirth,

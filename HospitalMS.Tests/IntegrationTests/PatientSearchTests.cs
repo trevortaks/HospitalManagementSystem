@@ -28,7 +28,7 @@ public sealed class PatientSearchTests : IntegrationTestBase
     [InlineData("patient", 20)]
     public async Task SearchAsync_MatchesEveryWord_AndLimitsResults(string? term, int expected)
     {
-        var results = await new PatientService(new EfRepository<Patient>(Context)).SearchAsync(term);
+        var results = await new PatientService(new EfRepository<Patient>(Context), Context).SearchAsync(term);
 
         Assert.Equal(expected, results.Count);
     }

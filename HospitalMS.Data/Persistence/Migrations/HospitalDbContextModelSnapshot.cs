@@ -22,6 +22,8 @@ namespace HospitalMS.Data.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("PatientNumbers");
+
             modelBuilder.Entity("HospitalMS.Data.Persistence.Entities.AccountToken", b =>
                 {
                     b.Property<Guid>("Id")

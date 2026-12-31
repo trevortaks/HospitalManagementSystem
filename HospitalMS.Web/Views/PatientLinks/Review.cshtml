@@ -94,11 +94,8 @@
         <form asp-action="Approve" asp-route-id="@r.Id" method="post" class="dash-card mb-4" data-busy="Creating…">
             <div class="dash-card-header"><h2 class="dash-card-title">New to the hospital</h2></div>
             <div class="pf-body">
-                <div class="pf-field mb-3">
-                    <label class="pf-label" for="NewMedicalRecordNumber">New Medical Record Number <span class="pf-required">*</span></label>
-                    <input class="pf-input" id="NewMedicalRecordNumber" name="NewMedicalRecordNumber" maxlength="32" required autocomplete="off" placeholder="e.g. MRN-2026-001" />
-                    <span class="pf-hint">Creates a patient record from the details on this page.</span>
-                </div>
+                <input type="hidden" name="CreateRecord" value="true" />
+                <p class="pf-hint mb-3">Creates a patient record from the details on this page. It gets the next medical record number automatically.</p>
                 <div class="form-check mb-3">
                     <input class="form-check-input" type="checkbox" name="IdentityChecked" value="true" id="checkedNew" required />
                     <label class="form-check-label" for="checkedNew">I checked this person's identity document, and they have no record yet.</label>

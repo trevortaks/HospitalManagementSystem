@@ -49,10 +49,10 @@ public sealed record PatientLinkReviewResponse(
     string? ReviewNotes,
     IReadOnlyList<PatientLinkMatch> Matches);
 
-/// <summary>Links to <paramref name="PatientId"/>, or to a new record when a new number is given instead.</summary>
+/// <summary>Links to <paramref name="PatientId"/>, or to a new record, which gets the next patient number.</summary>
 public sealed record ApprovePatientLinkRequest(
     Guid? PatientId,
-    string? NewMedicalRecordNumber,
+    bool CreateRecord,
     bool IdentityChecked);
 
 /// <summary>A reason the patient will see, for declining a request or removing a link.</summary>

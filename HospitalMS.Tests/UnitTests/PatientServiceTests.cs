@@ -14,7 +14,7 @@ public sealed class PatientServiceTests : UnitTestBase
     protected override Task OnInitializeAsync()
     {
         _repositoryMock = CreateRepositoryMock<Patient>();
-        _service = new PatientService(_repositoryMock.Object);
+        _service = new PatientService(_repositoryMock.Object, null!);
         return Task.CompletedTask;
     }
 

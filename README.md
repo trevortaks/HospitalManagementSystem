@@ -41,7 +41,7 @@ No secret needs to be set up for this. Open `/auth/register` to create the first
 | Accounts | `/finance/reports` | Collections, revenue, outstanding balances, corrections and shifts |
 | Admins | `/finance/rules` | Who approves refunds, cash rules, payment methods, age groups of debts |
 | Everyone who books | `/appointments/calendar` | Day, week and month, with free times |
-| Admins | `/settings` | Hospital details, logo, currency, date display, appointment rules and time zone |
+| Admins | `/settings` | Hospital details, logo, currency, date display, appointment rules, the prefix of patient numbers and time zone |
 | Admins | `/users` | Accounts: search, profile, activation, new passwords, sessions, history |
 | Everyone | `/account` | Own password, confirming the email address, authenticator app |
 | Everyone | `/notifications` | What happened to oneself, and which of it to be told; the bell also shows the work that waits |

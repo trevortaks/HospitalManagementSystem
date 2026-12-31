@@ -211,6 +211,27 @@ public sealed class HospitalSettingsTests : WebWorkflow
     }
 
     [PostgresFact]
+    public async Task PatientNumbers_FollowThePrefix_AndRegisteredPatientsKeepTheirs()
+    {
+        var (boss, admin) = await BossAsync();
+        Task<string> RegisterAsync(string name) => boss.SubmitAsync("/patients/create", "/patients/create",
+            ("FirstName", name), ("LastName", "Doe"), ("DateOfBirth", "1990-01-01"), ("Email", $"{name}@example.test"));
+        Task<string> PrefixAsync(string prefix, string previous) =>
+            boss.SubmitAsync("/settings", "/settings/patient-numbers", ("prefix", prefix), ("previous", previous));
+
+        Assert.Contains("MRN-000001", await RegisterAsync("Jane"));
+        Assert.Contains("must start with a letter", await PrefixAsync("1 2", "MRN-"));
+        Assert.Contains("The prefix is saved.", await PrefixAsync(" sta/ ", "MRN-"));
+        Assert.Contains("Someone else changed", await PrefixAsync("X-", "MRN-"));
+        Assert.Contains("STA/000123", await boss.OpenAsync("/settings"));
+        Assert.Contains("STA/000002", await RegisterAsync("John"));
+
+        await using var context = CreateContext();
+        Assert.Equal(["MRN-000001", "STA/000002"], await context.Patients.Select(p => p.MedicalRecordNumber).OrderBy(n => n).ToListAsync());
+        Assert.Equal(admin.Id, (await context.HospitalSettings.SingleAsync()).UpdatedByUserId);
+    }
+
+    [PostgresFact]
     public async Task APayment_WaitsForAProfileThatIsBeingSaved()
     {
         var (_, admin) = await BossAsync();

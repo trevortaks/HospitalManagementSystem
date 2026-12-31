@@ -25,6 +25,9 @@ public interface IHospitalSettingsService
     Task<AppointmentPolicy> GetAppointmentPolicyAsync(CancellationToken cancellationToken = default);
     Task<AppointmentPolicy> SetAppointmentPolicyAsync(UpdateAppointmentPolicyRequest request, CancellationToken cancellationToken = default);
 
+    Task<PatientNumberSetting> GetPatientNumberAsync(CancellationToken cancellationToken = default);
+    Task<PatientNumberSetting> SetPatientNumberAsync(UpdatePatientNumberRequest request, CancellationToken cancellationToken = default);
+
     Task<FinancePolicy> GetFinancePolicyAsync(CancellationToken cancellationToken = default);
     Task<FinancePolicy> SetFinancePolicyAsync(UpdateFinancePolicyRequest request, CancellationToken cancellationToken = default);
 }
@@ -265,6 +268,35 @@ public sealed class HospitalSettingsService(
 
         await config.RefreshAsync();
         return await GetAppointmentPolicyAsync(cancellationToken);
+    }
+
+    // ── Patient numbers ──────────────────────────────────────────────────────
+
+    public async Task<PatientNumberSetting> GetPatientNumberAsync(CancellationToken cancellationToken = default) =>
+        new(await dbContext.GetPatientNumberPrefixAsync(cancellationToken));
+
+    /// <summary>Counts from the next new patient on. Patients keep the numbers they have.</summary>
+    public async Task<PatientNumberSetting> SetPatientNumberAsync(UpdatePatientNumberRequest request, CancellationToken cancellationToken = default)
+    {
+        var prefix = request.Prefix?.Trim().ToUpperInvariant() ?? "";
+        if (prefix.Length is 0 or > PatientNumbers.MaxPrefixLength || !char.IsAsciiLetter(prefix[0])
+            || prefix.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '/')))
+            throw new ArgumentException(
+                $"The prefix must start with a letter and can have up to {PatientNumbers.MaxPrefixLength} letters, digits, hyphens and slashes, for example MRN-.");
+
+        await using var transaction = await dbContext.BeginLockedAsync([$"setting:{HospitalSetting.PatientNumberPrefix}"], cancellationToken);
+        var current = await dbContext.GetPatientNumberPrefixAsync(cancellationToken);
+        if (current != request.Previous)
+            throw new InvalidOperationException("Someone else changed the prefix for patient numbers in the meantime. Reload the page to see it.");
+        if (prefix != current)
+        {
+            var row = await dbContext.HospitalSettings.FindAsync([HospitalSetting.PatientNumberPrefix], cancellationToken);
+            if (row is null) dbContext.Add(row = new HospitalSetting { Key = HospitalSetting.PatientNumberPrefix });
+            (row.Value, row.UpdatedAtUtc, row.UpdatedByUserId) = (prefix, config.Clock.UtcNow, currentUser.Id);
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+        return new(prefix);
     }
 
     // ── Money ────────────────────────────────────────────────────────────────

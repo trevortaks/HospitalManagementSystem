@@ -48,7 +48,7 @@ public sealed class AuditInterceptorTests : IDisposable
     [Fact]
     public async Task CreatingPatient_AddsAuditEntry_VisibleThroughAuditService()
     {
-        var patients = new PatientService(new EfRepository<Patient>(_context));
+        var patients = new PatientService(new EfRepository<Patient>(_context), _context);
 
         var patient = await patients.CreateAsync(NewPatientRequest());
 
@@ -66,7 +66,7 @@ public sealed class AuditInterceptorTests : IDisposable
     [Fact]
     public async Task UpdatingPatient_AddsUpdatedEntry_WithOnlyChangedFields()
     {
-        var patients = new PatientService(new EfRepository<Patient>(_context));
+        var patients = new PatientService(new EfRepository<Patient>(_context), _context);
         var patient = await patients.CreateAsync(NewPatientRequest());
 
         await patients.UpdateAsync(patient.Id, new UpdatePatientRequest(
@@ -135,7 +135,7 @@ public sealed class AuditInterceptorTests : IDisposable
     [Fact]
     public async Task LogLine_HasChangedFieldNamesButNoValues()
     {
-        await new PatientService(new EfRepository<Patient>(_context)).CreateAsync(NewPatientRequest(allergies: "Penicillin"));
+        await new PatientService(new EfRepository<Patient>(_context), _context).CreateAsync(NewPatientRequest(allergies: "Penicillin"));
 
         var line = Assert.Single(_log.Messages);
         Assert.Contains("Resource=Patient", line);
